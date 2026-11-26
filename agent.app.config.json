@@ -187,16 +187,36 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.141",
+    "currentVersion": "0.1.142",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.141"
+      "BETA": "0.1.142"
     },
     "notes": [
       {
-        "version": "0.1.141",
+        "version": "0.1.142",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.142",
+        "summary": "Workspace-sync release. Four repositories moved after 0.1.141: sdkwork-messaging added migrations 0011-0014 (email and SMS provider-account bindings plus more enterprise mailbox vendors) and verification-policy locale seeds, sdkwork-models published the 2026.11.26.3 catalog with the voice profile catalog, sdkwork-cloudrouter made the AI routing seed idempotent and grouped console API key accounts, and sdkwork-birdcoder2 advanced its mobile connect entry. The gateway embeds the model catalog, the messaging module and the cloudrouter assembly, so it is rebuilt: the new catalog installs under data/sdkwork-models, the messaging migrations apply at bootstrap, and the cloudrouter seed change ships in the embedded database modules.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fetched; four were behind (sdkwork-messaging=3, sdkwork-birdcoder2=2, sdkwork-models=1, sdkwork-cloudrouter=1) and were fast-forwarded, and the one transient fetch failure (sdkwork-modelkit) cleared on retry, so every repository now reports behind=0",
+          "messaging: migrations 0011-0014 bind email and SMS provider accounts to IAM cloud accounts (provider_account_id columns, check constraints and partial indexes) and extend the enterprise-mailbox vendor set to twelve first-class providers; all four migrations are idempotent (ADD COLUMN/INDEX IF NOT EXISTS and DROP CONSTRAINT IF EXISTS) so a bootstrap re-apply is safe",
+          "messaging: new verification-policy locale seeds (en-US/zh-CN 003_verification_policies.sql) ship with the module",
+          "models: the 2026.11.26.3 catalog (voice profile catalog, zhipu TTS voices and refreshed vendor sources) is installed under data/sdkwork-models in the image",
+          "cloudrouter: the AI routing seed is now idempotent and groups console API key accounts; the change ships inside the embedded sdkwork-api-cloudrouter assembly and database modules",
+          "gateway: the image is rebuilt so the embedded module set, the installed model catalog (catalogVersion 2026.11.26.3) and the messaging schema are coherent; the local production-shaped embedded stack applies migrations 0011-0014 and the new catalog before the remote host is touched",
+          "sync: sdkwork-birdcoder2 also advanced; it is not embedded in the gateway image",
+          "verification: 0.1.142 is upgraded on the local production-shaped stack with /healthz, /readyz and the model-catalog readiness probe, then deployed to the remote production host with backup retention at 5 sets"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.141",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.141",
         "summary": "Workspace-sync release. Three repositories moved after 0.1.140: sdkwork-models published the 2026.11.26.1 catalog with audio, video and image additions, sdkwork-messaging bound SMS signatures to IAM provider accounts (migration 0010) and refreshed its provider defaults, and sdkwork-birdcoder2 added the mobile connect rail entry. The gateway embeds the model catalog and the messaging module, so it is rebuilt: the new catalog is installed under data/sdkwork-models and the messaging migration is applied at bootstrap, with the send path falling back to the signature's own credential while an account is unbound.",
         "highlights": [
