@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.140",
+    "currentVersion": "0.1.141",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.140"
+      "BETA": "0.1.141"
     },
     "notes": [
       {
-        "version": "0.1.140",
+        "version": "0.1.141",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.141",
+        "summary": "Workspace-sync release. Three repositories moved after 0.1.140: sdkwork-models published the 2026.11.26.1 catalog with audio, video and image additions, sdkwork-messaging bound SMS signatures to IAM provider accounts (migration 0010) and refreshed its provider defaults, and sdkwork-birdcoder2 added the mobile connect rail entry. The gateway embeds the model catalog and the messaging module, so it is rebuilt: the new catalog is installed under data/sdkwork-models and the messaging migration is applied at bootstrap, with the send path falling back to the signature's own credential while an account is unbound.",
+        "highlights": [
+          "models: the 2026.11.26.1 catalog (audio, video and image additions, refreshed vendor sources and the official verification policy) is installed under data/sdkwork-models in the image",
+          "messaging: migration 0010 adds a nullable messaging_sms_signature.provider_account_id with a syntactic check constraint and a partial lookup index, so a signature can reference an IAM cloud account while existing rows and the local-ciphertext fallback keep working",
+          "messaging: the provider default seeds now create one signature row per supported provider, leave provider_account_id NULL (credentials are never pre-seeded) and stay idempotent; the messaging SDK is refreshed",
+          "gateway: the image is rebuilt so the embedded module set, the installed model catalog and the messaging schema are coherent again; the local production-shaped embedded stack applies migration 0010 before the remote host is touched",
+          "sync: sdkwork-birdcoder2 also advanced (mobile connect rail entry package); it is not embedded in the gateway image",
+          "verification: 0.1.141 is upgraded on the local production-shaped stack with /healthz, /readyz and the model-catalog readiness probe, then deployed to the remote production host with backup retention at 5 sets"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.140",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.140",
         "summary": "Coherent rebuild and redeploy of the 0.1.139 source tree. A full workspace sync across all 110 sdkwork-space repositories found no upstream delta, but the production install bundle was stale: its image.tar.gz carried the 0.1.137 image while the running container was 0.1.139, so a host restart or bundle re-run would have rolled the service back. This release rebuilds the current source into a fresh image, packages it with the matching bundle metadata, verifies it on the local production-shaped stack, then upgrades the remote production host and re-syncs the bundle so artifact, bundle and running container all agree.",
         "highlights": [
