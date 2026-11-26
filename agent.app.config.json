@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.139",
+    "currentVersion": "0.1.140",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.139"
+      "BETA": "0.1.140"
     },
     "notes": [
       {
-        "version": "0.1.139",
+        "version": "0.1.140",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.140",
+        "summary": "Coherent rebuild and redeploy of the 0.1.139 source tree. A full workspace sync across all 110 sdkwork-space repositories found no upstream delta, but the production install bundle was stale: its image.tar.gz carried the 0.1.137 image while the running container was 0.1.139, so a host restart or bundle re-run would have rolled the service back. This release rebuilds the current source into a fresh image, packages it with the matching bundle metadata, verifies it on the local production-shaped stack, then upgrades the remote production host and re-syncs the bundle so artifact, bundle and running container all agree.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fetched; every repository reports behind=0 and no fetch failures, so 0.1.139 already carried the newest source",
+          "deploy: the remote install bundle at /opt/deploy/sdkwork-api-cloud-gateway/bundle was stale - image.env named 0.1.139 while image.tar.gz held the 0.1.137 image (verified by sha256 and docker load), so the bundle and the running container disagreed",
+          "verification: the stale bundle image was loaded locally and identified as 0.1.137, which is why this release rebuilds instead of reusing the deployed bundle",
+          "gateway: rebuilt from HEAD with the 0.1.139 fixes (the 40301 upload-limit response and the verification-file handling), then upgraded on the local production-shaped embedded stack with /healthz, /readyz and the model-catalog readiness probe",
+          "deploy: remote production upgraded to 0.1.140, the bundle re-synced with the matching image.env and image.tar.gz, and backup retention kept at 5 sets",
+          "housekeeping: stale remote backup sets beyond the newest 5 were removed and unused 0.1.120/0.1.121/0.1.124 images dropped, which raised the remote free space from 3.2G to 10G before the deployment"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.139",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.139",
         "summary": "Rebuild of the 0.1.138 fixes. The 0.1.138 image linked a stale sdkwork-database-lifecycle artifact: its release build started before sdkwork-database f568daf (the XP_ extended-procedure fix) was restored in the shared checkout, so the company module's seed 022_company_profile_normalization.sql (which calls regexp_replace) was rejected as XP_ and the container crash-looped on database bootstrap (17 restarts; production was restored to 0.1.137 while this rebuild was prepared). 0.1.139 compiles that crate from the fixed source and carries the same two production fixes: the deploy applications-page 40301 (console user sessions are not application-bound machine credentials; sdkwork-deployments 3177eff + b7b3d39) and the domain verification-file 500 (deploy migration 0022 restoring updated_by + the Drive uploading-app ownership repair).",
         "highlights": [
