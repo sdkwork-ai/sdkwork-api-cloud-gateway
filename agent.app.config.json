@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.149",
+    "currentVersion": "0.1.150",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.149"
+      "BETA": "0.1.150"
     },
     "notes": [
       {
-        "version": "0.1.149",
+        "version": "0.1.150",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.150",
+        "summary": "Seed-replay repair on top of 0.1.149. Replaying a production backup through the bootstrap pass reached the messaging module and failed: the default email sender seed inserted senders that referenced the reserved seed account ids, but an operator-owned email account with the same scope and name already occupies the unique partial index, so `ON CONFLICT DO NOTHING` skipped the reserved account row and the sender insert violated `fk_messaging_email_sender_account`. Senders are now resolved through the seeded account uuid, so a deployment that already carries same-named accounts seeds its senders against the account it created instead of a non-existent reserved id. This release also carries the 0.1.149 catalog-activation repair, the 0.1.148 sandbox route surface declaration, and the sandbox module root in the container image, so a 0.1.143 deployment upgrades in one step.",
+        "highlights": [
+          "messaging: common seed 002_email_provider_defaults inserts email senders by joining messaging_email_account on the seeded account uuid; the seed no longer assumes the reserved account id exists, so a deployment whose operators already own accounts named aliyun/amazon_ses/mailgun/enterprise_mail (unique per scope and name while not soft-deleted) seeds senders against the surviving account row instead of raising fk_messaging_email_sender_account",
+          "cloudrouter: inherits the 0.1.149 catalog-activation repair (cloudrouter-billing 0008 trigger argument casts, pricing_rate.metering_mode projection in the official pricing sync, pricing 0014 tier-guard lifecycle scope)",
+          "gateway: inherits the 0.1.148 declarations that let the embedded sandbox assembly load and route (SDKWORK_SANDBOX_APP_ROOT in the container image and the /internal/v3/api/intelligence/sandbox dependency surface in specs/component.spec.json)",
+          "verification: the 0.1.150 image was replayed against a restored production backup in the local production-shaped stack before the production upgrade; /healthz, /readyz, the sandbox app/internal prefixes and the pricing catalog snapshot were checked on the upgraded local instance"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.149",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.149",
         "summary": "Catalog-activation repair on top of 0.1.146. The 0.1.146 catalog refresh could not activate: the pricing trigger cast a `name` argument the published bump function did not accept, the official pricing sync inserted catalog rates without their charge model, and the new tier-semantics guard rejected the lifecycle updates that retire a superseded price book. The embedded sdkwork-cloudrouter now declares the charge model from the payload, migration 0008 re-creates the catalog generation trigger with explicit argument casts, and migration 0014 scopes the tier guard to authoring writes, and the container declares the sandbox module discovery key so the embedded sandbox assembly can load its schema.",
         "highlights": [
