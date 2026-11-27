@@ -187,16 +187,39 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.142",
+    "currentVersion": "0.1.143",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.142"
+      "BETA": "0.1.143"
     },
     "notes": [
       {
-        "version": "0.1.142",
+        "version": "0.1.143",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.143",
+        "summary": "Workspace-sync release. Four embedded repositories moved after 0.1.142: sdkwork-deployments added the certificate archive port (attempt, bounded retry and drain of a certificate version's drive archive), operator-named certificate hostnames with manual DNS-01 presentation, and migration 0023 widening the archive due-index; sdkwork-messaging added migration 0015 (is_default singleton per tenant/organization on messaging_sms_signature) plus refreshed SMS provider seeds and message-template locale seeds; sdkwork-payment added checkout scene policies, payment audit events and the test-payment settle/cancel actions; sdkwork-order reads the capture status before settling a compensated payment attempt. The gateway embeds all four, so it is rebuilt and the new migrations (messaging 0015, deploy 0023) apply through the one-time migration pass before the remote upgrade.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fetched and every checkout now reports behind=0; the five dirty checkouts (sdkwork-agents, sdkwork-birdcoder2, sdkwork-daxuedazi, sdkwork-api-cloud-gateway) and the diverged sdkwork-cloudrouter (ahead=1, behind=2, frontend-only commits) were recorded and skipped without resetting or discarding local work",
+          "deployments: the new sdkwork-deploy-certificate-archive-port crate attempts, retries with a bounded budget and drains each certificate version's drive archive, a failed row becomes claimable again after an operator retry, and a certificate version queues its drive archive in its own transaction",
+          "deployments: operators can name certificate hostnames and present DNS-01 records by hand; the block-manifest and app SDK were regenerated for that surface",
+          "deploy: migration 0023 replaces idx_deploy_certificate_archive_due with a PENDING/STORING/FAILED predicate and adds idx_deploy_certificate_archive_current_version; both statements are idempotent (DROP INDEX IF EXISTS / CREATE INDEX IF NOT EXISTS) and the down-migration uses the canonical token",
+          "messaging: migration 0015 adds messaging_sms_signature.is_default with a partial unique index per (tenant_id, organization_id) and a lookup index, so the send chain resolves its head from an explicit default instead of chain order; the statements are ADD COLUMN/INDEX IF NOT EXISTS and the seed marks the Tencent Cloud signature as the default",
+          "messaging: SMS provider defaults and the en-US/zh-CN message-template locale seeds are refreshed, and the admin channel pages keep their selects interactive while explaining locked provider accounts",
+          "payment: checkout scene policies (upsert, list and resolution), payment audit events and the test-payment settle/cancel actions ship in the embedded payment assembly with the regenerated backend OpenAPI and SDK",
+          "order: the payment compensation path reads the capture status before settling a compensated attempt instead of settling blindly",
+          "gateway: Cargo.lock is resynced for sdkwork-deploy-certificate-archive-port so the locked build graph matches the advanced sibling crates",
+          "not embedded: sdkwork-account, sdkwork-cloudrouter, sdkwork-daxuedazi and sdkwork-birdcoder2 advanced with frontend, packaging or plugin changes only",
+          "verification: 0.1.143 is upgraded on the local production-shaped stack with /healthz, /readyz, the model-catalog readiness probe and the messaging/deploy migration history, then deployed to the remote production host with backup retention at 5 sets"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.142",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.142",
         "summary": "Workspace-sync release. Four repositories moved after 0.1.141: sdkwork-messaging added migrations 0011-0014 (email and SMS provider-account bindings plus more enterprise mailbox vendors) and verification-policy locale seeds, sdkwork-models published the 2026.11.26.3 catalog with the voice profile catalog, sdkwork-cloudrouter made the AI routing seed idempotent and grouped console API key accounts, and sdkwork-birdcoder2 advanced its mobile connect entry. The gateway embeds the model catalog, the messaging module and the cloudrouter assembly, so it is rebuilt: the new catalog installs under data/sdkwork-models, the messaging migrations apply at bootstrap, and the cloudrouter seed change ships in the embedded database modules.",
         "highlights": [
