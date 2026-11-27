@@ -730,13 +730,6 @@
     },
     {
       "surface": "app",
-      "prefix": "/app/v3/api/storage/generation_delivery",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-app-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "app",
       "prefix": "/app/v3/api/iot",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-app-api",

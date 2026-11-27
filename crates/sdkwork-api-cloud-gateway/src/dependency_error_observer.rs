@@ -127,7 +127,7 @@ mod tests {
 
     async fn server_error_with_body(len: usize) -> Response {
         let mut body = b"{\"detail\":\"".to_vec();
-        body.extend(std::iter::repeat(b'x').take(len));
+        body.extend(std::iter::repeat_n(b'x', len));
         body.extend_from_slice(b"\"}");
         Response::builder()
             .status(axum::http::StatusCode::INTERNAL_SERVER_ERROR)
