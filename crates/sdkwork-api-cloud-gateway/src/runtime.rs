@@ -427,8 +427,7 @@ async fn build_embedded_router(
     // from buffering a model prompt — the guard reads the whole body, and reading
     // it is the one step in the request path that can strand a large payload
     // before the dependent service ever sees it.
-    let external_protocol_prefixes =
-        crate::vendor_open_api_auth::vendor_open_api_prefixes(&config);
+    let external_protocol_prefixes = crate::vendor_open_api_auth::vendor_open_api_prefixes(&config);
     let mut framework =
         sdkwork_iam_web_adapter::build_web_framework_builder_with_open_api_prefixes_and_external_protocols(
             resolver,
@@ -2018,12 +2017,18 @@ mod tests {
             );
         }
         assert_eq!(
-            request.headers().get(header::CONTENT_LENGTH).expect("length"),
+            request
+                .headers()
+                .get(header::CONTENT_LENGTH)
+                .expect("length"),
             "19",
             "the buffered body states its own length"
         );
         assert_eq!(
-            request.headers().get("x-request-id").expect("end-to-end header"),
+            request
+                .headers()
+                .get("x-request-id")
+                .expect("end-to-end header"),
             "req-body-limit",
             "end-to-end headers are preserved"
         );
