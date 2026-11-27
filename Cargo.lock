@@ -10142,6 +10142,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-deploy-certificate-archive-port"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "sdkwork-database-id",
+ "sdkwork-deploy-certificate-material",
+ "sdkwork-deploy-contract",
+ "sdkwork-drive-object-runtime",
+ "sdkwork-drive-storage-contract",
+ "sdkwork-drive-workspace-service",
+ "sdkwork-utils-rust",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
 name = "sdkwork-deploy-certificate-material"
 version = "0.1.0"
 dependencies = [
@@ -10298,6 +10319,7 @@ dependencies = [
  "rustls-pki-types",
  "sdkwork-database-id",
  "sdkwork-database-sqlx",
+ "sdkwork-deploy-certificate-archive-port",
  "sdkwork-deploy-certificate-material",
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-content-provider-port",
@@ -11659,6 +11681,7 @@ dependencies = [
  "psl",
  "reqwest 0.13.1",
  "sdkwork-database-id",
+ "sdkwork-deploy-certificate-archive-port",
  "sdkwork-deploy-certificate-material",
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-content-provider-port",
