@@ -187,6 +187,7 @@ ENV SDKWORK_DATABASE_MODULES_ROOT=${INSTALL_ROOT}/database-modules \
     SDKWORK_PROMOTION_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-promotion \
     SDKWORK_PROMPTS_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-prompts \
     SDKWORK_RTC_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-rtc \
+    SDKWORK_SANDBOX_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-sandbox \
     SDKWORK_SEARCH_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-search \
     SDKWORK_SETTINGS_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-settings \
     SDKWORK_SHOP_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-shop \
