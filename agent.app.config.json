@@ -187,17 +187,17 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.148",
+    "currentVersion": "0.1.149",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.148"
+      "BETA": "0.1.149"
     },
     "notes": [
       {
-        "version": "0.1.148",
+        "version": "0.1.149",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.148",
+        "title": "sdkwork-api-cloud-gateway-v0.1.149",
         "summary": "Catalog-activation repair on top of 0.1.146. The 0.1.146 catalog refresh could not activate: the pricing trigger cast a `name` argument the published bump function did not accept, the official pricing sync inserted catalog rates without their charge model, and the new tier-semantics guard rejected the lifecycle updates that retire a superseded price book. The embedded sdkwork-cloudrouter now declares the charge model from the payload, migration 0008 re-creates the catalog generation trigger with explicit argument casts, and migration 0014 scopes the tier guard to authoring writes, and the container declares the sandbox module discovery key so the embedded sandbox assembly can load its schema.",
         "highlights": [
           "cloudrouter: cloudrouter-billing migration 0008 re-creates cloudrouter_trigger_catalog_generation so cloudrouter_bump_catalog_generation receives explicit casts; a trigger's `name` argument allows one implicit conversion and the published signature only accepted `varchar`, so every pricing write raised 'function ... does not exist'",
@@ -205,7 +205,8 @@
           "cloudrouter: pricing migration 0014 keeps the 0013 tier-semantics predicate for INSERT and for condition rewrites, returns early when an UPDATE leaves conditions untouched or performs a soft delete, and matches a bare time-window token instead of any value that contains one, so superseding a previous price-book version no longer aborts the sync",
           "models: the embedded catalog keeps catalogVersion 2026.11.26.3; the Flux 2 graduated scale activates as calculation_mode graduated through the projected charge model",
           "gateway: the container image declares SDKWORK_SANDBOX_APP_ROOT beside the other packaged module discovery keys, so the embedded sandbox assembly resolves its database module instead of failing the router build with 'load sandbox database module failed'",
-          "verification: 0.1.148 is upgraded on the local production-shaped stack with /healthz, /readyz, the model-catalog readiness probe and the pricing, cloudrouter-billing and sandbox migration history before the remote production upgrade"
+          "gateway: the component contract declares the sandbox internal-api prefix /internal/v3/api/intelligence/sandbox against the same embedded service id, so the sandbox internal route registers instead of failing the router build with 'route ... is not declared by a matching dependency API surface'",
+          "verification: 0.1.149 is upgraded on the local production-shaped stack with /healthz, /readyz, the model-catalog readiness probe and the pricing, cloudrouter-billing and sandbox migration history before the remote production upgrade"
         ],
         "packageIds": [
           "container-x64-standalone-container-oci"
