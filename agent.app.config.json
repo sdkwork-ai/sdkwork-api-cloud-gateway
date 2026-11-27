@@ -187,16 +187,40 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.143",
+    "currentVersion": "0.1.144",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.143"
+      "BETA": "0.1.144"
     },
     "notes": [
       {
-        "version": "0.1.143",
+        "version": "0.1.144",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.144",
+        "summary": "Workspace-sync release. After 0.1.143 the gateway took the two upstream main commits it was missing (the sandbox app-api dependency surface declaration and comments resolution through the shared registry) and merged them with the local release line. Fifteen embedded repositories moved: sdkwork-sandbox added the instance runtime kind with migration 0003, sdkwork-payment added payer requirements, notification signing and the test-payment console, sdkwork-messaging expanded the template seeds and added the template-center diagnostic, sdkwork-deployments added the application detail package with usage trends, sdkwork-models reworked catalog pricing into charge models with refreshed Flux 2 prices, and sdkwork-iam, sdkwork-im, sdkwork-mail, sdkwork-order, sdkwork-feeds, sdkwork-community, sdkwork-generations and sdkwork-cloudrouter now resolve their peer backends through the shared HTTP service registry. The gateway embeds all of them, so it is rebuilt and sandbox migration 0003 applies through the one-time migration pass before the remote upgrade.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fetched; fifteen advanced (sdkwork-assets, sdkwork-community, sdkwork-deployments, sdkwork-drive, sdkwork-feeds, sdkwork-generations, sdkwork-iam, sdkwork-im, sdkwork-mail, sdkwork-messaging, sdkwork-models, sdkwork-order, sdkwork-payment, sdkwork-sandbox, sdkwork-specs) and sdkwork-cloudrouter was merged after its one local test fixture was committed; the three remaining dirty checkouts (sdkwork-agents, sdkwork-birdcoder2, sdkwork-daxuedazi) hold submodule-pointer and plugin changes only and were recorded without resetting local work",
+          "gateway: the sandbox app-api dependency surface is declared in the component contract, the process-shared database pool spec and the router export, and the registry test asserts the advertised surface",
+          "gateway: the comments surface resolves through the shared HTTP service registry instead of a static base URL, and Cargo.lock is resynced for the merged crate graph",
+          "sandbox: instances carry an explicit runtime kind and migration 0003 adds the column; the statements are ADD COLUMN IF NOT EXISTS with a canonical down-migration",
+          "payment: payer requirements are declared on checkout scenes, payment notifications are signed, and the test-payment console drives settle/cancel against the embedded payment assembly",
+          "messaging: the template seeds expand, the template-center diagnostic reports missing template variables, the default SMS signature resolution stays on migration 0015, and the channel pages keep their selects interactive",
+          "deployments: the application detail package ships usage trends, the IAM backend resolves through the shared registry, and the certificate archive index from migration 0023 is unchanged",
+          "models: catalog pricing moves to charge models with refreshed Flux 2 prices inside catalogVersion 2026.11.26.3, so the installed catalog stays coherent with the embedded modelkit",
+          "registry: sdkwork-iam, sdkwork-im, sdkwork-mail, sdkwork-order, sdkwork-feeds, sdkwork-community, sdkwork-generations, sdkwork-models and sdkwork-deployments resolve peer backends through the shared HTTP service registry, which the gateway advertises for every declared dependency surface",
+          "cloudrouter: the embedded assembly picks up group resource prices, the settle/cancel test-payment actions and the deployment app detail route",
+          "not embedded: sdkwork-assets regenerated its Rust app SDK, sdkwork-drive annotated the outbox webhook destination, and sdkwork-specs advanced its standards bodies",
+          "verification: 0.1.144 is upgraded on the local production-shaped stack with /healthz, /readyz, the model-catalog readiness probe and the sandbox migration history, then deployed to the remote production host with backup retention at 5 sets"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.143",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.143",
         "summary": "Workspace-sync release. Four embedded repositories moved after 0.1.142: sdkwork-deployments added the certificate archive port (attempt, bounded retry and drain of a certificate version's drive archive), operator-named certificate hostnames with manual DNS-01 presentation, and migration 0023 widening the archive due-index; sdkwork-messaging added migration 0015 (is_default singleton per tenant/organization on messaging_sms_signature) plus refreshed SMS provider seeds and message-template locale seeds; sdkwork-payment added checkout scene policies, payment audit events and the test-payment settle/cancel actions; sdkwork-order reads the capture status before settling a compensated payment attempt. The gateway embeds all four, so it is rebuilt and the new migrations (messaging 0015, deploy 0023) apply through the one-time migration pass before the remote upgrade.",
         "highlights": [
