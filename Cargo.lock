@@ -7318,6 +7318,7 @@ dependencies = [
  "sdkwork-api-promotion-assembly",
  "sdkwork-api-prompts-assembly",
  "sdkwork-api-rtc-assembly",
+ "sdkwork-api-sandbox-assembly",
  "sdkwork-api-search-assembly",
  "sdkwork-api-settings-assembly",
  "sdkwork-api-shop-assembly",
@@ -7655,8 +7656,8 @@ dependencies = [
  "async-trait",
  "axum 0.8.9",
  "chrono",
- "sdkwork-api-assets-assembly",
  "sdkwork-database-sqlx",
+ "sdkwork-discovery-client",
  "sdkwork-generations-database-host",
  "sdkwork-generations-delivery-adapter",
  "sdkwork-generations-provider-adapter",
@@ -8654,6 +8655,17 @@ dependencies = [
  "serde_json",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "sdkwork-assets-app-sdk-generated-rust"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "reqwest 0.13.1",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -10794,6 +10806,7 @@ dependencies = [
  "sdkwork-content-feeds-service",
  "sdkwork-content-news-service",
  "sdkwork-database-sqlx",
+ "sdkwork-utils-rust",
  "serde",
  "serde_json",
  "sqlx",
@@ -10951,6 +10964,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "reqwest 0.13.1",
+ "sdkwork-assets-app-sdk-generated-rust",
  "sdkwork-intelligence-generations-service",
  "sdkwork-utils-rust",
  "serde",
@@ -10989,6 +11003,7 @@ dependencies = [
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
+ "thiserror 1.0.69",
  "tracing",
  "uuid",
 ]
