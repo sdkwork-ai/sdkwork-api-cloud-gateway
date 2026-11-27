@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.150",
+    "currentVersion": "0.1.151",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.150"
+      "BETA": "0.1.151"
     },
     "notes": [
       {
-        "version": "0.1.150",
+        "version": "0.1.151",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.151",
+        "summary": "Second seed-replay repair. Replaying a production backup through the bootstrap pass reached the messaging module and cleared the email sender seed, then failed on the SMS signature seed for the same reason: the seeded signatures referenced the reserved seed account ids while an operator-owned account with the same scope and name occupied the unique index, so the account row was skipped and the signature insert violated fk_messaging_sms_signature_account. Signatures now resolve their account through the seeded uuid. A full replay of the restored production snapshot then ran all sixty database modules to completion (seven pending migrations, six pending messaging seeds, no other module pending), so this image is the one cleared for the production upgrade.",
+        "highlights": [
+          "messaging: common seed 003_sms_provider_defaults resolves messaging_sms_signature.account_id by joining messaging_sms_account on the seeded uuid instead of assuming the reserved account id exists, matching the email sender repair in 0.1.150",
+          "verification: the production snapshot was restored into a local pg18 instance and the full bootstrap ran to completion (60 modules, 319 migrations, 273 seeds) with the fixed seeds mounted, so the production upgrade applies only messaging 002/003 plus the five locale seeds",
+          "cloudrouter: carries the 0.1.149 catalog-activation repair and the 0.1.150 email sender seed repair unchanged",
+          "gateway: carries the 0.1.148 sandbox module root and dependency surface declarations unchanged"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.150",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.150",
         "summary": "Seed-replay repair on top of 0.1.149. Replaying a production backup through the bootstrap pass reached the messaging module and failed: the default email sender seed inserted senders that referenced the reserved seed account ids, but an operator-owned email account with the same scope and name already occupies the unique partial index, so `ON CONFLICT DO NOTHING` skipped the reserved account row and the sender insert violated `fk_messaging_email_sender_account`. Senders are now resolved through the seeded account uuid, so a deployment that already carries same-named accounts seeds its senders against the account it created instead of a non-existent reserved id. This release also carries the 0.1.149 catalog-activation repair, the 0.1.148 sandbox route surface declaration, and the sandbox module root in the container image, so a 0.1.143 deployment upgrades in one step.",
         "highlights": [
