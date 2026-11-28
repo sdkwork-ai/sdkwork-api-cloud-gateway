@@ -1243,22 +1243,21 @@ fn request_timeout_parses_from_toml_and_env_and_is_bounded() {
     assert_eq!(1200, overridden.request.timeout_secs);
 
     // Freezing the gate back onto the platform default (or below it) is the
-    // regression this budget exists to prevent, so the bound is enforced.
-    let too_small = GatewayRuntimeConfig::from_toml_str(
+    // regression this budget exists to prevent, so the bound is enforced while
+    // the profile is loaded, before a process can start with it.
+    assert!(GatewayRuntimeConfig::from_toml_str(
         r#"
         [request]
         timeoutSeconds = 5
     "#,
     )
-    .expect("parse");
-    assert!(too_small.validate().is_err());
+    .is_err());
 
-    let too_large = GatewayRuntimeConfig::from_toml_str(
+    assert!(GatewayRuntimeConfig::from_toml_str(
         r#"
         [request]
         timeoutSeconds = 7200
     "#,
     )
-    .expect("parse");
-    assert!(too_large.validate().is_err());
+    .is_err());
 }

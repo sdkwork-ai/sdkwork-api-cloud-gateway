@@ -339,7 +339,7 @@ pub struct GatewayRequestConfig {
     /// The gateway therefore declares its own budget, longer than the Cloud
     /// Router upstream relay budget (`SDKWORK_CLOUDROUTER_GATEWAY_REQUEST_TIMEOUT_MILLIS`,
     /// 300 s by default) and shorter than the edge proxy read timeout (3600 s).
-    #[serde(default = "default_request_timeout_secs")]
+    #[serde(default = "default_request_timeout_secs", alias = "timeoutSeconds")]
     pub timeout_secs: u64,
 }
 
