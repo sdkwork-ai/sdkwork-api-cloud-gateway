@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.156",
+    "currentVersion": "0.1.157",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.156"
+      "BETA": "0.1.157"
     },
     "notes": [
       {
-        "version": "0.1.156",
+        "version": "0.1.157",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.157",
+        "summary": "Schema drift repair on top of 0.1.156. The folded sdkwork-company 0001 baseline grew the seven company_*_translation tables, but a database baselined before that growth keeps its original snapshot because the lifecycle replays a baseline only while its anchor table is missing. On the existing production database the dictionary translation seed aborted with 'relation company_classification_translation does not exist', which failed the whole bootstrap before the serve phase. New company migration 0005 recreates those tables and their indexes from the baseline, including the unique keys the seeds' ON CONFLICT targets, and is verified by dropping the tables from a baseline-seeded scratch database and re-applying. The 0.1.156 plugin seed repair ships in the same image.",
+        "highlights": [
+          "company: 0005_company_localized_translation_schema recreates the seven localized display tables on databases whose anchored baseline predates the fold",
+          "plugins: the dsh-market media seed stays unique on uuid for a payload that repeats one screenshot URL",
+          "verification: 0005 applies cleanly to a baseline-seeded scratch database after the seven tables are dropped, and the local production-parity bootstrap completes with zero module failures"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.156",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.156",
         "summary": "Seed-replay repair on top of 0.1.155. The dsh-market registry snapshot lists one screenshot URL five times for Re50Na/dsh-tokyonight-theme, and media identifiers derive from the kind and URL, so all five rows shared one uuid and the sdkwork-plugins seed aborted on ai_plugin_media_uuid_key. That stopped the local production-parity bootstrap before the serve phase and left the gateway restarting. The plugins importer now keeps the first occurrence of a repeated screenshot URL and the generated media insert deduplicates the payload by uuid, so an older payload still replays. Verified with the plugin seed chain in a rolled-back transaction on the production-parity database: 12092 media rows insert cleanly where the previous chain aborted.",
         "highlights": [
