@@ -187,22 +187,23 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.153",
+    "currentVersion": "0.1.154",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.153"
+      "BETA": "0.1.154"
     },
     "notes": [
       {
-        "version": "0.1.153",
+        "version": "0.1.154",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.153",
+        "title": "sdkwork-api-cloud-gateway-v0.1.154",
         "summary": "Workspace sync rebuild on top of 0.1.152. The gateway now declares the sdkwork-plugins /app/v3/api/plugin_installations dependency surface that the pulled plugins routes expose (PUT /app/v3/api/plugin_installations/{hostId}, operation plugins.syncInstallation), so the gateway API closure check is clean again instead of failing every route-closure gate. The dependency prefix inventory is reconciled with the declared surfaces: sdkwork-cloudrouter gains /app/v3/api/iot, /app/v3/api/memory and /backend/v3/api/memory, and duplicated prefixes in appstore, order and deployments are removed, so the component API surface prefix check passes. Carries the 0.1.152 relay request budget (SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS, default 900 s), the Cloud Router rating-decision bind repair and the numeric monetary-column reads for the expired-hold sweep unchanged.",
         "highlights": [
           "gateway: declares the sdkwork-plugins /app/v3/api/plugin_installations app surface and dependency prefix, matching the pulled plugins route manifest (PUT /app/v3/api/plugin_installations/{hostId})",
           "gateway: reconciles dependency apiPrefixes with apiSurfaces - cloudrouter adds /app/v3/api/iot, /app/v3/api/memory and /backend/v3/api/memory; appstore, order and deployments duplicate prefixes are removed",
           "workspace: 110 sibling repositories were synced; repositories with local work, a detached HEAD, a non-main branch or a diverged history were left untouched and reported instead of being reset",
+          "company: adds the 008 profile reassignment seed so the refreshed listed directory converges ten ticker-reuse and IPO-promotion id changes instead of aborting the seed run on company_profile_tenant_id_name_key, which blocked the 0.1.153 boot in both local and production",
           "cloudrouter: carries the 0.1.152 rating-decision pricing_layer bind repair, the dead-letter readiness recovery and the numeric monetary-column reads for acct_hold/acct_transfer/acct_ledger_entry",
           "gateway: carries the 0.1.152 request budget so the buffered /v1/chat/completions relay answers past the platform 30-second default instead of returning 408 40801",
           "verification: local production-parity deployment and remote production upgrade, then /healthz and /readyz 200, container health, image tag parity with the bundle manifest, and exactly five retained backups"
