@@ -9152,16 +9152,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sdkwork-cloudrouter-admin-data-center-repository-sqlx"
-version = "0.4.7"
-dependencies = [
- "chrono",
- "sdkwork-cloudrouter-router-service",
- "sdkwork-utils-rust",
- "sqlx",
-]
-
-[[package]]
 name = "sdkwork-cloudrouter-admin-monitor-repository-sqlx"
 version = "0.4.7"
 dependencies = [
@@ -9252,7 +9242,6 @@ dependencies = [
  "sdkwork-cloudrouter-http",
  "sdkwork-cloudrouter-license",
  "sdkwork-cloudrouter-observability",
- "sdkwork-cloudrouter-open-recharge-repository-sqlx",
  "sdkwork-cloudrouter-provider-adapter-contract",
  "sdkwork-cloudrouter-provider-adapter-http",
  "sdkwork-cloudrouter-provider-adapter-registry",
@@ -9358,18 +9347,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sdkwork-cloudrouter-open-recharge-repository-sqlx"
-version = "0.4.7"
-dependencies = [
- "sdkwork-cloudrouter-router-service",
- "sdkwork-contract-service",
- "sdkwork-order-repository-sqlx",
- "sdkwork-order-service",
- "sdkwork-utils-rust",
- "sqlx",
-]
-
-[[package]]
 name = "sdkwork-cloudrouter-paas-plugin"
 version = "0.4.7"
 dependencies = [
@@ -9458,7 +9435,6 @@ dependencies = [
  "sdkwork-cloudrouter-provider-adapter-http",
  "sdkwork-cloudrouter-provider-adapter-registry",
  "sdkwork-cloudrouter-security",
- "sdkwork-cloudrouter-upstream-recharge",
  "sdkwork-contract-service",
  "sdkwork-database-config",
  "sdkwork-database-id",
@@ -9482,7 +9458,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
- "thiserror 1.0.69",
  "tokio",
  "tracing",
  "url",
@@ -9516,18 +9491,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
-]
-
-[[package]]
-name = "sdkwork-cloudrouter-upstream-recharge"
-version = "0.4.7"
-dependencies = [
- "async-trait",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "url",
 ]
 
 [[package]]
@@ -14542,14 +14505,12 @@ dependencies = [
  "sdkwork-api-log-assembly",
  "sdkwork-cloudrouter-admin-analytics-repository-sqlx",
  "sdkwork-cloudrouter-admin-dashboard-repository-sqlx",
- "sdkwork-cloudrouter-admin-data-center-repository-sqlx",
  "sdkwork-cloudrouter-admin-monitor-repository-sqlx",
  "sdkwork-cloudrouter-config",
  "sdkwork-cloudrouter-database-host",
  "sdkwork-cloudrouter-http",
  "sdkwork-cloudrouter-observability",
  "sdkwork-cloudrouter-router-service",
- "sdkwork-cloudrouter-upstream-recharge",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-web-adapter",
