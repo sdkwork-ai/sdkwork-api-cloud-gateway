@@ -187,16 +187,42 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.151",
+    "currentVersion": "0.1.152",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.151"
+      "BETA": "0.1.152"
     },
     "notes": [
       {
-        "version": "0.1.151",
+        "version": "0.1.152",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.152",
+        "summary": "Repairs three production defects behind the reported chat-completion failure. (1) The gateway is assembled by the IAM web adapter with production_defaults(), whose 30-second request budget is the platform request/response default; the buffered /v1/chat/completions relay exceeds it on long turns and was aborted with a 288-byte ProblemDetail 40801 (operationId createChatCompletion), exactly what the production edge logged 14 times. The gateway now declares request.timeoutSeconds (SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS, default 900 s, bounded 30-3600 s) above the Cloud Router relay budget instead of inheriting 30 s. (2) The Cloud Router rating-decision upsert bound 42 parameters for 43 placeholders, so every usage accounting write failed with SQLSTATE 08P01, retried, exhausted and dead-lettered 370 records; the dead-letter backlog then latched /readyz at 503 and left the container unhealthy. The missing pricing_layer bind is fixed, a test pins placeholder/bind symmetry for every accounting upsert, and a drained dead-letter queue now clears readiness degradation instead of pinning it. (3) The account expired-hold sweep decoded the BIGINT acct_hold.amount as text, which silently yields the empty string, so parse_amount_minor rejected the sweep and no expired hold was ever released - 33 holds stayed frozen and later requests answered 402 insufficient balance. All monetary columns are read numerically, with a guard test.",
+        "highlights": [
+          "root cause of the 408: sdkwork-iam-web-adapter assembles the gateway with WebFrameworkBuilder::production_defaults(), which sets PRODUCTION_DEFAULT_REQUEST_TIMEOUT_SECS = 30 and applies it as a router-wide handler timeout; a buffered non-streaming chat completion that runs longer is answered with HTTP 408 code 40801 title \"Request timeout\" detail \"request timed out\"",
+          "evidence: the production edge (sdkwork-api-gateway.access.log) logged 14 POST /v1/chat/completions 408 responses with a 288-byte body, byte-identical to the web-framework request-timeout ProblemDetail including operationId createChatCompletion, retried roughly every 30 s",
+          "fix: GatewayRequestConfig gains timeoutSeconds (env SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS), default DEFAULT_REQUEST_TIMEOUT_SECS = 900, validated in [30, 3600]; runtime.rs applies it explicitly over the platform default so the relay budget is the gateway's own decision rather than an inherited request/response default",
+          "root cause of the unhealthy container: the Cloud Router UPSERT_RATING_DECISION declared 43 placeholders while upsert_rating_decision bound 42 (pricing_layer was never bound), so every write failed with SQLSTATE 08P01 and the accounting retry dead-lettered the records after 7 attempts",
+          "fix: the missing pricing_layer bind is restored; a new test derives every accounting upsert's placeholder count from its SQL and requires an equal number of .bind(..) calls, so a column added without a binding fails in CI instead of on the production wire",
+          "fix: a dead-letter backlog is now recoverable health state - it is cleared once dead_letter_depth() returns zero, while a record lost outright (primary write and durable enqueue both failed) keeps the sticky unreconciled flag",
+          "root cause of the 402: sweep_expired_holds (and the per-tenant expire_expired_holds path) read the BIGINT acct_hold.amount through string_cell, which is try_get::<String> and degrades to \"\" on an INT8 cell; parse_amount_minor(\"\") then failed with \"money amount must be a non-negative number with up to 6 decimal places\" and rolled the whole sweep transaction back, leaving 33 expired holds frozen and the wallet unable to pay",
+          "fix: every monetary column (acct_hold.amount, acct_transfer.amount, acct_ledger_entry.amount/balance_before/balance_after) is decoded with integer_cell+format_i64, guarded by a test that rejects a text read of those columns",
+          "verification: production image rebuild and in-place upgrade, then /readyz 200, a drained dead-letter queue, no 08P01 lines, released expired holds, and a chat completion that runs past 30 s answering 200 instead of 408"
+        ],
+        "packageIds": [
+          "linux-x64-standalone-server-tar-gz",
+          "linux-x64-cloud-server-tar-gz",
+          "windows-x64-standalone-server-tar-gz",
+          "windows-x64-cloud-server-tar-gz",
+          "macos-arm64-standalone-server-tar-gz",
+          "macos-arm64-cloud-server-tar-gz"
+        ]
+      },
+      {
+        "version": "0.1.151",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.151",
         "summary": "Second seed-replay repair. Replaying a production backup through the bootstrap pass reached the messaging module and cleared the email sender seed, then failed on the SMS signature seed for the same reason: the seeded signatures referenced the reserved seed account ids while an operator-owned account with the same scope and name occupied the unique index, so the account row was skipped and the signature insert violated fk_messaging_sms_signature_account. Signatures now resolve their account through the seeded uuid. A full replay of the restored production snapshot then ran all sixty database modules to completion (seven pending migrations, six pending messaging seeds, no other module pending), so this image is the one cleared for the production upgrade.",
         "highlights": [
@@ -2240,9 +2266,9 @@
           "packageId": "linux-x64-standalone-server-tar-gz",
           "outputs": [
             {
-              "path": "dist/server/sdkwork-api-cloud-gateway-0.1.13-linux-x64-standalone-server.tar.gz",
+              "path": "dist/server/sdkwork-api-cloud-gateway-0.1.152-linux-x64-standalone-server.tar.gz",
               "type": "file",
-              "fileName": "sdkwork-api-cloud-gateway-0.1.13-linux-x64-standalone-server.tar.gz"
+              "fileName": "sdkwork-api-cloud-gateway-0.1.152-linux-x64-standalone-server.tar.gz"
             }
           ]
         },
@@ -2252,9 +2278,9 @@
           "packageId": "linux-x64-cloud-server-tar-gz",
           "outputs": [
             {
-              "path": "dist/server/sdkwork-api-cloud-gateway-0.1.13-linux-x64-cloud-server.tar.gz",
+              "path": "dist/server/sdkwork-api-cloud-gateway-0.1.152-linux-x64-cloud-server.tar.gz",
               "type": "file",
-              "fileName": "sdkwork-api-cloud-gateway-0.1.13-linux-x64-cloud-server.tar.gz"
+              "fileName": "sdkwork-api-cloud-gateway-0.1.152-linux-x64-cloud-server.tar.gz"
             }
           ]
         }

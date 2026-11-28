@@ -512,6 +512,16 @@ async fn build_embedded_router(
     }
     let dynamic_cors_source: Arc<dyn sdkwork_web_core::DynamicCorsPolicySource> = cors.clone();
     let framework = framework.dynamic_cors_policy_source(dynamic_cors_source);
+    // The IAM adapter assembles a production framework with
+    // `production_defaults()`, whose 30-second request budget is the platform's
+    // request/response default. This gateway also relays the OpenAI-compatible
+    // `open-api` surface, where a buffered non-streaming completion routinely
+    // exceeds 30 seconds; the platform default aborted it and answered
+    // `408` / `40801`, which callers saw as a failed chat completion. The
+    // gateway therefore declares its own budget explicitly (longer than the
+    // Cloud Router relay budget, shorter than the edge read timeout).
+    let framework =
+        framework.request_timeout(std::time::Duration::from_secs(config.request.timeout_secs));
     let hosted = composed.into_hosted(framework);
     let bridge_config = config.clone();
     let router = GatewayRuntime::with_registry_and_composed_router(config, registry, hosted.router)
