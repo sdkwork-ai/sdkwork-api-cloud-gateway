@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.154",
+    "currentVersion": "0.1.155",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.154"
+      "BETA": "0.1.155"
     },
     "notes": [
       {
-        "version": "0.1.154",
+        "version": "0.1.155",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.155",
+        "summary": "Seed-replay repair on top of 0.1.154. The refreshed listed-company directory re-keys ten issuers and folds 49 A+H issuers into their A-share survivor, so replaying the pending sdkwork-company seeds on an existing database aborted on company_profile_tenant_id_name_key and company_listing_primary_uidx. The 008 reassignment seed now copies the surviving profile, moves every dependent row and retires the stale id; a new 008 fold seed releases the shared primary listing/sector slot for the 49 dual-listed profiles. Five generated seeds (IPO pipeline, business segments, US SIC industries, Wikidata relations, Form D rounds) now upsert with ON CONFLICT instead of re-inserting deterministic ids, so a checksum bump no longer fails on the primary key. Verified end to end: the full pending chain (company baseline plus 23 seeds) applies in one transaction on a production-parity database.",
+        "highlights": [
+          "company: 008_company_profile_reassignments copies the survivor profile, re-parents 17 dependent tables and retires the stale id for ten ticker-reuse and IPO-promotion re-keys",
+          "company: new 008_listed_company_profile_merges folds 49 A+H dual-listed profiles into their A-share survivor, clearing company_listing_primary_uidx before 009 re-keys the Hong Kong listings",
+          "company: 026/027/028/029/030 generated seeds are replay-safe (ON CONFLICT ... DO UPDATE), unblocking checksum-driven seed replays on existing databases",
+          "verification: the company baseline plus all 23 pending seeds apply in a single transaction against the production-parity local database",
+          "verification: local production-parity deployment and remote production upgrade, then /healthz and /readyz 200, container health, image tag parity with the bundle manifest, and exactly five retained backups"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.154",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.154",
         "summary": "Workspace sync rebuild on top of 0.1.152. The gateway now declares the sdkwork-plugins /app/v3/api/plugin_installations dependency surface that the pulled plugins routes expose (PUT /app/v3/api/plugin_installations/{hostId}, operation plugins.syncInstallation), so the gateway API closure check is clean again instead of failing every route-closure gate. The dependency prefix inventory is reconciled with the declared surfaces: sdkwork-cloudrouter gains /app/v3/api/iot, /app/v3/api/memory and /backend/v3/api/memory, and duplicated prefixes in appstore, order and deployments are removed, so the component API surface prefix check passes. Carries the 0.1.152 relay request budget (SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS, default 900 s), the Cloud Router rating-decision bind repair and the numeric monetary-column reads for the expired-hold sweep unchanged.",
         "highlights": [
