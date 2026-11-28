@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.155",
+    "currentVersion": "0.1.156",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.155"
+      "BETA": "0.1.156"
     },
     "notes": [
       {
-        "version": "0.1.155",
+        "version": "0.1.156",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.156",
+        "summary": "Seed-replay repair on top of 0.1.155. The dsh-market registry snapshot lists one screenshot URL five times for Re50Na/dsh-tokyonight-theme, and media identifiers derive from the kind and URL, so all five rows shared one uuid and the sdkwork-plugins seed aborted on ai_plugin_media_uuid_key. That stopped the local production-parity bootstrap before the serve phase and left the gateway restarting. The plugins importer now keeps the first occurrence of a repeated screenshot URL and the generated media insert deduplicates the payload by uuid, so an older payload still replays. Verified with the plugin seed chain in a rolled-back transaction on the production-parity database: 12092 media rows insert cleanly where the previous chain aborted.",
+        "highlights": [
+          "plugins: import_dsh_market_catalog deduplicates repeated screenshot URLs before assigning sortOrder, so identifiers stay stable and unique",
+          "plugins: 003_dsh_market_catalog media insert deduplicates the catalog payload by uuid, keeping a pre-dedup payload replayable",
+          "verification: 001/002/003 plugin seeds apply inside one transaction on the production-parity database (12092 media, 41266 capability, 22704 target rows) and roll back cleanly"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.155",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.155",
         "summary": "Seed-replay repair on top of 0.1.154. The refreshed listed-company directory re-keys ten issuers and folds 49 A+H issuers into their A-share survivor, so replaying the pending sdkwork-company seeds on an existing database aborted on company_profile_tenant_id_name_key and company_listing_primary_uidx. The 008 reassignment seed now copies the surviving profile, moves every dependent row and retires the stale id; a new 008 fold seed releases the shared primary listing/sector slot for the 49 dual-listed profiles. Five generated seeds (IPO pipeline, business segments, US SIC industries, Wikidata relations, Form D rounds) now upsert with ON CONFLICT instead of re-inserting deterministic ids, so a checksum bump no longer fails on the primary key. Verified end to end: the full pending chain (company baseline plus 23 seeds) applies in one transaction on a production-parity database.",
         "highlights": [
