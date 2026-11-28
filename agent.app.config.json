@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.157",
+    "currentVersion": "0.1.158",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.157"
+      "BETA": "0.1.158"
     },
     "notes": [
       {
-        "version": "0.1.157",
+        "version": "0.1.158",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.158",
+        "summary": "IAM alignment release on top of 0.1.157. sdkwork-iam now exports the canonical complete router factory from the API assembly, so web_module and the pool-bound variant compose the same owner HTTP surface, and the RBAC role-assignment guard returns a typed RoleAssignmentValidationError that keeps the database source instead of a flattened string. The backend IAM management surface adopts the enterprise order and seat-management contract in the same revision. The gateway image is rebuilt against the refreshed embedded IAM assembly; it carries no gateway-local code change and no new database migration beyond the 0.1.157 company repair.",
+        "highlights": [
+          "iam: sdkwork-api-iam-assembly exports assemble_api_router and web_module composes through it",
+          "iam: ensure_role_assignment_allowed_tx returns RoleAssignmentValidationError with an optional sqlx source",
+          "iam: backend management surface carries the enterprise order and seat-management alignment",
+          "gateway: image rebuilt against the refreshed embedded IAM assembly, database migrations unchanged from 0.1.157"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.157",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.157",
         "summary": "Schema drift repair on top of 0.1.156. The folded sdkwork-company 0001 baseline grew the seven company_*_translation tables, but a database baselined before that growth keeps its original snapshot because the lifecycle replays a baseline only while its anchor table is missing. On the existing production database the dictionary translation seed aborted with 'relation company_classification_translation does not exist', which failed the whole bootstrap before the serve phase. New company migration 0005 recreates those tables and their indexes from the baseline, including the unique keys the seeds' ON CONFLICT targets, and is verified by dropping the tables from a baseline-seeded scratch database and re-applying. The 0.1.156 plugin seed repair ships in the same image.",
         "highlights": [
