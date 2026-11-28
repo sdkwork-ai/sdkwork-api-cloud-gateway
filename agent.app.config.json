@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.152",
+    "currentVersion": "0.1.153",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.152"
+      "BETA": "0.1.153"
     },
     "notes": [
       {
-        "version": "0.1.152",
+        "version": "0.1.153",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.153",
+        "summary": "Workspace sync rebuild on top of 0.1.152. The gateway now declares the sdkwork-plugins /app/v3/api/plugin_installations dependency surface that the pulled plugins routes expose (PUT /app/v3/api/plugin_installations/{hostId}, operation plugins.syncInstallation), so the gateway API closure check is clean again instead of failing every route-closure gate. The dependency prefix inventory is reconciled with the declared surfaces: sdkwork-cloudrouter gains /app/v3/api/iot, /app/v3/api/memory and /backend/v3/api/memory, and duplicated prefixes in appstore, order and deployments are removed, so the component API surface prefix check passes. Carries the 0.1.152 relay request budget (SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS, default 900 s), the Cloud Router rating-decision bind repair and the numeric monetary-column reads for the expired-hold sweep unchanged.",
+        "highlights": [
+          "gateway: declares the sdkwork-plugins /app/v3/api/plugin_installations app surface and dependency prefix, matching the pulled plugins route manifest (PUT /app/v3/api/plugin_installations/{hostId})",
+          "gateway: reconciles dependency apiPrefixes with apiSurfaces - cloudrouter adds /app/v3/api/iot, /app/v3/api/memory and /backend/v3/api/memory; appstore, order and deployments duplicate prefixes are removed",
+          "workspace: 110 sibling repositories were synced; repositories with local work, a detached HEAD, a non-main branch or a diverged history were left untouched and reported instead of being reset",
+          "cloudrouter: carries the 0.1.152 rating-decision pricing_layer bind repair, the dead-letter readiness recovery and the numeric monetary-column reads for acct_hold/acct_transfer/acct_ledger_entry",
+          "gateway: carries the 0.1.152 request budget so the buffered /v1/chat/completions relay answers past the platform 30-second default instead of returning 408 40801",
+          "verification: local production-parity deployment and remote production upgrade, then /healthz and /readyz 200, container health, image tag parity with the bundle manifest, and exactly five retained backups"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.152",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.152",
         "summary": "Repairs three production defects behind the reported chat-completion failure. (1) The gateway is assembled by the IAM web adapter with production_defaults(), whose 30-second request budget is the platform request/response default; the buffered /v1/chat/completions relay exceeds it on long turns and was aborted with a 288-byte ProblemDetail 40801 (operationId createChatCompletion), exactly what the production edge logged 14 times. The gateway now declares request.timeoutSeconds (SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS, default 900 s, bounded 30-3600 s) above the Cloud Router relay budget instead of inheriting 30 s. (2) The Cloud Router rating-decision upsert bound 42 parameters for 43 placeholders, so every usage accounting write failed with SQLSTATE 08P01, retried, exhausted and dead-lettered 370 records; the dead-letter backlog then latched /readyz at 503 and left the container unhealthy. The missing pricing_layer bind is fixed, a test pins placeholder/bind symmetry for every accounting upsert, and a drained dead-letter queue now clears readiness degradation instead of pinning it. (3) The account expired-hold sweep decoded the BIGINT acct_hold.amount as text, which silently yields the empty string, so parse_amount_minor rejected the sweep and no expired hold was ever released - 33 holds stayed frozen and later requests answered 402 insufficient balance. All monetary columns are read numerically, with a guard test.",
         "highlights": [
