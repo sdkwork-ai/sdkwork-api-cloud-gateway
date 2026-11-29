@@ -187,16 +187,37 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.158",
+    "currentVersion": "0.1.159",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.158"
+      "BETA": "0.1.159"
     },
     "notes": [
       {
-        "version": "0.1.158",
+        "version": "0.1.159",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.159",
+        "summary": "Workspace-sync release. Nine embedded repositories advanced after 0.1.158: sdkwork-cloudrouter gained admin CORS policy management and ten security/accessibility fixes around wallet recharge and relay disclosure; sdkwork-iam gained tenant-wide publisher order listing, backend operation permissions, auth messaging client and enterprise seat-management refinements; sdkwork-order dropped the server-side payment password, fixed recharge subject pricing and failure modes; sdkwork-appstore added backend-admin release reads and signed download grants with a new sdkwork-routes-release-backend-api crate; sdkwork-models reworked catalog pricing into charge models with refreshed Flux 2 prices and accepted rerank/moderation on admin create/update; sdkwork-deployments expanded the app deployment skill references and publishing flow with VM runtime task dispatch and immutable Drive package versions; sdkwork-assets added asset type and slot contracts; sdkwork-community fixed membership billing cycle derivation on embedded package registration; and sdkwork-drive documented the asset catalog boundary. The gateway Cargo.lock adds the appstore release routes crate and the image is rebuilt so every embedded assembly carries the refreshed code.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fetched and fast-forwarded; nine embedded assemblies advanced (cloudrouter +10, iam +4, order +5, deployments +3, models +2, assets +1, appstore +1, community +1, drive docs)",
+          "cloudrouter: adds admin CORS policy management, fixes wallet recharge tab accessibility and relay recharge disclosure gaps, closes amount-gap vulnerabilities",
+          "iam: tenant-wide publisher order listing, backend operation permissions across contracts/routes/SDK, auth messaging client, enterprise seat-management refinements",
+          "order: drops server-side payment password, fixes recharge subject pricing (fails closed when missing), grants account-value credits on checkout status",
+          "appstore: backend-admin release reads and signed download grants; Cargo.lock adds sdkwork-routes-release-backend-api crate",
+          "models: catalog pricing reworked into charge models with refreshed Flux 2 prices; admin create/update accepts rerank and moderation",
+          "deployments: VM runtime task dispatch with execution observations, immutable Drive package versions pinned",
+          "community: fixes membership billing cycle derivation on embedded package registration",
+          "verification: 0.1.159 is upgraded on the local production-shaped stack with /healthz, /readyz, the model-catalog readiness probe and embedded assembly compilation before the remote host is touched"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.158",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.158",
         "summary": "IAM alignment release on top of 0.1.157. sdkwork-iam now exports the canonical complete router factory from the API assembly, so web_module and the pool-bound variant compose the same owner HTTP surface, and the RBAC role-assignment guard returns a typed RoleAssignmentValidationError that keeps the database source instead of a flattened string. The backend IAM management surface adopts the enterprise order and seat-management contract in the same revision. The gateway image is rebuilt against the refreshed embedded IAM assembly; it carries no gateway-local code change and no new database migration beyond the 0.1.157 company repair.",
         "highlights": [

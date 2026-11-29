@@ -7261,6 +7261,7 @@ dependencies = [
  "sdkwork-routes-publisher-app-api",
  "sdkwork-routes-publisher-backend-api",
  "sdkwork-routes-release-app-api",
+ "sdkwork-routes-release-backend-api",
  "sdkwork-routes-release-open-api",
  "sdkwork-routes-user-store-app-api",
  "sdkwork-routes-user-store-open-api",
@@ -8686,6 +8687,7 @@ dependencies = [
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
+ "tracing",
  "uuid",
 ]
 
@@ -9362,6 +9364,7 @@ name = "sdkwork-cloudrouter-open-recharge-repository-sqlx"
 version = "0.4.7"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
+ "sdkwork-cloudrouter-upstream-recharge",
  "sdkwork-contract-service",
  "sdkwork-order-repository-sqlx",
  "sdkwork-order-service",
@@ -14272,6 +14275,7 @@ version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
  "chrono",
+ "sdkwork-assets-contract",
  "sdkwork-drive-contract",
  "sdkwork-drive-http",
  "sdkwork-drive-workspace-service",
@@ -16992,6 +16996,21 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-release-app-api"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "sdkwork-appstore-release-service",
+ "sdkwork-appstore-routes-common",
+ "sdkwork-iam-web-adapter",
+ "sdkwork-web-axum",
+ "sdkwork-web-bootstrap",
+ "sdkwork-web-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-routes-release-backend-api"
 version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
