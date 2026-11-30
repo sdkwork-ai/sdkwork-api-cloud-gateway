@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.168",
+    "currentVersion": "0.1.169",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.168"
+      "BETA": "0.1.169"
     },
     "notes": [
       {
-        "version": "0.1.168",
+        "version": "0.1.169",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.169",
+        "summary": "0.1.168 cleared the bootstrap crash loop on installed databases, but remote production stayed unhealthy at the internal /readyz probe: the installer identity-link audit still probed the retired iam_tenant_application name, which IAM migration 0043 renamed to iam_application_installation, so the audit failed on an installed database. This release resolves the installation table by its final name, carries cloudrouter 0060 (usage ledger link) and skills 0005-0006 (role visibility and market snapshot), and refreshes every embedded assembly to current main across the synced workspace.",
+        "highlights": [
+          "installer: resolve iam_application_installation by its final name in the identity-link audit and debug login query, dropping the retired-name fallback",
+          "cloudrouter: 0060_ai_metering_usage_ledger_link persists direct links between settled usage facts and meter readings",
+          "cloudrouter: stop publishing dependency-owned memory and mcp routes; currency-aware money handling on payment and admin surfaces",
+          "skills: 0005 role visibility policy and 0006 market snapshot migrations, with featured shelves and catalog sync",
+          "workspace: 19 submodule pointers advanced to current main (cloudrouter, skills, iam, order, payment, settings and others)",
+          "verification: local production-shaped deploy healthy with migrations applied and no restart loop"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.168",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.168",
         "summary": "0.1.167 could not finish bootstrap on an installed database: cloudrouter migration 0058 built its fourteen attribution indexes with CREATE INDEX CONCURRENTLY, and the SDKWork migration runner executes every migration inside a transaction, so PostgreSQL rejected the script at line 3654 and the gateway restarted before serving. This release rewrites 0058 to plain transactional index builds (the usage and trace tables hold ~30k rows in production, so the build is brief) and refreshes the embedded assemblies to the current sdkwork-agents expert-catalog and sdkwork-order compensation surfaces.",
         "highlights": [
