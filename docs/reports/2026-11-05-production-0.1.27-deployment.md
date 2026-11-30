@@ -263,7 +263,7 @@ demo-environment isolation (demo stayed on 0.1.25, untouched).
 One new, non-blocking observation is recorded for the operator: the startup warning introduced by
 `b753404` reports
 `SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES is missing enabled tenant applications
-missing=["app_100001"]`. `iam_tenant_application` has five enabled production rows and the
+missing=["app_100001"]`. `iam_application_installation` has five enabled production rows and the
 pre-existing `app_100001` row (effective client id NULL) is not in the live allow-list, so sessions
 for that application will be rejected by the gateway audience gate. The release-mandated
 `app_daxuedazi` **is** present and the warning does not affect startup, health, migrations or the
