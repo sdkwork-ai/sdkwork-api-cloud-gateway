@@ -1540,26 +1540,48 @@ fn registry_for_config(config: &GatewayRuntimeConfig) -> GatewayRouteRegistry {
 /// Builds the exact gateway route registry from the installed dependency
 /// modules. Each module contributes every route of its owner, so a route is
 /// registered only when the declared dependency surface actually serves it.
+///
+/// Every undeclared route is collected before failing. Reporting only the first
+/// one turns a missing surface declaration into a serial repair loop — each fix
+/// costs a full release link, image build, bundle gzip and upload before the
+/// next offender is even named. The whole list is cheap to produce and lets one
+/// edit close the gap.
 fn exact_registry_for_modules(
     config: &GatewayRuntimeConfig,
     modules: &[WebModule],
 ) -> Result<GatewayRouteRegistry, GatewayRuntimeError> {
     let mut descriptors = Vec::new();
+    let mut undeclared: Vec<String> = Vec::new();
     for module in modules {
         for contribution in module.contributions() {
             for route in contribution.route_manifest.routes() {
-                let surface = config
+                let surface = match config
                     .dependency_surfaces
                     .iter()
                     .filter(|surface| surface.workspace == contribution.owner)
                     .filter(|surface| route_path_belongs_to_prefix(route.path, &surface.api_prefix))
                     .max_by_key(|surface| surface.api_prefix.len())
-                    .ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition {
-                        message: format!(
-                            "{} route {} is not declared by a matching dependency API surface",
-                            contribution.owner, route.path
-                        ),
-                    })?;
+                {
+                    Some(surface) => surface,
+                    None => {
+                        let declared = config
+                            .dependency_surfaces
+                            .iter()
+                            .filter(|surface| surface.workspace == contribution.owner)
+                            .map(|surface| surface.api_prefix.as_str())
+                            .collect::<Vec<_>>();
+                        let declared = if declared.is_empty() {
+                            "no surface declared for this workspace".to_owned()
+                        } else {
+                            declared.join(", ")
+                        };
+                        undeclared.push(format!(
+                            "{} route {} (declared prefixes for {}: {})",
+                            contribution.owner, route.path, contribution.owner, declared
+                        ));
+                        continue;
+                    }
+                };
                 let surface_name = normalized_surface_name(surface.surface.as_str());
                 descriptors.push(RouteDescriptor {
                     service_id: surface.service_id.clone(),
@@ -1575,6 +1597,20 @@ fn exact_registry_for_modules(
                 });
             }
         }
+    }
+
+    if !undeclared.is_empty() {
+        undeclared.sort();
+        undeclared.dedup();
+        return Err(GatewayRuntimeError::ApiAssemblyComposition {
+            message: format!(
+                "{} route(s) are not declared by a matching dependency API surface \
+                 (add the prefix to specs/component.spec.json apiSurfaces, or move the \
+                 route under the module's own prefix):\n  {}",
+                undeclared.len(),
+                undeclared.join("\n  ")
+            ),
+        });
     }
 
     let wired_workspaces = modules

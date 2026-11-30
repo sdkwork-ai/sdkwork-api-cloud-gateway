@@ -577,6 +577,31 @@ async function validateRecordedImageManifest(settings) {
   }
 }
 
+// `cp`/`copyFile` route through `copy_file_range` and then `utimes` to preserve
+// timestamps; overlayfs refuses both with EPERM when the release binary was
+// produced on a different layer (the build container stages it under the
+// workspace cache). Copying without timestamp preservation, with a plain `cp`
+// fallback, keeps the packaging run working on a healthy filesystem.
+async function copyBuildArtifact(source, destination, options = {}) {
+  // Timestamp preservation is the first thing overlayfs rejects, and the
+  // staged copy does not depend on mtimes.
+  const { preserveTimestamps: _ignored, ...copyOptions } = options;
+  try {
+    await cp(source, destination, copyOptions);
+  } catch (error) {
+    if (error?.code !== 'EPERM' && error?.code !== 'EXDEV') {
+      throw error;
+    }
+    // `-T` keeps `cp` from nesting the source inside an existing destination
+    // directory, which is what `fs.cp` does: without it every database module
+    // lands one level too deep and the gateway cannot find its manifests.
+    const fallback = spawnSync('cp', ['-rfT', source, destination], { stdio: 'inherit' });
+    if (fallback.status !== 0) {
+      throw error;
+    }
+  }
+}
+
 async function assembleBuildContext(plan) {
   await rm(plan.imageBuildDir, { recursive: true, force: true });
   await mkdir(path.join(plan.imageBuildDir, 'bin'), { recursive: true });
@@ -585,36 +610,33 @@ async function assembleBuildContext(plan) {
   await mkdir(path.join(plan.imageBuildDir, 'container'), { recursive: true });
   await mkdir(path.join(plan.imageBuildDir, 'database-modules'), { recursive: true });
 
-  await cp(plan.binaryPath, path.join(plan.imageBuildDir, plan.binaryName), {
-    preserveTimestamps: true,
-  });
-  await cp(
+  await copyBuildArtifact(plan.binaryPath, path.join(plan.imageBuildDir, plan.binaryName));
+  await copyBuildArtifact(
     plan.knowledgebaseRpcBinaryPath,
     path.join(plan.imageBuildDir, plan.knowledgebaseRpcBinaryName),
-    { preserveTimestamps: true },
   );
 
   // Release images carry only the production-safe template. Non-production
   // profiles remain source/deployment inputs and can be mounted at runtime.
   const configRoot = path.join(appRoot, 'etc');
   for (const file of RELEASE_CONFIG_TEMPLATES) {
-    await cp(path.join(configRoot, file), path.join(plan.imageBuildDir, 'config', file));
+    await copyBuildArtifact(path.join(configRoot, file), path.join(plan.imageBuildDir, 'config', file));
   }
 
   // Component contract and application identity manifest.
-  await cp(path.join(appRoot, 'specs', 'component.spec.json'), path.join(plan.imageBuildDir, 'specs', 'component.spec.json'));
-  await cp(path.join(appRoot, 'agent.app.config.json'), path.join(plan.imageBuildDir, 'agent.app.config.json'));
-  await cp(path.join(appRoot, 'README.md'), path.join(plan.imageBuildDir, 'README.md'));
+  await copyBuildArtifact(path.join(appRoot, 'specs', 'component.spec.json'), path.join(plan.imageBuildDir, 'specs', 'component.spec.json'));
+  await copyBuildArtifact(path.join(appRoot, 'agent.app.config.json'), path.join(plan.imageBuildDir, 'agent.app.config.json'));
+  await copyBuildArtifact(path.join(appRoot, 'README.md'), path.join(plan.imageBuildDir, 'README.md'));
 
   // Container entrypoint + metadata. Authored sources live under
   // bin/container/ (MODULE_BIN_SPEC.md §2.1); the build context keeps the
   // artifact-relative `container/` layout the image contract fixes
   // (APPLICATION_DEPLOY_LAYOUT_SPEC), so the copy is a build output.
-  await cp(
+  await copyBuildArtifact(
     path.join(appRoot, 'bin', 'container', 'entrypoint'),
     path.join(plan.imageBuildDir, 'container', 'entrypoint'),
   );
-  await cp(
+  await copyBuildArtifact(
     path.join(appRoot, 'bin', 'container', 'knowledgebase-rpc-entrypoint'),
     path.join(plan.imageBuildDir, 'container', 'knowledgebase-rpc-entrypoint'),
   );
@@ -627,10 +649,10 @@ async function assembleBuildContext(plan) {
   // Packaged database modules (46 workspaces resolved from cargo metadata).
   for (const module of plan.databaseModules) {
     const destination = path.join(plan.imageBuildDir, 'database-modules', module.workspace, 'database');
-    await cp(module.databaseRoot, destination, { recursive: true, preserveTimestamps: true });
+    await copyBuildArtifact(module.databaseRoot, destination, { recursive: true, preserveTimestamps: true });
     const workspaceRoot = path.resolve(module.databaseRoot, '..');
     for (const extraPath of module.extraPaths) {
-      await cp(
+      await copyBuildArtifact(
         path.join(workspaceRoot, extraPath),
         path.join(plan.imageBuildDir, 'database-modules', module.workspace, extraPath),
         { recursive: true, preserveTimestamps: true },
@@ -652,7 +674,7 @@ async function assembleBuildContext(plan) {
   const modelsCatalogRepo = resolveModelsCatalogSourceRoot();
   assertModelsCatalogSource(modelsCatalogRepo);
   for (const entry of MODELS_CATALOG_ASSETS) {
-    await cp(
+    await copyBuildArtifact(
       path.join(modelsCatalogRepo, entry),
       path.join(plan.imageBuildDir, MODELS_CATALOG_INSTALL_DIR, entry),
       { recursive: true, preserveTimestamps: true },

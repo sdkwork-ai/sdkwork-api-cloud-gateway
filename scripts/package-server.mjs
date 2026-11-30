@@ -426,8 +426,8 @@ async function packageServer(context) {
   await mkdir(path.join(context.stageRoot, 'install'), { recursive: true });
   await mkdir(path.join(context.stageRoot, 'data', 'sdkwork-models'), { recursive: true });
 
-  await copyFile(context.binaryPath, path.join(context.stageRoot, 'bin', context.binaryName));
-  await copyFile(
+  await copyStageFile(context.binaryPath, path.join(context.stageRoot, 'bin', context.binaryName));
+  await copyStageFile(
     context.knowledgebaseRpcBinaryPath,
     path.join(context.stageRoot, 'bin', context.knowledgebaseRpcBinaryName),
   );
@@ -556,6 +556,26 @@ export function createCargoBuildCommands(context) {
     { args: gatewayArgs, cwd: appRoot },
     { args: knowledgebaseArgs, cwd: KNOWLEDGEBASE_ROOT },
   ];
+}
+
+// `copyFile` delegates to `copy_file_range`, which overlayfs refuses with
+// EPERM when the source and the destination live on different layers (the
+// release binary is produced inside the build container's cache and then
+// staged under `dist/`). Fall back to a plain `cp`, which retries with
+// read/write, instead of failing the packaging run on a healthy filesystem.
+async function copyStageFile(source, destination) {
+  try {
+    await copyFile(source, destination);
+    return;
+  } catch (error) {
+    if (error?.code !== 'EPERM' && error?.code !== 'EXDEV') {
+      throw error;
+    }
+    const fallback = spawnSync('cp', ['-f', source, destination], { stdio: 'inherit' });
+    if (fallback.status !== 0) {
+      throw error;
+    }
+  }
 }
 
 async function copyRuntimeConfigTemplates(stageRoot) {

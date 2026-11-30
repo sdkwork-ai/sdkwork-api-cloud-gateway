@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.169",
+    "currentVersion": "0.1.170",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.169"
+      "BETA": "0.1.170"
     },
     "notes": [
       {
-        "version": "0.1.169",
+        "version": "0.1.170",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.170",
+        "summary": "Remote production stayed unhealthy at /readyz because every usage fact insert was rejected: UPSERT_USAGE_FACT lists `status` as the literal 1, so each placeholder fills the column one slot to its right, while the numeric casts were registered one slot early. PostgreSQL rejected the statement with SQLSTATE 42804 (column `billable_quantity` is of type numeric but expression is of type text), each failed write was dead-lettered into Redis, and the durable-retry backlog pins cloudrouter readiness at 503. This release moves every cast onto the placeholder that actually targets its column (`billable_quantity` = $24, the decimal amounts = $34..$43, `pricing_snapshot` = $46::jsonb, `occurred_at` = to_timestamp($47)), pins the slot-to-column pairing in the SQL contract test, and drains the dead-letter backlog after the upgrade.",
+        "highlights": [
+          "cloudrouter: align the UPSERT_USAGE_FACT VALUES slots with the literal `status` column so `billable_quantity` and the decimal amount columns receive numeric binds instead of text (SQLSTATE 42804)",
+          "cloudrouter: add `assert_values_slot` coverage so a one-slot cast drift fails the SQL contract test instead of reaching production",
+          "cloudrouter: usage facts, pricing snapshots and `occurred_at` now persist for every proxied call, so billing stops dead-lettering",
+          "operations: replay the Redis dead-letter backlog after the upgrade to clear the /readyz latch",
+          "verification: live-PostgreSQL usage recording test passes, production-shaped local deploy healthy, no restart loop"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.169",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.169",
         "summary": "0.1.168 cleared the bootstrap crash loop on installed databases, but remote production stayed unhealthy at the internal /readyz probe: the installer identity-link audit still probed the retired iam_tenant_application name, which IAM migration 0043 renamed to iam_application_installation, so the audit failed on an installed database. This release resolves the installation table by its final name, carries cloudrouter 0060 (usage ledger link) and skills 0005-0006 (role visibility and market snapshot), and refreshes every embedded assembly to current main across the synced workspace.",
         "highlights": [

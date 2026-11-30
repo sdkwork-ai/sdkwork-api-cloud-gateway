@@ -330,6 +330,13 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "backend",
+      "prefix": "/backend/v3/api/experts",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-agent-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "open",
       "prefix": "/agent/v3/api",
       "ownership": "dependency",
@@ -2365,6 +2372,13 @@
     {
       "surface": "app",
       "prefix": "/settings/v1/app-api",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-settings-app-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "app",
+      "prefix": "/app/v3/api/settings",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-settings-app-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -4496,7 +4510,8 @@
       "apiAuthority": "sdkwork-settings-app-api",
       "sdkFamily": "sdkwork-settings-app-sdk",
       "apiPrefixes": [
-        "/settings/v1/app-api"
+        "/settings/v1/app-api",
+        "/app/v3/api/settings"
       ],
       "cargoFeature": "foundation-settings",
       "cargoDependency": "sdkwork-api-settings-assembly",

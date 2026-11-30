@@ -11849,6 +11849,7 @@ dependencies = [
  "sdkwork-drive-storage-contract",
  "sdkwork-drive-uploader-service",
  "sdkwork-drive-workspace-service",
+ "sdkwork-featured-contract",
  "sdkwork-generations-mcp-service",
  "sdkwork-iam-context-service",
  "sdkwork-intelligence-prompts-ai-contract",

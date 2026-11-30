@@ -29,6 +29,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+
 import process from 'node:process';
 import { pipeline } from 'node:stream/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -36,6 +37,24 @@ import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 
 import { ENVIRONMENTS } from '../deployment-environments.mjs';
+
+// `copyFileSync`/`copyFile` route through `copy_file_range`, which overlayfs
+// rejects with EPERM while staging a release bundle. Fall back to the `cp`
+// binary (which retries with read/write) so packaging never fails on a healthy
+// filesystem.
+function copyBundleFile(source, destination) {
+  try {
+    copyFileSync(source, destination);
+  } catch (error) {
+    if (error?.code !== 'EPERM' && error?.code !== 'EXDEV') {
+      throw error;
+    }
+    const fallback = spawnSync('cp', ['-f', source, destination], { stdio: 'inherit' });
+    if (fallback.status !== 0) {
+      throw error;
+    }
+  }
+}
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_OUTPUT_ROOT = path.join(REPO_ROOT, 'dist', 'docker-install');
@@ -351,24 +370,24 @@ async function main() {
     `SDKWORK_API_CLOUD_GATEWAY_IMAGE_TAG=${settings.tag}\n`,
   );
 
-  copyFileSync(
+  copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.yml'),
     path.join(bundleDir, 'compose', 'docker-compose.bundle.yml'),
   );
-  copyFileSync(
+  copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.embedded.yml'),
     path.join(bundleDir, 'compose', 'docker-compose.bundle.embedded.yml'),
   );
   // Attach-contract override (SDKWORK_WEBSERVER_SPEC §17.3): the webserver
   // public edge dials `sdkwork-api-cloud-gateway:8080`, so every instance
   // project must be composed with this override or module API proxying breaks.
-  copyFileSync(
+  copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.attach-override.yml'),
     path.join(bundleDir, 'compose', 'docker-compose.bundle.attach-override.yml'),
   );
   // Embedded-mode PostgreSQL assets: TLS-generating entrypoint + schema init
   // (deploy.sh exports POSTGRES_ASSETS_DIR at deploy time).
-  copyFileSync(
+  copyBundleFile(
     path.join(REPO_ROOT, 'bin', 'container', 'postgres', 'entrypoint.sh'),
     path.join(bundleDir, 'postgres', 'entrypoint.sh'),
   );
@@ -382,7 +401,7 @@ async function main() {
     if (!existsSync(source)) {
       throw new Error(`env template missing: ${source}`);
     }
-    copyFileSync(source, path.join(bundleDir, 'env', `${environment}.env.example`));
+    copyBundleFile(source, path.join(bundleDir, 'env', `${environment}.env.example`));
   }
   for (const [name, content] of preservedLiveEnvFiles) {
     writeFileSync(path.join(bundleDir, 'env', name), content);
@@ -391,14 +410,14 @@ async function main() {
   // Source names are flat (MODULE_BIN_SPEC.md §2.2); the bundle root names are
   // fixed by DOCKER_SPEC.md §4.1 / APPLICATION_DEPLOY_LAYOUT_SPEC.md §9.1.
   const deployScript = path.join(bundleDir, 'deploy.sh');
-  copyFileSync(path.join(REPO_ROOT, 'bin', 'docker-bundle-deploy.sh'), deployScript);
+  copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-deploy.sh'), deployScript);
   const prepareEnvsScript = path.join(bundleDir, 'prepare-envs.sh');
-  copyFileSync(
+  copyBundleFile(
     path.join(REPO_ROOT, 'bin', 'docker-bundle-prepare-envs.sh'),
     prepareEnvsScript,
   );
   const releaseScript = path.join(bundleDir, 'release.sh');
-  copyFileSync(path.join(REPO_ROOT, 'bin', 'docker-bundle-release.sh'), releaseScript);
+  copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-release.sh'), releaseScript);
   const chmod = spawnSync('chmod', ['0755', deployScript, prepareEnvsScript, releaseScript], { stdio: 'ignore' });
   if (chmod.status !== 0) {
     // Windows filesystems ignore the POSIX mode; harmless.

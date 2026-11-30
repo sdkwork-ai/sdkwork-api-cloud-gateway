@@ -99,7 +99,12 @@ RUN apt-get update \
     /var/log/sdkwork/api-gateway
 
 WORKDIR ${INSTALL_ROOT}
-COPY . ${INSTALL_ROOT}
+# `--chown` gives every copied file the runtime owner as it lands, so no
+# recursive `chown` is needed afterwards. A `RUN chown -R` over this tree
+# rewrites ownership metadata for the whole install root — including the
+# ~500 MB gateway binary — which measured 230 s on the reference build host and
+# bloated the layer the same way. Everything else in this RUN is O(files).
+COPY --chown=sdkwork:sdkwork . ${INSTALL_ROOT}
 RUN chmod 0755 ${INSTALL_ROOT}/bin/${GATEWAY_BINARY} \
     ${INSTALL_ROOT}/bin/${KNOWLEDGEBASE_RPC_BINARY} \
     ${INSTALL_ROOT}/container/entrypoint \
@@ -107,7 +112,6 @@ RUN chmod 0755 ${INSTALL_ROOT}/bin/${GATEWAY_BINARY} \
   && mkdir -p /etc/sdkwork/api-gateway \
   && cp ${INSTALL_ROOT}/config/sdkwork-api-cloud-gateway.production.toml \
     ${CONFIG_FILE} \
-  && chown -R sdkwork:sdkwork ${INSTALL_ROOT} \
   && chown sdkwork:sdkwork ${CONFIG_FILE}
 
 ENV SDKWORK_API_GATEWAY_CONFIG_FILE=${CONFIG_FILE}
