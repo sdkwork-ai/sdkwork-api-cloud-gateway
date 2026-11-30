@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.167",
+    "currentVersion": "0.1.168",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.167"
+      "BETA": "0.1.168"
     },
     "notes": [
       {
-        "version": "0.1.167",
+        "version": "0.1.168",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.168",
+        "summary": "0.1.167 could not finish bootstrap on an installed database: cloudrouter migration 0058 built its fourteen attribution indexes with CREATE INDEX CONCURRENTLY, and the SDKWork migration runner executes every migration inside a transaction, so PostgreSQL rejected the script at line 3654 and the gateway restarted before serving. This release rewrites 0058 to plain transactional index builds (the usage and trace tables hold ~30k rows in production, so the build is brief) and refreshes the embedded assemblies to the current sdkwork-agents expert-catalog and sdkwork-order compensation surfaces.",
+        "highlights": [
+          "cloudrouter: 0058_usage_attribution_verify builds its attribution indexes without CONCURRENTLY so the transactional migration runner can apply them",
+          "cloudrouter: 0058 down migration drops the same indexes with plain DROP INDEX, matching the transactional contract",
+          "sdkwork-agents: refreshed embedded assembly with the expert catalog and expert team surfaces",
+          "sdkwork-order: refreshed embedded assembly with promotion settlement retry status and recharge compensation",
+          "verification: local production-shaped deploy healthy (/healthz 200, /readyz 200) with cloudrouter migration history at 0059"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.167",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.167",
         "summary": "0.1.166 reached /readyz 200 locally but production latched at 503: the rating-decision upsert projects only id, decision_status and billability while PersistedRatingDecisionRow decodes pricing_layer by name, so every gateway accounting write failed with sqlx ColumnNotFound, the usage fact was dead-lettered and the durable-retry backlog held readiness false. This release projects the column, carries cloudrouter migrations 0057-0059 (usage attribution), skills 0004 and IAM 0060, and is the first image whose billing write path actually persists usage facts.",
         "highlights": [
