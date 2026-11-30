@@ -219,9 +219,13 @@ The platform edge serves the settings document the console edits:
 | `PATCH` | `/backend/v3/api/system/cors/settings` | validate and upsert the row, bumping `version` |
 
 - Auth: the composed pipeline authenticates the console's dual token and
-  resolves the tenant; the handler refuses any tenant other than the configured
-  platform scope (`cors.dynamic.tenantId`, production `100001`), so a tenant
-  administrator cannot widen the platform edge.
+  resolves the tenant. The handler accepts the configured platform storage
+  scope (`cors.dynamic.tenantId`) **or** an active `admin`/`owner` membership
+  resolved from IAM (`iam_organization_membership`), the same administrator
+  definition the Cloud Router admin boundary uses. The caller's tenant is not
+  compared to the storage scope: a platform administrator signs in under the
+  platform tenant while the row may be keyed by another storage scope, and that
+  string comparison used to answer `40301` for every legitimate administrator.
 - Body: `{ "allowAllOrigins": false, "allowedOrigins": ["https://**.sdkwork.com"],
   "allowCredentials": true }`. Entries are validated (HTTP(S) origin or host
   wildcard, no credentials/path/query/`*`), de-duplicated, capped at 512, and

@@ -9,10 +9,12 @@
 //!
 //! Authorization matches the other `/backend/v3/api/system/*/settings`
 //! endpoints: the composed pipeline authenticates the console's dual token and
-//! resolves the tenant, and this module refuses any tenant other than the
-//! configured platform scope. That keeps the platform-scoped CORS row out of
-//! reach of an ordinary tenant administrator without introducing a new
-//! permission that deployments do not yet grant.
+//! resolves the tenant, and this module accepts the configured platform storage
+//! scope or an active platform administrator/owner membership from IAM. The
+//! caller's tenant is not the storage scope: a platform administrator signs in
+//! under the platform tenant while the row is keyed by
+//! `cors.dynamic.tenantId`, so comparing the two rejected every legitimate
+//! administrator with `40301`.
 //!
 //! Entries accept exact `http(s)` origins and host wildcards:
 //!
@@ -112,7 +114,7 @@ async fn fetch_cors_settings(
     ctx: WebRequestContext,
     State(state): State<CorsAdminState>,
 ) -> Response {
-    if let Err(response) = authorize(&ctx, &state) {
+    if let Err(response) = authorize(&ctx, &state).await {
         return response;
     }
     match cors_dynamic::load_row(&state.pool, &state.scope).await {
@@ -161,7 +163,7 @@ async fn update_cors_settings(
     State(state): State<CorsAdminState>,
     Json(body): Json<UpdateCorsSettingsRequest>,
 ) -> Response {
-    if let Err(response) = authorize(&ctx, &state) {
+    if let Err(response) = authorize(&ctx, &state).await {
         return response;
     }
     let fields = match normalize_settings(body, state.scope.production_like) {
@@ -206,25 +208,93 @@ async fn update_cors_settings(
     }
 }
 
-/// Restricts the platform-scoped row to the configured platform tenant.
+/// Authorizes the platform CORS settings surface.
+///
+/// The row is a platform-scoped singleton, but the console session that edits
+/// it resolves to the signed-in administrator's tenant, which is not
+/// necessarily the configured storage scope (`cors.dynamic.tenantId` ships as
+/// the platform default, and a deployment may legitimately run the console
+/// under another platform tenant). Comparing the two strings rejected every
+/// legitimate administrator with `40301` while admitting nobody else, so the
+/// gate now accepts the configured scope **or** an active platform
+/// administrator/owner membership resolved from IAM.
 // The error arm is a fully rendered ProblemDetail response, matching every
 // other handler in this crate; boxing it would only add indirection on the
 // failure path.
 #[allow(clippy::result_large_err)]
-fn authorize(ctx: &WebRequestContext, state: &CorsAdminState) -> Result<(), Response> {
+async fn authorize(ctx: &WebRequestContext, state: &CorsAdminState) -> Result<(), Response> {
     let tenant = match ctx.require_tenant_id() {
         Ok(tenant) => tenant,
         Err(error) => return Err(problem_for(ctx, error)),
     };
-    if tenant != state.scope.tenant_id {
-        return Err(problem_for(
-            ctx,
-            WebFrameworkError::forbidden(
-                "the platform CORS policy is scoped to the platform tenant",
-            ),
-        ));
+    if tenant == state.scope.tenant_id {
+        return Ok(());
     }
-    Ok(())
+    let is_platform_admin = match caller_is_platform_admin(&state.pool, ctx).await {
+        Ok(is_admin) => is_admin,
+        Err(error) => {
+            tracing::error!(
+                target: "sdkwork.api.cloud_gateway",
+                %error,
+                "platform CORS settings authorization lookup failed"
+            );
+            return Err(problem_for(
+                ctx,
+                WebFrameworkError::dependency_unavailable(
+                    "the platform administrator directory is temporarily unavailable",
+                ),
+            ));
+        }
+    };
+    if caller_may_manage_platform_policy(tenant, state.scope.tenant_id.as_str(), is_platform_admin)
+    {
+        return Ok(());
+    }
+    Err(problem_for(
+        ctx,
+        WebFrameworkError::forbidden("the platform CORS policy requires a platform administrator"),
+    ))
+}
+
+/// Pure decision used by [`authorize`]: the configured storage scope is always
+/// admitted; every other caller needs an active administrator membership.
+fn caller_may_manage_platform_policy(
+    caller_tenant: &str,
+    scope_tenant: &str,
+    is_platform_admin: bool,
+) -> bool {
+    caller_tenant == scope_tenant || is_platform_admin
+}
+
+/// Resolves an active `admin`/`owner` membership for the caller from IAM.
+///
+/// This mirrors the Cloud Router admin boundary (`has_postgres_admin_access`),
+/// so the platform CORS surface uses the same administrator definition as the
+/// console behind it instead of a tenant-string equality.
+async fn caller_is_platform_admin(
+    pool: &PgPool,
+    ctx: &WebRequestContext,
+) -> Result<bool, sqlx::Error> {
+    let Some(principal) = ctx.principal() else {
+        return Ok(false);
+    };
+    let count: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(1)
+        FROM iam_organization_membership
+        WHERE CAST(tenant_id AS TEXT) = $1
+          AND CAST(organization_id AS TEXT) = $2
+          AND CAST(user_id AS TEXT) = $3
+          AND status = 'active'
+          AND LOWER(COALESCE(membership_kind, '')) IN ('admin', 'owner')
+        "#,
+    )
+    .bind(principal.tenant_id())
+    .bind(principal.organization_scope())
+    .bind(principal.user_id())
+    .fetch_one(pool)
+    .await?;
+    Ok(count > 0)
 }
 
 #[derive(Debug)]
@@ -407,5 +477,19 @@ mod tests {
             ],
             normalized.allowed_origins
         );
+    }
+
+    #[test]
+    fn platform_policy_authorization_admits_the_scope_or_a_platform_admin() {
+        // The configured storage scope is always admitted.
+        assert!(caller_may_manage_platform_policy("0", "0", false));
+        // A platform administrator signing in under the platform tenant is
+        // admitted even though the row is keyed by another storage scope.
+        assert!(caller_may_manage_platform_policy("100001", "0", true));
+        // Anyone else is rejected: no tenant-string widening.
+        assert!(!caller_may_manage_platform_policy("100001", "0", false));
+        assert!(!caller_may_manage_platform_policy(
+            "100002", "100001", false
+        ));
     }
 }
