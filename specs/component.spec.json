@@ -1404,6 +1404,20 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "backend",
+      "prefix": "/backend/v3/api/releases",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-appstore-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "backend",
+      "prefix": "/backend/v3/api/download_grants",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-appstore-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "open",
       "prefix": "/store/v3/api/releases",
       "ownership": "dependency",
@@ -2357,7 +2371,7 @@
     },
     {
       "surface": "backend",
-      "prefix": "/settings/v1/backend-api",
+      "prefix": "/backend/v3/api/settings",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-settings-backend-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -2423,13 +2437,6 @@
       "prefix": "/backend/v3/api/featured_shelves",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-plugins-backend-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "backend",
-      "prefix": "/backend/v3/api/mcp",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-backend-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
@@ -2602,7 +2609,6 @@
         "/backend/v3/api/ai",
         "/backend/v3/api/billing",
         "/backend/v3/api/datacenter",
-        "/backend/v3/api/mcp",
         "/backend/v3/api/memory",
         "/backend/v3/api/partners",
         "/backend/v3/api/payments",
@@ -2692,7 +2698,9 @@
         "/backend/v3/api/market_channels",
         "/backend/v3/api/market_releases",
         "/backend/v3/api/analytics",
-        "/backend/v3/api/metrics"
+        "/backend/v3/api/metrics",
+        "/backend/v3/api/releases",
+        "/backend/v3/api/download_grants"
       ],
       "cargoFeature": "foundation-appstore",
       "cargoDependency": "sdkwork-api-appstore-assembly",
@@ -4504,7 +4512,7 @@
       "apiAuthority": "sdkwork-settings-backend-api",
       "sdkFamily": "sdkwork-settings-backend-sdk",
       "apiPrefixes": [
-        "/settings/v1/backend-api"
+        "/backend/v3/api/settings"
       ],
       "cargoFeature": "foundation-settings",
       "cargoDependency": "sdkwork-api-settings-assembly",

@@ -187,16 +187,133 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.159",
+    "currentVersion": "0.1.166",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.159"
+      "BETA": "0.1.166"
     },
     "notes": [
       {
-        "version": "0.1.159",
+        "version": "0.1.166",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.166",
+        "summary": "0.1.165 clears every cross-owner route collision, but the composed gateway still could not report ready: Cloud Router's postgres-runtime-schema probe verifies the baseline materializedTables list, and the ten dc_* data-center tables were added to that baseline without an incremental migration, so any already-installed database failed closed and /readyz returned 503. This release ships cloudrouter migration 0056_data_center_tables (idempotent, mirrors the baseline DDL) plus the skills featured-shelves de-duplication, and is the first image whose packaged database modules contain the forward fix. Local production-shaped deployment now reaches /healthz 200 and /readyz 200 after the one-time migration.",
+        "highlights": [
+          "cloudrouter: 0056_data_center_tables provisions the dc_* tables the baseline never migrated, so the runtime-schema readiness probe passes on installed databases",
+          "skills: stop re-declaring GET /app/v3/api/featured_shelves that sdkwork-plugins owns",
+          "gateway: declare the appstore releases/download_grants backend surfaces and move sdkwork-settings to /backend/v3/api/settings",
+          "sdkwork-order: forward-fix the upstream compile break in the account-value credit compensation store",
+          "verification: local production-shaped deploy healthy (/healthz 200, /readyz 200) after --migrate-databases; database framework standard check passes",
+          "carries 0.1.165, 0.1.164, 0.1.163, 0.1.162, 0.1.161 and 0.1.160: full cross-owner route de-duplication on both surfaces, seed security comment-state fix, sdkwork-mcp connector catalog migration 0004"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.165",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.165",
+        "summary": "0.1.164 cleared the backend-surface collision but the gateway also composes the App API surface, where Cloud Router still declared GET /app/v3/api/ai/agents that sdkwork-agents owns, so startup then panicked in the app-api manifest composition. This release removes that duplicated app path from cloudrouter's authored OpenAPI, generated OpenAPI, app SDK snapshots and route-manifest source (38 routes) and rebuilds the generated Rust manifest. Every sibling backend OpenAPI authority and every mounted app capability was compared against cloudrouter's emitted route tables and no cross-owner overlap remains.",
+        "highlights": [
+          "cloudrouter: stop re-declaring the managed agents App API surface sdkwork-agents owns",
+          "cloudrouter: app SDK OpenAPI snapshot and sdkgen input stay aligned with the 38-route manifest the Rust build embeds",
+          "verification: backend route tests 35 passed, app composition tests pass, materialization and route-manifest checks pass, and a local production-shaped deployment reaches healthy /healthz",
+          "carries 0.1.164, 0.1.163, 0.1.162, 0.1.161 and 0.1.160: full cross-owner route de-duplication on both surfaces, seed security comment-state fix, sdkwork-mcp connector catalog migration 0004"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.164",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.164",
+        "summary": "0.1.163 removed the MCP, memory and agent-category duplicates and cloudrouter's own route tests passed, but the last remaining cross-owner collision was the managed agent administration surface itself: the composer still saw GET /backend/v3/api/ai/agents from both sdkwork-agents and sdkwork-cloudrouter. This release removes the four remaining duplicated paths (agents, agents/{agentId}, agents/{agentId}/restore, agents/{agentId}/status) from cloudrouter's authored OpenAPI, generated OpenAPI, backend SDK snapshots and route-manifest source, and rebuilds the generated Rust manifest to 164 routes, so the embedded backend contract artifact matches the emitted route table.",
+        "highlights": [
+          "cloudrouter: stop re-declaring the managed agents backend surface sdkwork-agents owns",
+          "cloudrouter: backend SDK OpenAPI snapshot and sdkgen input stay aligned with the 164-route manifest the Rust build embeds",
+          "verification: cargo test -p sdkwork-routes-cloudrouter-backend-api --lib 35 passed, materialization and route-manifest checks pass",
+          "carries 0.1.163, 0.1.162, 0.1.161 and 0.1.160: full cross-owner route de-duplication, seed security comment-state fix, sdkwork-mcp connector catalog migration 0004"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.163",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.163",
+        "summary": "0.1.162 removed the MCP and memory duplicates but the composer then reported the agents category surface, so this release carries the full de-duplication: cloudrouter no longer re-declares the backend paths owned by sdkwork-mcp, sdkwork-memory and sdkwork-agents (18 paths total). Every mounted backend capability was compared against cloudrouter's generated manifest and no overlap remains, for both backend-api and app-api.",
+        "highlights": [
+          "cloudrouter: drop the agents agent_categories paths that sdkwork-agents owns",
+          "cloudrouter: backend manifest is 170 routes; every mounted capability checked for overlap and none remain",
+          "carries 0.1.162, 0.1.161 and 0.1.160: MCP and memory de-duplication, seed security comment-state fix, sdkwork-mcp connector catalog migration 0004",
+          "verification: generated-manifest and materialization checks pass, cloudrouter route tests pass, and a local production-shaped bootstrap reaches /healthz"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.162",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.162",
+        "summary": "0.1.161 cleared database bootstrap but panicked while composing the embedded routers: cloudrouter's regenerated backend contract declared the MCP and memory admin paths that sdkwork-mcp and sdkwork-memory own, and the composer rejects a cross-owner route collision. This release drops those 16 paths from cloudrouter's authored OpenAPI, generated OpenAPI, route-manifest source and regenerated Rust manifest, and restores the sdkwork-mcp-backend-sdk and sdkwork-memory-backend-sdk consumer-sdk declarations that stop the contract generator from re-declaring dependency-owned operations.",
+        "highlights": [
+          "cloudrouter: stop re-declaring the MCP and memory backend admin surfaces their modules own",
+          "cloudrouter: restore the consumer-sdk dependency declarations that keep the generator from re-adding them",
+          "gateway: composed route manifest no longer raises a cross-owner collision",
+          "carries 0.1.161: seed security comment-state fix, sdkwork-mcp connector catalog migration 0004, sdkwork-memory pinned-client cause chain",
+          "verification: materialization and route-manifest checks pass; local production-shaped bootstrap reaches /healthz"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.161",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.161",
+        "summary": "Forward repair of the 0.1.159 bootstrap loop. The image now ships the seed security mask fix (comment state is tracked, so prose apostrophes in seed headers no longer invert literal scanning) together with the sdkwork-mcp workspace state its databases already carry: the connector catalog migration 0004 that was committed on the module's main branch but absent from the detached worktree used by the 0.1.160 build, plus its three backend-admin listing commits. The sdkwork-memory pinned-client error now carries the reqwest cause chain. Local production-shaped bootstrap reaches /healthz before the bundle is copied to the remote host.",
+        "highlights": [
+          "database: seed literal mask tracks -- and /* */ comments without letting quotes inside them flip the string state",
+          "mcp: ships 0004_mcp_connector_catalog (idempotent) so databases anchored on the earlier baseline get the connector catalog tables the connector seeds require",
+          "mcp: backend-admin tool, resource and prompt listings including disabled entries",
+          "memory: pinned HTTP client builder failures append the reqwest source chain instead of the bare 'builder error'",
+          "verification: 19 seed_security tests, a clean scan of all 334 seed files, and a local production-shaped bootstrap to /healthz before the remote copy"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.160",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.160",
+        "summary": "Seed security scanner fix. The lifecycle literal mask now tracks SQL comment state, so a prose apostrophe in a seed header comment can no longer flip literal scanning for the rest of the file. That desync made sdkwork-appstore 010_download_capabilities.sql read its own 'grant-%' literal as a GRANT statement and made sdkwork-company 038_company_hk_events.sql read catalog prose as SQL injection, which crash-looped database bootstrap on 0.1.159. The keyword scan now blanks comment text while the injection scan keeps it, so inline -- and /* in executable SQL are still rejected. Registry images and the install bundle are rebuilt from this scanner.",
+        "highlights": [
+          "database: seed literal mask tracks -- and /* */ comments without letting quotes inside them flip the string state",
+          "appstore: 010_download_capabilities.sql no longer trips a false GRANT violation through its 'grant-%' literal",
+          "company: 038_company_hk_events.sql no longer trips a false -- / ;-- injection violation through catalog prose",
+          "policy unchanged: a real GRANT after a comment is still rejected, and inline -- / /* in executable SQL is still rejected",
+          "verification: 19 seed_security unit tests pass, and all 334 seed files across the embedded assemblies scan clean"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.159",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.159",
         "summary": "Workspace-sync release. Nine embedded repositories advanced after 0.1.158: sdkwork-cloudrouter gained admin CORS policy management and ten security/accessibility fixes around wallet recharge and relay disclosure; sdkwork-iam gained tenant-wide publisher order listing, backend operation permissions, auth messaging client and enterprise seat-management refinements; sdkwork-order dropped the server-side payment password, fixed recharge subject pricing and failure modes; sdkwork-appstore added backend-admin release reads and signed download grants with a new sdkwork-routes-release-backend-api crate; sdkwork-models reworked catalog pricing into charge models with refreshed Flux 2 prices and accepted rerank/moderation on admin create/update; sdkwork-deployments expanded the app deployment skill references and publishing flow with VM runtime task dispatch and immutable Drive package versions; sdkwork-assets added asset type and slot contracts; sdkwork-community fixed membership billing cycle derivation on embedded package registration; and sdkwork-drive documented the asset catalog boundary. The gateway Cargo.lock adds the appstore release routes crate and the image is rebuilt so every embedded assembly carries the refreshed code.",
         "highlights": [
