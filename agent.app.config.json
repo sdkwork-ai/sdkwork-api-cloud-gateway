@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.166",
+    "currentVersion": "0.1.167",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.166"
+      "BETA": "0.1.167"
     },
     "notes": [
       {
-        "version": "0.1.166",
+        "version": "0.1.167",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.167",
+        "summary": "0.1.166 reached /readyz 200 locally but production latched at 503: the rating-decision upsert projects only id, decision_status and billability while PersistedRatingDecisionRow decodes pricing_layer by name, so every gateway accounting write failed with sqlx ColumnNotFound, the usage fact was dead-lettered and the durable-retry backlog held readiness false. This release projects the column, carries cloudrouter migrations 0057-0059 (usage attribution), skills 0004 and IAM 0060, and is the first image whose billing write path actually persists usage facts.",
+        "highlights": [
+          "cloudrouter: UPSERT_RATING_DECISION projects pricing_layer so rating decisions persist instead of failing with ColumnNotFound",
+          "cloudrouter: add a guard test pinning the RETURNING projection against PersistedRatingDecisionRow, next to the existing placeholder/bind symmetry guard",
+          "cloudrouter: 0057-0059 expand usage facts and request traces with immutable organization, seat and commerce attribution",
+          "sdkwork-iam: 0060_iam_permission_id_canonicalization rewrites the installation permission primary keys and re-points role grants so bootstrap no longer violates fk_iam_role_permission_permission",
+          "sdkwork-skills: 0004_skills_catalog_curation_forward replays the catalog curation columns and featured-shelf tables the 0001-0003 renumbering skipped on installed databases",
+          "verification: local production-shaped deploy healthy (/healthz 200, /readyz 200), accounting writes persist, cloudrouter target tests pass"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.166",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.166",
         "summary": "0.1.165 clears every cross-owner route collision, but the composed gateway still could not report ready: Cloud Router's postgres-runtime-schema probe verifies the baseline materializedTables list, and the ten dc_* data-center tables were added to that baseline without an incremental migration, so any already-installed database failed closed and /readyz returned 503. This release ships cloudrouter migration 0056_data_center_tables (idempotent, mirrors the baseline DDL) plus the skills featured-shelves de-duplication, and is the first image whose packaged database modules contain the forward fix. Local production-shaped deployment now reaches /healthz 200 and /readyz 200 after the one-time migration.",
         "highlights": [
