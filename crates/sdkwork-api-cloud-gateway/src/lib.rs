@@ -17,6 +17,8 @@ mod error;
 mod health;
 mod metrics;
 mod openapi;
+/// One platform-administrator definition for the gateway-owned console surfaces.
+pub mod platform_authority;
 mod policy;
 mod runtime;
 mod security;

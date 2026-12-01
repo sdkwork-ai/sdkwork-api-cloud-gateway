@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.171",
+    "currentVersion": "0.1.172",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.171"
+      "BETA": "0.1.172"
     },
     "notes": [
       {
-        "version": "0.1.171",
+        "version": "0.1.172",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.172",
+        "summary": "A signed-in `admin` account opening `/admin/cors` received 403 problem `40301` (`the platform CORS policy requires a platform administrator`) on `GET /backend/v3/api/system/cors/settings`. The handler compared the caller's tenant with the policy row's storage scope (`cors.dynamic.tenantId`, `0`) and then consulted exactly one authority — an admin/owner membership of the token's organization scope — so the deployment owner, who signs in at the tenant level (`organization_id = 0`) and owns tenant 100001, matched neither. This release moves the administrator decision into one `platform_authority` definition the gateway-owned console surfaces share: the deployment storage tenant, the caller's tenant owner role, an admin/owner membership of the token's organization scope (narrowed to the configured super administrator when one is configured), or the `iam:platform:admin` bootstrap operator grant. Every branch binds only verified claim columns, a negative answer keeps `40301`, and an unauthenticated context never reaches a lookup. A second production defect behind the same symptom is recorded in the release notes: the console's credential-entry bootstrap Access-Token has been stale since 2026-11-17 because the host `cloudrouterctl` release (Nov 1) still queries the retired `iam_tenant_application.template_id`.",
+        "highlights": [
+          "gateway: `platform_authority` owns the platform-administrator predicate; `cors_admin` delegates to it instead of comparing tenant strings plus one membership query",
+          "gateway: the deployment owner of tenant 100001 is admitted while the CORS policy row stays keyed by the platform storage scope",
+          "gateway: an unauthenticated context is never an administrator and a directory failure answers 50301, so the surface stays fail-closed",
+          "gateway: the bootstrap operator grant resolves through IAM's own permission resolver (`iam:platform:admin`), never a duplicated RBAC query",
+          "verification: `cargo clippy -D warnings`, `cargo fmt --check`, the API operation/envelope, Rust naming/manifest/composition and CORS standard gates pass; `cors_admin` and `platform_authority` unit tests pass",
+          "operations: rebuild and redeploy the host `sdkwork-cloudrouter` release so `cloudrouterctl` issues the 20-minute credential-entry bootstrap token against `iam_application_installation`"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.171",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.171",
         "summary": "Creating an organization whose code already exists inside the tenant answered HTTP 500 (problem code 50001) instead of a conflict. The embedded IAM directory handler handed the PostgreSQL unique violation on `iam_organization_tenant_id_code_key` to the generic 500 path, so a client-fixable duplicate identifier was reported as an internal server error and every retry from the admin console failed identically. This release embeds the IAM conflict classification (sdkwork-iam 762d63d1): SQLSTATE 23505 on a directory unique key now maps to HTTP 409 with a stable problem code and the offending constraint name, a pre-check answers an obvious repeat submit before opening the transaction, and the same classification covers user, policy, department and position creates. Every other database error still maps to 500. The image was built from the fully resynced workspace, so it also carries five further dependency commits that landed after the 0.1.170 snapshot: cloudrouter stops dead-lettering usage facts and re-declaring dependency-managed surfaces while keeping resolved seat attribution on auth token cache hits, order 0031 is transactional, mcp serves featured-shelves under its own prefix, and plugins seeds role grants on the normalized table. After the swap, four usage-fact replays that 0.1.170 had queued hit a permanent idempotency conflict (those facts were already persisted) and re-latched readiness at 503; they were exported to `dlq-backup-20261201T051731Z.json` and drained, which restored `/readyz` to 200 with an empty dead-letter stream under live traffic.",
         "highlights": [

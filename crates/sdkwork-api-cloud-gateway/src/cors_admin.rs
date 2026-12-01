@@ -10,11 +10,21 @@
 //! Authorization matches the other `/backend/v3/api/system/*/settings`
 //! endpoints: the composed pipeline authenticates the console's dual token and
 //! resolves the tenant, and this module accepts the configured platform storage
-//! scope or an active platform administrator/owner membership from IAM. The
+//! scope or an *effective* platform administrator resolved from IAM. The
 //! caller's tenant is not the storage scope: a platform administrator signs in
 //! under the platform tenant while the row is keyed by
 //! `cors.dynamic.tenantId`, so comparing the two rejected every legitimate
 //! administrator with `40301`.
+//!
+//! "Effective administrator" is the union of four authorities owned by
+//! [`crate::platform_authority`]: the deployment's own storage tenant, the
+//! caller's tenant owner role, an admin/owner membership of the token's
+//! organization scope, or the `iam:platform:admin` bootstrap operator grant.
+//! Each one alone admitted a different legitimate operator, which is why the
+//! surface answered `40301` whenever the single authority the old comparison
+//! consulted did not match — an expired bootstrap Access-Token drops the
+//! organization scope to the tenant level, so the organization match misses even
+//! though the deployment owner is signed in.
 //!
 //! Entries accept exact `http(s)` origins and host wildcards:
 //!
@@ -37,8 +47,10 @@ use sdkwork_web_core::{problem_response, WebFrameworkError, WebRequestContext};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
+use std::sync::Arc;
 
 use crate::cors_dynamic::{self, CorsPolicyScope};
+use crate::platform_authority::{IamPlatformAuthority, PlatformAuthority};
 
 /// Collection path of the platform CORS settings document.
 pub(crate) const CORS_SETTINGS_PATH: &str = "/backend/v3/api/system/cors/settings";
@@ -68,13 +80,33 @@ pub(crate) const CORS_SETTINGS_ROUTES: &[HttpRoute] = &[
 struct CorsAdminState {
     pool: PgPool,
     scope: CorsPolicyScope,
+    authority: Arc<dyn PlatformAuthority>,
 }
 
 /// Builds the platform CORS settings router.
+///
+/// Authorization resolves the *effective* platform administrator over the same
+/// pool ([`IamPlatformAuthority`]); there is no second administrator definition
+/// for this surface.
 pub(crate) fn cors_admin_router(pool: PgPool, config: &GatewayRuntimeConfig) -> Router {
+    let authority: Arc<dyn PlatformAuthority> =
+        Arc::new(IamPlatformAuthority::new(pool.clone(), config));
+    cors_admin_router_with_authority(pool, config, authority)
+}
+
+/// Builds the platform CORS settings router with an explicit authority.
+///
+/// The default authority is [`IamPlatformAuthority`] over the same pool; tests
+/// inject a stub so every authorization branch is exercised without a database.
+pub(crate) fn cors_admin_router_with_authority(
+    pool: PgPool,
+    config: &GatewayRuntimeConfig,
+    authority: Arc<dyn PlatformAuthority>,
+) -> Router {
     let state = CorsAdminState {
         pool,
         scope: CorsPolicyScope::from_config(config),
+        authority,
     };
     Router::new()
         .route(
@@ -230,7 +262,7 @@ async fn authorize(ctx: &WebRequestContext, state: &CorsAdminState) -> Result<()
     if tenant == state.scope.tenant_id {
         return Ok(());
     }
-    let is_platform_admin = match caller_is_platform_admin(&state.pool, ctx).await {
+    let is_platform_admin = match state.authority.is_platform_admin(ctx).await {
         Ok(is_admin) => is_admin,
         Err(error) => {
             tracing::error!(
@@ -264,37 +296,6 @@ fn caller_may_manage_platform_policy(
     is_platform_admin: bool,
 ) -> bool {
     caller_tenant == scope_tenant || is_platform_admin
-}
-
-/// Resolves an active `admin`/`owner` membership for the caller from IAM.
-///
-/// This mirrors the Cloud Router admin boundary (`has_postgres_admin_access`),
-/// so the platform CORS surface uses the same administrator definition as the
-/// console behind it instead of a tenant-string equality.
-async fn caller_is_platform_admin(
-    pool: &PgPool,
-    ctx: &WebRequestContext,
-) -> Result<bool, sqlx::Error> {
-    let Some(principal) = ctx.principal() else {
-        return Ok(false);
-    };
-    let count: i64 = sqlx::query_scalar(
-        r#"
-        SELECT COUNT(1)
-        FROM iam_organization_membership
-        WHERE CAST(tenant_id AS TEXT) = $1
-          AND CAST(organization_id AS TEXT) = $2
-          AND CAST(user_id AS TEXT) = $3
-          AND status = 'active'
-          AND LOWER(COALESCE(membership_kind, '')) IN ('admin', 'owner')
-        "#,
-    )
-    .bind(principal.tenant_id())
-    .bind(principal.organization_scope())
-    .bind(principal.user_id())
-    .fetch_one(pool)
-    .await?;
-    Ok(count > 0)
 }
 
 #[derive(Debug)]
@@ -491,5 +492,36 @@ mod tests {
         assert!(!caller_may_manage_platform_policy(
             "100002", "100001", false
         ));
+    }
+
+    /// The deployment owner signed in under the platform tenant (`100001`)
+    /// while the policy row is keyed by `0`: the exact combination that answered
+    /// `40301`. The decision must come from the authority, never from comparing
+    /// the two tenant strings.
+    #[test]
+    fn platform_owner_under_the_platform_tenant_is_admitted_through_the_authority() {
+        assert!(caller_may_manage_platform_policy("100001", "0", true));
+    }
+
+    /// A signed-in non-administrator keeps getting `40301`: the authority is
+    /// consulted, and a negative answer is authoritative.
+    #[test]
+    fn a_signed_in_non_administrator_is_still_rejected() {
+        assert!(!caller_may_manage_platform_policy("100001", "0", false));
+    }
+
+    /// The CORS surface is a dual-token route: the composed pipeline resolves the
+    /// console session, so the handler never sees an unauthenticated request and
+    /// the authority is the only authorization decision left.
+    #[test]
+    fn cors_settings_routes_require_the_console_dual_token() {
+        for route in CORS_SETTINGS_ROUTES {
+            assert_eq!(
+                sdkwork_web_contract::RouteAuth::DualToken,
+                route.auth,
+                "{} must stay a dual-token console route",
+                route.operation_id
+            );
+        }
     }
 }

@@ -13,6 +13,7 @@ default = ["foundation-appbase"]
 foundation-appbase = [
     "dep:sdkwork-api-iam-assembly",
     "dep:sdkwork-iam-web-adapter",
+    "dep:sdkwork-iam-bootstrap",
 ]
 foundation-drive = ["dep:sdkwork-api-drive-assembly"]
 foundation-assets = ["dep:sdkwork-api-assets-assembly"]
@@ -251,6 +252,7 @@ sdkwork-database-sqlx.workspace = true
 sdkwork-database-lifecycle.workspace = true
 sdkwork-database-spi.workspace = true
 sdkwork-iam-web-adapter = { workspace = true, optional = true }
+sdkwork-iam-bootstrap = { workspace = true, optional = true }
 sdkwork-api-iam-assembly = { workspace = true, optional = true }
 sdkwork-api-course-assembly = { workspace = true, optional = true }
 sdkwork-api-drive-assembly = { workspace = true, optional = true }

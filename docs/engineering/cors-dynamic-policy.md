@@ -219,13 +219,29 @@ The platform edge serves the settings document the console edits:
 | `PATCH` | `/backend/v3/api/system/cors/settings` | validate and upsert the row, bumping `version` |
 
 - Auth: the composed pipeline authenticates the console's dual token and
-  resolves the tenant. The handler accepts the configured platform storage
-  scope (`cors.dynamic.tenantId`) **or** an active `admin`/`owner` membership
-  resolved from IAM (`iam_organization_membership`), the same administrator
-  definition the Cloud Router admin boundary uses. The caller's tenant is not
-  compared to the storage scope: a platform administrator signs in under the
-  platform tenant while the row may be keyed by another storage scope, and that
-  string comparison used to answer `40301` for every legitimate administrator.
+  resolves the tenant. The handler then asks `platform_authority`, the single
+  administrator definition every gateway-owned console surface shares. A caller
+  is admitted when **any** of the following holds:
+
+  1. it authenticated under the configured storage tenant
+     (`cors.dynamic.tenantId`) — the deployment's own principal, which is also
+     the bootstrap Access-Token subject (`user_id = "system"`) of a packaged
+     console;
+  2. it is an active `owner` of its own tenant
+     (`iam_organization_membership`) — the installation's bootstrap
+     administrator signs in this way;
+  3. it has an active `admin`/`owner` membership of the organization its
+     verified token selected, narrowed to the configured super administrator
+     when one is configured;
+  4. it holds the `iam:platform:admin` bootstrap operator grant.
+
+  The caller's tenant is never compared to the storage scope: a platform
+  administrator signs in under the platform tenant while the row is keyed by a
+  deployment storage scope, and that string comparison answered `40301` for
+  every legitimate administrator.
+- Authorization change is additive and fail-closed: an unauthenticated context
+  is never an administrator, a negative answer keeps `40301`, and a directory
+  failure answers `50301` instead of degrading.
 - Body: `{ "allowAllOrigins": false, "allowedOrigins": ["https://**.sdkwork.com"],
   "allowCredentials": true }`. Entries are validated (HTTP(S) origin or host
   wildcard, no credentials/path/query/`*`), de-duplicated, capped at 512, and
@@ -254,4 +270,3 @@ settings endpoints.
   this change keep their contents (`prepare-envs.sh` never overwrites them), so
   add `GATEWAY_CORS_DYNAMIC_TENANT_ID=100001` there (or re-run with
   `--force`) when deploying to an existing install.
-

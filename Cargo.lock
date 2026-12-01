@@ -7467,6 +7467,7 @@ dependencies = [
  "sdkwork-database-spi",
  "sdkwork-database-sqlx",
  "sdkwork-discovery-client",
+ "sdkwork-iam-bootstrap",
  "sdkwork-iam-web-adapter",
  "sdkwork-im-database-pool",
  "sdkwork-image-generation-provider-adapter",
@@ -9154,6 +9155,7 @@ dependencies = [
  "sdkwork-utils-rust",
  "serde",
  "sqlx",
+ "tokio",
 ]
 
 [[package]]
