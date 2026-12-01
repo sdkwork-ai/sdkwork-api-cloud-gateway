@@ -308,7 +308,12 @@ fn validate_csrf(
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
-    if !origin_host_matches(origin, host) {
+    let forwarded_host = request
+        .headers()
+        .get("x-forwarded-host")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    if !origin_host_matches(origin, host, forwarded_host) {
         return Err(csrf_rejection(
             "csrf_origin_mismatch",
             "Origin does not match the gateway Host for a state-changing request",
@@ -390,13 +395,50 @@ fn sec_fetch_site_allows(headers: &HeaderMap) -> bool {
         .unwrap_or(false)
 }
 
-fn origin_host_matches(origin: &str, host: &str) -> bool {
-    let origin_host = origin
-        .strip_prefix("https://")
-        .or_else(|| origin.strip_prefix("http://"))
-        .and_then(|authority| authority.split_once('/').map(|(host, _)| host))
-        .unwrap_or(origin);
-    origin_host.eq_ignore_ascii_case(host.trim())
+/// Reports whether the request Origin names the host the browser addressed.
+///
+/// `origin` is an absolute `scheme://host[:port]` value; it is compared as an
+/// authority, so the browser's default port form (`:443` / `:80`) and letter
+/// case never decide the outcome. `host` is the `Host` header this process
+/// received and `forwarded_host` is the edge's `X-Forwarded-Host`, which is the
+/// authority the browser actually called when a TLS-terminating edge proxies to
+/// this process over plain HTTP.
+fn origin_host_matches(origin: &str, host: &str, forwarded_host: &str) -> bool {
+    let Some(origin_authority) = origin_authority_of(origin) else {
+        return false;
+    };
+    if origin_authority == normalize_authority(host) {
+        return true;
+    }
+    !forwarded_host.trim().is_empty() && origin_authority == normalize_authority(forwarded_host)
+}
+
+/// Authority (`host[:port]`, lower-cased, default port removed) of an absolute
+/// `scheme://authority[/path][?query]` Origin value.
+fn origin_authority_of(origin: &str) -> Option<String> {
+    let (scheme, rest) = origin
+        .split_once("://")
+        .map(|(scheme, rest)| (scheme.to_ascii_lowercase(), rest))?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let authority = normalize_authority(authority);
+    Some(match scheme.as_str() {
+        "https" => authority.strip_suffix(":443").unwrap_or(&authority).to_string(),
+        "http" => authority.strip_suffix(":80").unwrap_or(&authority).to_string(),
+        _ => authority,
+    })
+}
+
+/// Lower-cased authority with IPv6 brackets preserved and any trailing dot
+/// removed; the port stays part of the value.
+fn normalize_authority(value: &str) -> String {
+    let value = value.trim().to_ascii_lowercase();
+    if value.starts_with('[') {
+        return value;
+    }
+    value.trim_end_matches('.').to_string()
 }
 
 /// Anonymous auth entry points where credential headers are rejected.
@@ -793,6 +835,77 @@ mod tests {
             .expect("csrf request");
 
         validate_csrf(&config, &request).expect("registered desktop origin");
+    }
+
+    /// The browser-facing host of a same-origin request decides the CSRF verdict
+    /// when a TLS-terminating edge proxies to this process over plain HTTP: the
+    /// edge keeps the public authority in `X-Forwarded-Host` while `Host` is the
+    /// internal hop. A standalone edge serves the hosted login page and the API
+    /// from the same document origin, so refusing that shape rejects every
+    /// cookie-bearing state-changing call from the platform UI -- including the
+    /// OAuth authorization completion that hands a desktop app its login code.
+    #[test]
+    fn csrf_guard_accepts_the_browser_authority_forwarded_by_an_edge() {
+        let config = GatewaySecurityConfig {
+            csrf_guard_enabled: true,
+            ..GatewaySecurityConfig::default()
+        };
+        let post = |host: &str, forwarded_host: Option<&str>, origin: &str| {
+            let mut builder = Request::builder()
+                .method(Method::POST)
+                .uri("/app/v3/api/oauth/authorizations/state-1/completions")
+                .header(header::HOST, host)
+                .header(header::ORIGIN, origin)
+                .header(header::COOKIE, "sdkwork_token=jwt");
+            if let Some(forwarded_host) = forwarded_host {
+                builder = builder.header("x-forwarded-host", forwarded_host);
+            }
+            builder.body(Body::empty()).expect("csrf request")
+        };
+
+        // Direct request whose Origin authority is the Host it reached.
+        validate_csrf(
+            &config,
+            &post("api.birdcoder.com", None, "https://api.birdcoder.com"),
+        )
+        .expect("Origin equal to Host");
+
+        // Edge hop: `Host` is the internal listener, the public authority travels
+        // in `X-Forwarded-Host` and matches the Origin exactly.
+        validate_csrf(
+            &config,
+            &post(
+                "127.0.0.1:3913",
+                Some("api.birdcoder.com"),
+                "https://api.birdcoder.com:443",
+            ),
+        )
+        .expect("forwarded browser authority with an explicit default port");
+
+        // The forwarded host is the browser authority, never a bypass: a
+        // foreign Origin stays rejected even when a forwarded host is present.
+        let rejection = validate_csrf(
+            &config,
+            &post(
+                "127.0.0.1:3913",
+                Some("api.birdcoder.com"),
+                "https://evil.example",
+            ),
+        )
+        .expect_err("cross-site Origin must stay rejected");
+        assert_eq!(rejection.title, "csrf_origin_mismatch");
+
+        // A sibling subdomain is a different origin and must stay rejected.
+        let sibling = validate_csrf(
+            &config,
+            &post(
+                "127.0.0.1:3913",
+                Some("api.birdcoder.com"),
+                "https://platform.birdcoder.com",
+            ),
+        )
+        .expect_err("sibling subdomain must stay rejected");
+        assert_eq!(sibling.title, "csrf_origin_mismatch");
     }
 
     #[test]
