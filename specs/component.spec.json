@@ -2371,13 +2371,6 @@
     },
     {
       "surface": "app",
-      "prefix": "/settings/v1/app-api",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-settings-app-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "app",
       "prefix": "/app/v3/api/settings",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-settings-app-api",
@@ -2444,13 +2437,6 @@
       "prefix": "/app/v3/api/featured_shelves",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-plugins-app-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "backend",
-      "prefix": "/backend/v3/api/featured_shelves",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-plugins-backend-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
@@ -4510,7 +4496,6 @@
       "apiAuthority": "sdkwork-settings-app-api",
       "sdkFamily": "sdkwork-settings-app-sdk",
       "apiPrefixes": [
-        "/settings/v1/app-api",
         "/app/v3/api/settings"
       ],
       "cargoFeature": "foundation-settings",
@@ -4562,7 +4547,6 @@
       "apiAuthority": "sdkwork-plugins-backend-api",
       "sdkFamily": "sdkwork-plugins-backend-sdk",
       "apiPrefixes": [
-        "/backend/v3/api/featured_shelves",
         "/backend/v3/api/plugin_categories",
         "/backend/v3/api/plugins"
       ],
