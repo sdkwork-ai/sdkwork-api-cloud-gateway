@@ -187,16 +187,39 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.170",
+    "currentVersion": "0.1.171",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.170"
+      "BETA": "0.1.171"
     },
     "notes": [
       {
-        "version": "0.1.170",
+        "version": "0.1.171",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.171",
+        "summary": "Workspace resync release: every sdkwork-space repository was pulled to current main and the gateway was rebuilt from that tree. Six commits landed in embedded path dependencies after the 0.1.170 image snapshot. cloudrouter stops dead-lettering usage facts and re-declaring dependency-managed surfaces, and keeps resolved seat attribution on auth token cache hits; order 0031 became transactional so its concurrent index can be replaced; mcp moves the featured-shelves app route under its own prefix; plugins seeds role grants on the normalized table; iam reports duplicate identifiers as 409 conflicts. The build also had to be re-established on this build guest (Opus via pkg-config, OpenSSL 3 prefix, and aws-lc-sys vendored `bits`/`asm`/`asm-generic` include shadowing against glibc 2.43) before the image would compile at all. After the swap, four usage-fact replays that had been queued by 0.1.170 hit a permanent idempotency conflict (the facts were already persisted) and re-latched readiness at 503; they were exported to `dlq-backup-20261201T051731Z.json` and drained, which restored `/readyz` to 200 with an empty dead-letter stream under live traffic.",
+        "highlights": [
+          "cloudrouter: stop dead-lettering usage facts and re-declaring dependency-managed surfaces, so billing writes stop falling back into the Redis dead-letter queue",
+          "cloudrouter: keep resolved seat attribution on auth token cache hits instead of recomputing a stale owner",
+          "order: make migration 0031 transactional so the transactional runner can replace its concurrent index build",
+          "mcp: move the featured-shelves app route under the module's own prefix instead of the shared root",
+          "plugins: seed role grants on the normalized table rather than the dropped column",
+          "iam: report duplicate identifiers as 409 conflicts in directory CRUD instead of a generic failure",
+          "workspace: every sdkwork-space repository pulled to origin/main before the build, so the embedded assemblies match current main",
+          "operations: 4 stale usage-fact replays captured by 0.1.170 (permanent idempotency conflict, facts already persisted) were exported to dlq-backup-20261201T051731Z.json and drained, restoring /readyz without touching live records",
+          "build guest: Opus via pkg-config, the OpenSSL 3 prefix, and aws-lc-sys vendored bits/asm/asm-generic include shadowing against glibc 2.43 had to be supplied before the release binary would compile on this host",
+          "deployment: local production-shaped stack verified healthy on 3913 before the bundle was promoted to api.birdcoder.com",
+          "verification: local and remote both serve 3085 paths / 4180 operations, /healthz and /readyz 200, dead-letter stream empty and stable for the first minutes under live traffic"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.170",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.170",
         "summary": "Remote production stayed unhealthy at /readyz because every usage fact insert was rejected: UPSERT_USAGE_FACT lists `status` as the literal 1, so each placeholder fills the column one slot to its right, while the numeric casts were registered one slot early. PostgreSQL rejected the statement with SQLSTATE 42804 (column `billable_quantity` is of type numeric but expression is of type text), each failed write was dead-lettered into Redis, and the durable-retry backlog pins cloudrouter readiness at 503. This release moves every cast onto the placeholder that actually targets its column (`billable_quantity` = $24, the decimal amounts = $34..$43, `pricing_snapshot` = $46::jsonb, `occurred_at` = to_timestamp($47)), pins the slot-to-column pairing in the SQL contract test, and drains the dead-letter backlog after the upgrade.",
         "highlights": [
