@@ -586,6 +586,9 @@ async function copyBuildArtifact(source, destination, options = {}) {
   // Timestamp preservation is the first thing overlayfs rejects, and the
   // staged copy does not depend on mtimes.
   const { preserveTimestamps: _ignored, ...copyOptions } = options;
+  // Both `fs.cp` and the `cp -rfT` fallback need the destination parent to
+  // exist; `-T` replaces the destination itself, never its parents.
+  await mkdir(path.dirname(destination), { recursive: true });
   try {
     await cp(source, destination, copyOptions);
   } catch (error) {
@@ -648,13 +651,20 @@ async function assembleBuildContext(plan) {
 
   // Packaged database modules (46 workspaces resolved from cargo metadata).
   for (const module of plan.databaseModules) {
-    const destination = path.join(plan.imageBuildDir, 'database-modules', module.workspace, 'database');
+    const moduleRoot = path.join(plan.imageBuildDir, 'database-modules', module.workspace);
+    const destination = path.join(moduleRoot, 'database');
+    // The `cp -rfT` fallback in copyBuildArtifact cannot create a missing
+    // parent, and `fs.cp` fails on this host with EPERM from copy_file_range,
+    // so the staging parent has to exist before either path runs.
+    await mkdir(moduleRoot, { recursive: true });
     await copyBuildArtifact(module.databaseRoot, destination, { recursive: true, preserveTimestamps: true });
     const workspaceRoot = path.resolve(module.databaseRoot, '..');
     for (const extraPath of module.extraPaths) {
+      const extraDestination = path.join(moduleRoot, extraPath);
+      await mkdir(path.dirname(extraDestination), { recursive: true });
       await copyBuildArtifact(
         path.join(workspaceRoot, extraPath),
-        path.join(plan.imageBuildDir, 'database-modules', module.workspace, extraPath),
+        extraDestination,
         { recursive: true, preserveTimestamps: true },
       );
     }

@@ -425,8 +425,14 @@ fn origin_authority_of(origin: &str) -> Option<String> {
     }
     let authority = normalize_authority(authority);
     Some(match scheme.as_str() {
-        "https" => authority.strip_suffix(":443").unwrap_or(&authority).to_string(),
-        "http" => authority.strip_suffix(":80").unwrap_or(&authority).to_string(),
+        "https" => authority
+            .strip_suffix(":443")
+            .unwrap_or(&authority)
+            .to_string(),
+        "http" => authority
+            .strip_suffix(":80")
+            .unwrap_or(&authority)
+            .to_string(),
         _ => authority,
     })
 }
