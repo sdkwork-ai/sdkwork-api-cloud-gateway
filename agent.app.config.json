@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.170",
+    "currentVersion": "0.1.171",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.170"
+      "BETA": "0.1.171"
     },
     "notes": [
       {
-        "version": "0.1.170",
+        "version": "0.1.171",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.171",
+        "summary": "Creating an organization whose code already exists inside the tenant answered HTTP 500 (problem code 50001) instead of a conflict. The embedded IAM directory handler handed the PostgreSQL unique violation on `iam_organization_tenant_id_code_key` to the generic 500 path, so a client-fixable duplicate identifier was reported as an internal server error and every retry from the admin console failed identically. This release embeds the IAM conflict classification (sdkwork-iam 762d63d1): SQLSTATE 23505 on a directory unique key now maps to HTTP 409 with a stable problem code and the offending constraint name, a pre-check answers an obvious repeat submit before opening the transaction, and the same classification covers user, policy, department and position creates. Every other database error still maps to 500.",
+        "highlights": [
+          "iam: map SQLSTATE 23505 on `iam_organization_tenant_id_code_key` to HTTP 409 `iam_organization_code_conflict` instead of 50001",
+          "iam: answer a repeat organization submit or client retry with the same 409 before `pg.begin()` while the unique key remains the authority for a concurrent create",
+          "iam: classify unique violations on user, policy, department and position creates as 409 conflicts, and keep every other database error an internal failure",
+          "verification: conflict classification unit tests pass, the non-conflict path still returns 500, and the production database confirmed the duplicate insert raises SQLSTATE 23505 on that constraint"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.170",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.170",
         "summary": "Remote production stayed unhealthy at /readyz because every usage fact insert was rejected: UPSERT_USAGE_FACT lists `status` as the literal 1, so each placeholder fills the column one slot to its right, while the numeric casts were registered one slot early. PostgreSQL rejected the statement with SQLSTATE 42804 (column `billable_quantity` is of type numeric but expression is of type text), each failed write was dead-lettered into Redis, and the durable-retry backlog pins cloudrouter readiness at 503. This release moves every cast onto the placeholder that actually targets its column (`billable_quantity` = $24, the decimal amounts = $34..$43, `pricing_snapshot` = $46::jsonb, `occurred_at` = to_timestamp($47)), pins the slot-to-column pairing in the SQL contract test, and drains the dead-letter backlog after the upgrade.",
         "highlights": [
