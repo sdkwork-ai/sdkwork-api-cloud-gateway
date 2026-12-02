@@ -2069,6 +2069,13 @@
       "ownership": "dependency"
     },
     {
+      "surface": "app",
+      "prefix": "/app/v3/api/updates",
+      "dependencyServiceId": "sdkwork-deploy-app-api",
+      "routeGeneration": "dependency-surface-prefix-route",
+      "ownership": "dependency"
+    },
+    {
       "surface": "backend",
       "prefix": "/backend/v3/api/scaffolds",
       "dependencyServiceId": "sdkwork-deploy-backend-api",
@@ -3441,7 +3448,8 @@
         "/app/v3/api/marketplace",
         "/app/v3/api/upload_sessions",
         "/app/v3/api/usage_events",
-        "/app/v3/api/downloads"
+        "/app/v3/api/downloads",
+        "/app/v3/api/updates"
       ],
       "coverage": "sdkwork-deploy-app-api-embedded-assembly-routes",
       "cargoFeature": "foundation-deployments",

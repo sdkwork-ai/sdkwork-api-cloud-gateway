@@ -203,6 +203,8 @@
           "iam: a lost concurrent authorization-snapshot refresh adopts the winner's snapshot at the live platform epoch instead of rejecting a valid session with 401",
           "iam: revoked sessions, expired sessions and still-stale snapshots keep failing closed per AUTHORIZATION_STATE_SPEC 3.2",
           "gateway: sign-in no longer clears the new session because the first parallel dashboard batch raced the lazy authz-epoch refresh",
+          "iam: desktop sign-in anchors on the live authorization session instead of a stale snapshot, so a console reload keeps the session it just created",
+          "gateway: declares the sdkwork-deployments /app/v3/api/updates surface so the app update targets and public update delivery routes mount through the embedded assembly",
           "verification: sdkwork-iam-web-adapter iam_session tests (20) pass, including the new concurrent-refresh adoption regression test",
           "known: GET /app/v3/api/iam/auth/runtime answers 401 although the route is public in the route manifest (deployed-route mismatch, separate from the sign-in bounce)"
         ],
