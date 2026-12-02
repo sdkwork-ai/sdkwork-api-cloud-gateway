@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.173",
+    "currentVersion": "0.1.174",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.173"
+      "BETA": "0.1.174"
     },
     "notes": [
       {
-        "version": "0.1.173",
+        "version": "0.1.174",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.174",
+        "summary": "Ships the IAM login/auth corrections and cloudrouter contract fixes that landed after the 0.1.173 build window and were therefore absent from the previous release. The embedded IAM assembly hands the login continuation back when a context selection is rejected instead of dropping the caller, recognizes wire envelopes structurally, and extends the organization workspace surface (i18n en-US/zh-CN paired, organization structure handlers reworked). Cloudrouter preserves structured problem details across SDK adapters and pins auth contract alignment across login, registration and reset flows with regression tests.",
+        "highlights": [
+          "iam: hand back the login continuation when a context selection is rejected so the client can resume instead of losing the flow",
+          "iam: recognize wire envelopes structurally and extend the organization workspace surface with paired en-US/zh-CN i18n",
+          "cloudrouter: preserve structured problem details across SDK adapters so downstream rejections stay attributable",
+          "cloudrouter: pin auth contract alignment across login, registration and reset with regression tests",
+          "verification: manifest/deployment gates, component API prefixes, gateway API closure and unit tests pass before packaging",
+          "deployment: local production-shaped stack verified healthy before the same bundle is promoted to api.birdcoder.com"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.173",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.173",
         "summary": "All 110 sdkwork-space submodules were fast-forwarded to origin/main before the build. The gateway carries two dependency-rejection observability fixes: the upstream provider rejection reason is carried into the 4xx problem-details body, and the route stage plus vendor reason headers are logged when a dependency rejects a request. The embedded cloudrouter assembly advances with caller-visible traceId propagation into failure logs and request traces, a single-line invocation_failed summary with surface/path in dispatch logs, hardened gateway settlement, and an idempotent baseline DDL (ADD COLUMN IF NOT EXISTS / DROP CONSTRAINT IF EXISTS) that makes fresh-database bootstrap reproducible. The cloudrouter baseline change is additive/idempotent only; no migration is long-running or destructive.",
         "highlights": [
