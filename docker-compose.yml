@@ -27,6 +27,14 @@ services:
     # `vector` extension, which the stock postgres image does not ship.
     image: pgvector/pgvector:pg18
     restart: unless-stopped
+    # Parallel query workers exchange tuples through POSIX dynamic shared
+    # memory, which PostgreSQL maps onto /dev/shm inside the container.
+    # Docker defaults that mount to 64 MB, far below what concurrent
+    # dashboard/analytics overview aggregations need (a single admin overview
+    # peaks near 32 MB), so parallel workers fail with "could not resize
+    # shared memory segment ...: No space left on device" and the API answers
+    # 500. Keep this in step with docker-compose.bundle.embedded.yml.
+    shm_size: ${PG_SHM_SIZE:-1gb}
     # Bounded log rotation (DEPLOYMENT_SPEC §6 runtime hardening, normative).
     logging:
       driver: json-file

@@ -231,6 +231,7 @@ bin/config.sh diff --environment production
 - 安装/启动时按 `--provision-databases`（角色、数据库、schema、扩展、授权）→ `--bootstrap-databases`（仅建模块表）→ 等待 Knowledgebase RPC sidecar → `--migrate-databases`（owner 装配）执行；fresh 宿主需要管理员连接，已有库可由应用角色完成。`GATEWAY_DATABASE_PROVISION=false` 可显式关闭供给阶段（运维自管 schema 时）。
 - test/staging/demo/production 还必须配置 `GATEWAY_MEMORY_CURSOR_SIGNING_KEY`（≥32 字节）与 `GATEWAY_MEMORY_OUTBOX_DELIVERY_MODE=http` / 可解析的 HTTPS `GATEWAY_MEMORY_OUTBOX_DELIVERY_URL`；部署预检会一次性报告缺失项。
 - foundation suite 默认进程池预算为 `SDKWORK_DATABASE_MAX_CONNECTIONS=150`；embedded PostgreSQL 默认 `PG_MAX_CONNECTIONS=400`。外部 PostgreSQL 必须按进程池 + 临时驱动池 + 管理/运维预留扩容，否则首次装配可能报 `pool timed out`。
+- embedded PostgreSQL 另设 `PG_SHM_SIZE`（默认 `1gb`）。并行查询 worker 通过 POSIX 动态共享内存在 worker 之间交换元组，PostgreSQL 把它映射到容器内的 `/dev/shm`；Docker 默认仅 64MB，不足以支撑并发的管理后台 dashboard/analytics overview 聚合，会报 `could not resize shared memory segment "/PostgreSQL.*": No space left on device`，并在 `/backend/v3/api/system/dashboard/admin/overview`、`/backend/v3/api/system/analytics/admin/overview`、`/backend/v3/api/datacenter/overview` 上表现为 `500`（`50001`）。可用 `docker exec <postgres> df -h /dev/shm` 核查；调大 `PG_SHM_SIZE` 需重建 postgres 容器，数据在命名卷中不受影响。宿主原生 PostgreSQL（`production` 裸机通道）不受容器限制，使用宿主的 `/dev/shm`。
 - 预检失败时收集**全部**缺口一次性报告，并给出傻瓜式修复指引（`--set` 或直接编辑 env 文件）。
 
 ## 6. 与 webserver 的对接

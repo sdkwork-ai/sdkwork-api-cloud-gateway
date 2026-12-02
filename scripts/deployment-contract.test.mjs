@@ -709,6 +709,17 @@ test('install bundle supports external (default) and embedded dependency modes',
     embedded,
     /name: sdkwork-api-cloud-gateway-\$\{GATEWAY_ENVIRONMENT:\?required\}-postgres-data/u,
   );
+  // Embedded PostgreSQL must not inherit Docker's 64 MB default /dev/shm.
+  // Parallel query workers map their tuple exchanges onto /dev/shm; a single
+  // admin dashboard overview peaks near 32 MB, so the default mount produced
+  // "could not resize shared memory segment ...: No space left on device" and
+  // answered 500 on /backend/v3/api/system/{dashboard,analytics}/admin/overview.
+  // Both postures carry the same escape hatch so an operator can raise it.
+  assert.match(embedded, /shm_size: \$\{PG_SHM_SIZE:-1gb\}/u);
+  // The repository standalone composition starts the same pgvector service
+  // under `--profile embedded`; it must stay in step with the bundle override.
+  const repoCompose = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');
+  assert.match(repoCompose, /shm_size: \$\{PG_SHM_SIZE:-1gb\}/u);
 
   // deploy.sh: external is the default; --embedded is the explicit opt-in and
   // GATEWAY_DEPS_MODE=embedded in the env file is equivalent.

@@ -257,6 +257,19 @@ bin/config.sh diff --environment production
   embedded PostgreSQL defaults to `PG_MAX_CONNECTIONS=400`. External PostgreSQL
   must size for the process pool plus temporary-driver pools plus admin/operator
   reserve, otherwise first assembly can fail with `pool timed out`.
+- Embedded PostgreSQL also gets `PG_SHM_SIZE` (default `1gb`). Parallel query
+  workers exchange tuples through POSIX dynamic shared memory, which PostgreSQL
+  maps onto the container's `/dev/shm`; Docker's 64 MB default is too small for
+  concurrent admin dashboard/analytics overview aggregations, which then fail
+  with `could not resize shared memory segment "/PostgreSQL.*": No space left on
+  device` and surface as `500` `50001` on
+  `/backend/v3/api/system/dashboard/admin/overview`,
+  `/backend/v3/api/system/analytics/admin/overview` and
+  `/backend/v3/api/datacenter/overview`. Check with
+  `docker exec <postgres> df -h /dev/shm`; raising `PG_SHM_SIZE` requires
+  recreating the postgres container, which keeps data in the named volume.
+  Host-system PostgreSQL (the `production` bare-metal channel) is not container
+  bound and uses the host `/dev/shm` instead.
 - When preflight fails it collects **all** gaps in one run and prints
   foolproof fix instructions (`--set` or edit the env file directly).
 
