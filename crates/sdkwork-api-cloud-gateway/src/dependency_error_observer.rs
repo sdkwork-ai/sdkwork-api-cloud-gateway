@@ -21,9 +21,15 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
+use serde_json::Value;
 
 const MAX_BUFFERED_ERROR_BODY_BYTES: usize = 16 * 1024;
 const LOG_TARGET: &str = "sdkwork.api.cloud_gateway.dependency_error";
+
+/// Upstream route headers the Cloud Router attaches to a rejected dependency
+/// answer (`invocation_http::attach_route_failure_headers`).
+const ROUTE_STAGE_HEADER: &str = "x-sdkwork-route-stage";
+const ROUTE_REASON_HEADER: &str = "x-sdkwork-route-reason";
 
 /// Problem-details fields (RFC 9457 style) the gateway emits on failures.
 const ENVELOPE_FIELDS: &[&str] = &[
@@ -112,7 +118,9 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
     let client_error_is_expected = matches!(status.as_u16(), 401 | 403 | 404);
 
     let body_text = String::from_utf8_lossy(&bytes).into_owned();
-    match serde_json::from_slice::<serde_json::Value>(&bytes) {
+    let route_stage = header_text(&parts.headers, ROUTE_STAGE_HEADER);
+    let route_reason = header_text(&parts.headers, ROUTE_REASON_HEADER);
+    let translated = match serde_json::from_slice::<Value>(&bytes) {
         Ok(serde_json::Value::Object(envelope)) => {
             let fields = ENVELOPE_FIELDS
                 .iter()
@@ -143,6 +151,16 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                     "embedded dependency rejected the request"
                 );
             }
+            let mut envelope = envelope;
+            if restore_provider_reason(
+                &mut envelope,
+                route_stage.as_deref(),
+                route_reason.as_deref(),
+            ) {
+                serde_json::to_vec(&Value::Object(envelope)).ok()
+            } else {
+                None
+            }
         }
         _ => {
             tracing::warn!(
@@ -153,10 +171,97 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                 body = %body_text,
                 "embedded dependency returned a non-JSON error"
             );
+            None
+        }
+    };
+
+    Response::from_parts(
+        parts,
+        Body::from(translated.unwrap_or_else(|| bytes.to_vec())),
+    )
+}
+
+fn header_text(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+}
+
+/// Placeholder the Cloud Router substitutes when it has no provider-authored
+/// reason to report. It asserts nothing about the cause, so it must never be
+/// what the caller is told once a real reason exists.
+const GENERIC_ROUTE_REASON: &str = "upstream invocation failed";
+
+/// Copies the Cloud Router's upstream rejection reason into the problem-details
+/// envelope handed to the caller.
+///
+/// The envelope answers `40002 Malformed request` with
+/// `detail = "upstream invocation failed"` for every vendor 4xx, while the
+/// vendor's own words — the only text that names the offending field — travel
+/// back in `x-sdkwork-route-reason`. A caller that only reads the body cannot
+/// tell a context-length overflow from an invalid model, so it cannot apply the
+/// repair it already implements (DeepSeek Harness classifies a rejected turn by
+/// matching `maximum context length` in the message and compacts on that match;
+/// the generic detail never matches, so the turn fails permanently instead of
+/// being recovered).
+///
+/// The reason is provider-authored, already redacted and truncated by the
+/// router, and carries no credential or internal address, so it moves into
+/// `error.message` — where OpenAI-compatible clients look — and `reason`.
+/// Returns whether the envelope changed.
+fn restore_provider_reason(
+    envelope: &mut serde_json::Map<String, Value>,
+    route_stage: Option<&str>,
+    route_reason: Option<&str>,
+) -> bool {
+    let stage = route_stage.unwrap_or_default();
+    // Only a routed upstream rejection has a vendor reason to restore. A stage
+    // the gateway or router authored itself (`pricing_failed`,
+    // `dispatch_failed`, ...) carries its own explanation in `detail`.
+    if !stage.starts_with("provider_http_") {
+        return false;
+    }
+    let Some(reason) = route_reason
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty())
+        .filter(|reason| !reason.eq_ignore_ascii_case(GENERIC_ROUTE_REASON))
+    else {
+        return false;
+    };
+
+    let mut changed = false;
+    if envelope.get("reason").and_then(Value::as_str) != Some(reason) {
+        envelope.insert("reason".to_owned(), Value::String(reason.to_owned()));
+        changed = true;
+    }
+    if envelope.get("detail").and_then(Value::as_str) != Some(reason) {
+        envelope.insert("detail".to_owned(), Value::String(reason.to_owned()));
+        changed = true;
+    }
+    // OpenAI-compatible callers read `error.message`; provider SDKs surface it
+    // verbatim and the agent harnesses pattern-match it.
+    let error = envelope
+        .entry("error")
+        .or_insert_with(|| Value::Object(serde_json::Map::new()));
+    match error {
+        Value::Object(error) => {
+            if error.get("message").and_then(Value::as_str) != Some(reason) {
+                error.insert("message".to_owned(), Value::String(reason.to_owned()));
+                changed = true;
+            }
+        }
+        other => {
+            *other = Value::Object(serde_json::Map::new());
+            if let Value::Object(error) = other {
+                error.insert("message".to_owned(), Value::String(reason.to_owned()));
+            }
+            changed = true;
         }
     }
-
-    Response::from_parts(parts, Body::from(bytes))
+    changed
 }
 
 #[cfg(test)]
@@ -282,5 +387,114 @@ mod tests {
     async fn successful_responses_pass_through_untouched() {
         let bytes = call_problem(axum::http::StatusCode::OK, r#"{"code":0}"#).await;
         assert_eq!(r#"{"code":0}"#.as_bytes(), bytes.as_slice());
+    }
+
+    async fn call_routed(
+        payload: &'static str,
+        route_stage: Option<&'static str>,
+        route_reason: Option<&'static str>,
+    ) -> Vec<u8> {
+        let app = Router::new()
+            .route(
+                "/chat",
+                get(move || async move {
+                    let mut builder = Response::builder()
+                        .status(axum::http::StatusCode::BAD_REQUEST)
+                        .header(axum::http::header::CONTENT_TYPE, "application/problem+json");
+                    if let Some(stage) = route_stage {
+                        builder = builder.header(ROUTE_STAGE_HEADER, stage);
+                    }
+                    if let Some(reason) = route_reason {
+                        builder = builder.header(ROUTE_REASON_HEADER, reason);
+                    }
+                    builder.body(Body::from(payload)).expect("response")
+                }),
+            )
+            .layer(axum::middleware::from_fn(observe_dependency_server_errors));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/chat")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("call");
+        axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body")
+            .to_vec()
+    }
+
+    /// The vendor's own rejection reason must reach the caller's error body.
+    ///
+    /// Regression: production answered `40002 Malformed request` with
+    /// `detail = "upstream invocation failed"` for a DeepSeek context-length
+    /// overflow. The router carried the actionable sentence in
+    /// `x-sdkwork-route-reason`, but the body never named it, so DeepSeek
+    /// Harness could not classify the turn as `CONTEXT_WINDOW_EXCEEDED` and its
+    /// compaction-and-retry recovery never ran.
+    #[tokio::test]
+    async fn provider_rejection_reason_reaches_the_caller_body() {
+        let payload = r#"{"type":"https://docs.sdkwork.com/problems/40002","title":"Malformed request","status":400,"code":40002,"traceId":"40d17d41","operationId":"createChatCompletion","i18nKey":"errors.result.40002","failedStage":"provider_http_400","reason":"upstream invocation failed"}"#;
+        let reason = "This model's maximum context length is 1048576 tokens. However, you requested 1077248 tokens (684032 in the messages, 393216 in the completion). Please reduce the length of the messages or completion.";
+        let bytes = call_routed(payload, Some("provider_http_400"), Some(reason)).await;
+
+        let envelope: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(envelope["detail"], reason);
+        assert_eq!(envelope["reason"], reason);
+        assert_eq!(envelope["error"]["message"], reason);
+        // The machine fields a client branches on are preserved verbatim.
+        assert_eq!(envelope["code"], 40002);
+        assert_eq!(envelope["failedStage"], "provider_http_400");
+        assert_eq!(envelope["traceId"], "40d17d41");
+        assert_eq!(envelope["operationId"], "createChatCompletion");
+    }
+
+    /// A discarded placeholder is not a reason: without a provider-authored
+    /// sentence the envelope is replayed unchanged rather than rewritten.
+    #[tokio::test]
+    async fn generic_route_reason_does_not_rewrite_the_envelope() {
+        let payload = r#"{"type":"https://docs.sdkwork.com/problems/40002","status":400,"code":40002,"failedStage":"provider_http_400","reason":"upstream invocation failed"}"#;
+        let bytes = call_routed(
+            payload,
+            Some("provider_http_400"),
+            Some(GENERIC_ROUTE_REASON),
+        )
+        .await;
+        assert_eq!(payload.as_bytes(), bytes.as_slice());
+    }
+
+    /// A gateway-authored stage explains itself in `detail` already; a leftover
+    /// reason header must not overwrite it.
+    #[tokio::test]
+    async fn non_provider_stage_keeps_its_own_detail() {
+        let payload = r#"{"type":"https://docs.sdkwork.com/problems/50301","status":503,"code":50301,"detail":"no route","failedStage":"pricing_failed"}"#;
+        let bytes = call_routed(payload, Some("pricing_failed"), Some("a stale reason")).await;
+        assert_eq!(payload.as_bytes(), bytes.as_slice());
+    }
+
+    /// The rewrite only touches the fields it owns; unrelated envelope entries
+    /// survive intact.
+    #[test]
+    fn unrelated_envelope_fields_survive_the_rewrite() {
+        let mut envelope = serde_json::json!({
+            "type": "https://docs.sdkwork.com/problems/40002",
+            "status": 400,
+            "code": 40002,
+            "locale": "zh-CN",
+            "reason": "upstream invocation failed"
+        });
+        let object = envelope.as_object_mut().expect("object");
+
+        assert!(restore_provider_reason(
+            object,
+            Some("provider_http_400"),
+            Some("invalid model")
+        ));
+        assert_eq!(envelope["detail"], "invalid model");
+        assert_eq!(envelope["type"], "https://docs.sdkwork.com/problems/40002");
+        assert_eq!(envelope["locale"], "zh-CN");
+        assert_eq!(envelope["code"], 40002);
     }
 }
