@@ -29,6 +29,18 @@
 # The entrypoint runs `--migrate-databases` before serving unless
 # SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START=false.
 #
+# That phase creates the skills tables and writes the seed profile (nine demo
+# marketplace packages). The mirrored SkillHub catalog is data, not schema, so
+# the image also carries it under
+# `database-modules/sdkwork-skills/database/catalog` together with the loader
+# `bin/sdkwork-skills-catalog-sync`; after migrating, the entrypoint loads it
+# once per image digest (marker `/var/lib/sdkwork/api-gateway/skills-catalog-load.state`).
+# Build the bundle with `pnpm catalog:bundle` in ../sdkwork-skills first — an
+# image built without it stays valid and logs that the marketplace keeps the
+# seeded packages. SDKWORK_SKILLS_CATALOG_LOAD_ON_BOOT=false skips the load,
+# SDKWORK_SKILLS_CATALOG_FORCE_RELOAD=true runs it again, and
+# SDKWORK_SKILLS_CATALOG_REQUIRE=true fails the boot without a catalog.
+#
 # The `development` environment above is the zero-extra-dependency local shape.
 # The production posture is also verified and needs three more inputs: a
 # reachable Redis (`SDKWORK_API_CLOUD_GATEWAY_WEB_REDIS_URL` for the shared
@@ -109,6 +121,9 @@ RUN chmod 0755 ${INSTALL_ROOT}/bin/${GATEWAY_BINARY} \
     ${INSTALL_ROOT}/bin/${KNOWLEDGEBASE_RPC_BINARY} \
     ${INSTALL_ROOT}/container/entrypoint \
     ${INSTALL_ROOT}/container/knowledgebase-rpc-entrypoint \
+  && if [ -f ${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync ]; then \
+    chmod 0755 ${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync; \
+  fi \
   && mkdir -p /etc/sdkwork/api-gateway \
   && cp ${INSTALL_ROOT}/config/sdkwork-api-cloud-gateway.production.toml \
     ${CONFIG_FILE} \
@@ -214,6 +229,15 @@ ENV SDKWORK_DATABASE_MODULES_ROOT=${INSTALL_ROOT}/database-modules \
 # SDKWORK_MODELS_CATALOG_ROOT (overridable with a mounted catalog). The build
 # script fails closed if any loader-required file is missing.
 ENV SDKWORK_MODELS_CATALOG_ROOT=${INSTALL_ROOT}/data/sdkwork-models
+# Mirrored SkillHub marketplace catalog, shipped beside the skills module so a
+# deploy can fill the marketplace from the image (the module's schema and seeds
+# alone leave /admin/skill with nine demo packages). The loader next to the
+# gateway binary is the only process that writes these rows; the image carries
+# no Rust toolchain, so it is compiled during the container build.
+ENV SDKWORK_SKILLS_CATALOG_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-skills/database/catalog \
+    SDKWORK_SKILLS_CATALOG_LOADER=${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync
+# The loader normalizes SQL line endings the same way the package does; keep the
+# packaged catalog's shard and JSON as the builder staged them.
 
 LABEL org.opencontainers.image.title="sdkwork-api-cloud-gateway (standalone container)"
 LABEL org.opencontainers.image.version="${VERSION}"

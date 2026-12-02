@@ -160,6 +160,9 @@ Full reference: [`bin/README.md`](bin/README.md). Entrypoint contract:
 
 ```sh
 # 0. Bump release.currentVersion in agent.app.config.json FIRST (tag source of truth).
+# 0b. Build the skills marketplace catalog bundle (../sdkwork-skills) so the image
+#     carries the mirrored SkillHub catalog, not just its schema and nine seeds.
+(cd ../sdkwork-skills && pnpm catalog:bundle)
 # 1. Build the container image (cargo release + docker build, runs in WSL; 10-30 min).
 bin/docker-image.sh build --image-tag 0.1.3
 # 2. Verify + deploy per environment (deployment mutations in production require --yes).

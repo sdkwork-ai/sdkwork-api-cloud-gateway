@@ -294,6 +294,56 @@ if [ "${SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START:-true}" = "true" ]; then
     fi
   fi
   /opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --migrate-databases
+  # Mirror the marketplace catalog the image ships. Migrations create the skills
+  # tables and seeds write nine demo packages; the mirrored SkillHub catalog is
+  # data, so it is loaded here exactly once per boot. The loader upserts and
+  # prunes, so repeated boots are cheap after the first and a newer image
+  # replaces the mirror instead of duplicating it.
+  # The database is the source of truth for "already loaded": the loader stamps
+  # `skills_catalog_state` with the shard digest it committed, so a container
+  # start only loads when the image's catalog differs from the committed one.
+  # That keeps repeated `docker compose up` runs free while any newer image (or
+  # a catalog rebuilt with new data) syncs on its first boot.
+  catalog_marker=/var/lib/sdkwork/api-gateway/skills-catalog-load.state
+  if [ "${SDKWORK_SKILLS_CATALOG_LOAD_ON_BOOT:-loader}" != "false" ]; then
+    loader_binary=${SDKWORK_SKILLS_CATALOG_LOADER:-/opt/sdkwork/api-gateway/bin/sdkwork-skills-catalog-sync}
+    catalog_dir=${SDKWORK_SKILLS_CATALOG_ROOT:-/opt/sdkwork/api-gateway/database-modules/sdkwork-skills/database/catalog}
+    catalog_version=''
+    if [ -f "${catalog_dir}/catalog.digest" ]; then
+      catalog_version=$(tr -d ' \r\n' < "${catalog_dir}/catalog.digest")
+    fi
+    if [ -z "${catalog_version}" ] && [ -f "${catalog_dir}/catalog.manifest.json" ]; then
+      catalog_version=$(grep -o '"sha256": *"[0-9a-f]*"' "${catalog_dir}/catalog.manifest.json" | head -1 | sed 's/.*"\([0-9a-f]*\)"/\1/')
+    fi
+    if [ -z "${catalog_version}" ]; then
+      catalog_version=unknown
+    fi
+    if [ "${SDKWORK_SKILLS_CATALOG_FORCE_RELOAD:-false}" != "true" ] \
+      && [ -x "${loader_binary}" ] \
+      && "${loader_binary}" status --state-key skills_catalog_state --state-value "${catalog_version}" >/dev/null 2>&1; then
+      echo "skills catalog: ${catalog_version} is already committed in the database; skipping" >&2
+    elif [ "${SDKWORK_SKILLS_CATALOG_FORCE_RELOAD:-false}" != "true" ] \
+      && [ ! -x "${loader_binary}" ] \
+      && [ -f "${catalog_marker}" ] && [ "$(cat "${catalog_marker}")" = "${catalog_version}" ]; then
+      echo "skills catalog: ${catalog_version} already loaded by a previous boot; skipping" >&2
+    elif [ -x "${loader_binary}" ] && [ -f "${catalog_dir}/catalog.manifest.json" ]; then
+      catalog_seeds=/opt/sdkwork/api-gateway/database-modules/sdkwork-skills/database/seeds/common
+      catalog_baseline=/opt/sdkwork/api-gateway/database-modules/sdkwork-skills/database/ddl/baseline/postgres/0001_skills_baseline.sql
+      echo "skills catalog: loading ${catalog_dir} into the marketplace" >&2
+      if "${loader_binary}" load --dir "${catalog_dir}" --migrate \
+        --seeds "${catalog_seeds}" --baseline "${catalog_baseline}" --prune; then
+        printf '%s' "${catalog_version}" > "${catalog_marker}"
+        echo "skills catalog: marketplace mirror loaded (${catalog_version})" >&2
+      else
+        echo "warning: skills catalog load failed; /admin/skill keeps the seeded packages" >&2
+      fi
+    elif [ "${SDKWORK_SKILLS_CATALOG_REQUIRE:-false}" = "true" ]; then
+      echo "skills catalog: required but missing (${catalog_dir}/catalog.manifest.json or loader)" >&2
+      exit 1
+    else
+      echo "skills catalog: image carries no catalog bundle; keeping the seeded packages" >&2
+    fi
+  fi
 fi
 
 exec /opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway "$@"

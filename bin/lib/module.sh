@@ -137,8 +137,66 @@ sdkwork_installer_app() {
 # ----------------------------------------------------------------------------
 # Container image (docker-image.sh build)
 # ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+# Marketplace catalog staged into the image
+# ----------------------------------------------------------------------------
+# The release image ships the mirrored SkillHub catalog so a deploy fills
+# /admin/skill from the image itself. The catalog is data, not source (about
+# 101 MB compressed), so it is built from the sibling sdkwork-skills workspace
+# on every image build instead of being committed here. The build still
+# succeeds without it: the entrypoint then logs that the marketplace keeps the
+# nine seeded packages.
+#
+#   SDKWORK_SKILLS_CATALOG_DIST      use this bundle instead of building one
+#   SDKWORK_SKILLS_CATALOG_REFRESH=false  keep the bundle already built
+#   SDKWORK_SKILLS_CATALOG_SYNC=true      crawl the live market before staging
+#   SDKWORK_SKILLS_CATALOG_LOADER    loader binary for the image (defaults to
+#                                    the bundle workspace's release build)
+sdkwork_skills_catalog_bundle() {
+  local skills_root bundle
+  skills_root="${SDKWORK_SKILLS_REPO:-$(cd "${SDKWORK_MODULE_ROOT}/../sdkwork-skills" 2>/dev/null && pwd || true)}"
+  bundle="${SDKWORK_SKILLS_CATALOG_DIST:-${skills_root:+${skills_root}/dist/skills-catalog}}"
+
+  if [[ -n "${SDKWORK_SKILLS_CATALOG_DIST:-}" ]]; then
+    sdkwork_log "skills catalog: explicit bundle ${bundle}"
+    return 0
+  fi
+  if [[ -z "${skills_root}" || ! -f "${skills_root}/scripts/skillhub/build-catalog-bundle.mjs" ]]; then
+    sdkwork_log "skills catalog: no sdkwork-skills workspace beside this repository; the image ships the skills schema and seeds only"
+    return 0
+  fi
+  if [[ "${SDKWORK_SKILLS_CATALOG_REFRESH:-true}" == "false" && -f "${bundle}/catalog.manifest.json" ]]; then
+    sdkwork_log "skills catalog: reusing ${bundle}"
+    return 0
+  fi
+  if [[ "${SDKWORK_SKILLS_CATALOG_SYNC:-false}" == "true" ]]; then
+    sdkwork_log "skills catalog: syncing the live market before staging"
+    ( cd "${skills_root}" && node scripts/skillhub/sync.mjs update ) \
+      || sdkwork_log "skills catalog: live sync failed; staging the previous snapshot"
+  fi
+  sdkwork_log "skills catalog: building ${bundle}"
+  if ! ( cd "${skills_root}" && node scripts/skillhub/build-catalog-bundle.mjs --out "${bundle}" ); then
+    sdkwork_log "skills catalog: bundle build failed; the image will report a missing catalog at boot"
+    return 0
+  fi
+  if [[ -z "${SDKMORK_SKILLS_CATALOG_LOADER:-}" ]]; then
+    local candidate
+    for candidate in \
+      "${skills_root}/target/release/sdkwork-skills-catalog-sync" \
+      "${skills_root}/target/x86_64-unknown-linux-gnu/release/sdkwork-skills-catalog-sync" \
+      "${skills_root}/target/debug/sdkwork-skills-catalog-sync"; do
+      if [[ -f "${candidate}" ]]; then
+        export SDKMORK_SKILLS_CATALOG_LOADER="${candidate}"
+        break
+      fi
+    done
+  fi
+  sdkwork_log "skills catalog: $(grep -o '"rows": [0-9]*' "${bundle}/catalog.manifest.json" | head -1) staged for the image"
+}
+
 sdkwork_image_build() {
   local ref="$1" tag="$2"
+  sdkwork_skills_catalog_bundle
   # The gateway container build takes the FULL image reference as --tag: its
   # own default ('sdkwork-api-cloud-gateway:local') carries no registry, so the
   # canonical ref is passed explicitly to satisfy DOCKER_SPEC.md §2.1.

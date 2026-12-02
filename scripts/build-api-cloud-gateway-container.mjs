@@ -53,6 +53,93 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const appRoot = path.resolve(__dirname, '..');
 
+// Skills marketplace catalog (SDKWORK_SKILLS_CATALOG_DIST).
+//
+// The image ships the mirrored SkillHub catalog next to the skills database
+// module, so a deploy can fill the marketplace from the image itself instead of
+// relying on a developer crawl. The catalog build writes a portable bundle
+// (`sdkwork-skills/dist/skills-catalog`) with the schema baseline, the seed
+// profile and one gzipped NDJSON shard; the loader
+// (`sdkwork-skills-catalog-sync`) lives next to the other gateway binaries.
+// A deployment without a built bundle still produces a valid image: the
+// module keeps its schema and seeds, and the deploy step logs the absence.
+const SKILLS_WORKSPACE = 'sdkwork-skills';
+const SKILLS_CATALOG_DIST_ENV = 'SDKWORK_SKILLS_CATALOG_DIST';
+const SKILLS_CATALOG_LOADER_NAME = 'sdkwork-skills-catalog-sync';
+const SKILLS_CATALOG_MARKER = 'catalog.manifest.json'
+// Written by the build: the shard digest the entrypoint compares against the
+// database before deciding to load.
+const SKILLS_CATALOG_DIGEST_FILE = 'catalog.digest';
+
+/** Absolute path of the skills catalog bundle, or undefined when not built. */
+function resolveSkillsCatalogSourceRoot() {
+  const configured = process.env[SKILLS_CATALOG_DIST_ENV];
+  const candidate = configured !== undefined && configured.trim() !== ''
+    ? path.resolve(configured)
+    : path.resolve(appRoot, '..', SKILLS_WORKSPACE, 'dist', 'skills-catalog');
+  return candidate;
+}
+
+/** Bundle files copied into the image's skills module (`database/catalog/`). */
+const SKILLS_CATALOG_IMAGE_FILES = [
+  'skills.ndjson.gz',
+  'categories.json',
+  'counts.json',
+  'index.json',
+  '0001_skills_baseline.sql',
+];
+
+/**
+ * Catalog migrations the image registers at boot.
+ *
+ * The skills module's migrations were superseded before the image carried the
+ * catalog, so an older deployment can hold a schema that lacks the market
+ * snapshot columns; the stamped copy of the newest one runs again there and is
+ * idempotent on an upgraded schema. The catalog's migration directory is its own
+ * because a module migrates from `migrations/postgres/` only.
+ */
+const SKILLS_CATALOG_RESTAMP_MIGRATIONS = [
+  { from: '0006_skills_market_snapshot.up.sql', to: '0100_skills_market_snapshot_restamp.up.sql' },
+];
+const SKILLS_CATALOG_IMAGE_DESC = 'container/skills-catalog.json';
+const SKILLS_CATALOG_IMAGE_VERSION = '1';
+
+/** `stat`-based existence check; false for a missing or unreadable path. */
+async function fileExists(candidate) {
+  try {
+    await stat(candidate);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Locate the catalog loader binary for the image.
+ *
+ * Decision order: an explicit `SDKWORK_SKILLS_CATALOG_LOADER`, then the Cargo
+ * target directory (`target/<triple>/release` and `target/release`) where a
+ * `cargo build --release -p sdkwork-skills-catalog-sync` in the skills
+ * workspace leaves it.
+ */
+async function resolveSkillsCatalogLoaderBinary(RELEASE_BUILD_DIR) {
+  const name = process.platform === 'win32' ? `${SKILLS_CATALOG_LOADER_NAME}.exe` : SKILLS_CATALOG_LOADER_NAME;
+  const configured = process.env.SDKMORK_SKILLS_CATALOG_LOADER;
+  const candidates = [];
+  if (configured !== undefined && configured.trim() !== '') candidates.push(path.resolve(configured));
+  // The release build's own directory first (the gateway binary lands there),
+  // then the skills workspace's own target tree for a loader built by hand.
+  const rustTarget = process.env.CARGO_BUILD_TARGET ?? '';
+  candidates.push(path.join(RELEASE_BUILD_DIR, rustTarget, name));
+  candidates.push(path.join(path.resolve(appRoot, '..', SKILLS_WORKSPACE, 'target', 'release'), name));
+  for (const candidate of candidates) {
+    if (await fileExists(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+
+
 const CONTAINER_IMAGE_MANIFEST_SCHEMA_VERSION = '2026-08-08.container-image.v1';
 const APP_ID = 'sdkwork-api-cloud-gateway';
 const BINARY_NAME = 'sdkwork-api-cloud-gateway';
@@ -696,9 +783,95 @@ async function assembleBuildContext(plan) {
     `${JSON.stringify(createInstallManifest(plan), null, 2)}\n`,
     'utf8',
   );
+  await stageSkillsCatalog(plan);
   await writeChecksums(plan.imageBuildDir);
   console.log(`[container-image-build] staged: ${plan.imageBuildDir}`);
 }
+
+/**
+ * Stage the mirrored SkillHub marketplace catalog into the image.
+ *
+ * The catalog lands inside the packaged skills module
+ * (`database-modules/sdkwork-skills/database/catalog`), where the module's own
+ * files already live, so the image carries the data next to the schema and
+ * seeds that describe it:
+ *
+ *   database/catalog/catalog.manifest.json   bundle manifest (rows, digest)
+ *   database/catalog/skills.ndjson.gz        the catalog shard
+ *   database/catalog/categories.json         the catalog's category tree
+ *   database/catalog/counts.json             the crawl counts the audit uses
+ *
+ * The loader and the re-stamped migration catalog go next to the gateway
+ * binaries: the image has no Rust toolchain, and the catalog's migrations
+ * arrive after the original ones, so they need their own registration.
+ * Images built without a catalog bundle stay valid; the deploy step then
+ * reports the missing marketplace instead of silently shipping nine seeds.
+ */
+export async function stageSkillsCatalog(plan) {
+  const moduleRoot = path.join(plan.imageBuildDir, 'database-modules', SKILLS_WORKSPACE, 'database');
+  // The loader is staged next to the gateway binary, which lands in bin/.
+  await mkdir(path.join(plan.imageBuildDir, 'bin'), { recursive: true });
+  const catalogDestination = path.join(moduleRoot, 'catalog');
+  const sourceRoot = resolveSkillsCatalogSourceRoot();
+  const manifestPath = path.join(sourceRoot, SKILLS_CATALOG_MARKER);
+  if (!await fileExists(manifestPath)) {
+    console.log(
+      `[container-image-build] no skills catalog bundle at ${sourceRoot}; `
+      + `the image ships the skills schema and seeds only (build it with "pnpm catalog:bundle")`,
+    );
+    return;
+  }
+  const filesRoot = path.join(sourceRoot, 'files');
+  await mkdir(catalogDestination, { recursive: true });
+  for (const file of SKILLS_CATALOG_IMAGE_FILES) {
+    await copyBuildArtifact(path.join(filesRoot, file), path.join(catalogDestination, file));
+  }
+  await copyBuildArtifact(manifestPath, path.join(catalogDestination, SKILLS_CATALOG_MARKER));
+  // Identity of this catalog for the boot comparison: a container start only
+  // loads when the database holds a different digest, so a restart after a
+  // rollout (or a plain `docker compose up`) never re-parses 450 MB.
+  const catalogManifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  await writeFile(
+    path.join(catalogDestination, SKILLS_CATALOG_DIGEST_FILE),
+    `${String(catalogManifest.sha256 ?? 'unknown')}\n`,
+    'utf8',
+  );
+  // Re-register the newest catalog migration under a later version, so an older
+  // deployment that missed it in the module still gets the columns at boot.
+  const migrationDirectory = path.join(moduleRoot, 'migrations', 'postgres');
+  await mkdir(migrationDirectory, { recursive: true });
+  for (const migration of SKILLS_CATALOG_RESTAMP_MIGRATIONS) {
+    await copyBuildArtifact(
+      path.join(filesRoot, migration.from),
+      path.join(migrationDirectory, migration.to),
+    );
+  }
+  // The loader is a cargo binary of the skills workspace; the release build
+  // stages it beside the gateway binary so the image needs no toolchain.
+  const loaderSource = await resolveSkillsCatalogLoaderBinary(plan.releaseDir);
+  if (loaderSource !== undefined) {
+    await copyBuildArtifact(
+      loaderSource,
+      path.join(plan.imageBuildDir, 'bin', SKILLS_CATALOG_LOADER_NAME),
+    );
+  } else {
+    console.log(
+      `[container-image-build] no ${SKILLS_CATALOG_LOADER_NAME} binary found; `
+      + 'the deploy step will need a loader provided another way',
+    );
+  }
+  await mkdir(path.join(plan.imageBuildDir, 'container'), { recursive: true });
+  await writeFile(
+    path.join(plan.imageBuildDir, SKILLS_CATALOG_IMAGE_DESC),
+    `${JSON.stringify({ module: SKILLS_WORKSPACE, version: SKILLS_CATALOG_IMAGE_VERSION, files: [...SKILLS_CATALOG_IMAGE_FILES, SKILLS_CATALOG_MARKER] }, null, 2)}\n`,
+    'utf8',
+  );
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  console.log(
+    `[container-image-build] skills catalog staged: ${manifest.rows} rows, contract ${manifest.contractVersion}`,
+  );
+}
+
 
 function createInstallManifest(plan) {
   return {
