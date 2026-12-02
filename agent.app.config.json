@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.174",
+    "currentVersion": "0.1.175",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.174"
+      "BETA": "0.1.175"
     },
     "notes": [
       {
-        "version": "0.1.174",
+        "version": "0.1.175",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.175",
+        "summary": "Signing in to the console and landing on /console could bounce straight back to /auth/login while the same token pair succeeded milliseconds later. The IAM dual-token resolver refreshes a session's authorization snapshot when it is missing or older than the platform authorization epoch, and a freshly created session carries no epoch. The console fires its first authenticated batch in parallel, so the compare-and-set refresh had exactly one winner: the losers saw zero affected rows, the resolver returned no result, and the gateway answered 401 'invalid or expired IAM session' for a valid pair. The client then cleared the just-created session and redirected to the login page. The resolver now re-reads the persisted snapshot when the refresh loses the race and adopts it only when it carries the live platform epoch; a revoked session or a still-stale snapshot keeps failing closed. Also records that /app/v3/api/iam/auth/runtime still answers 401 in this deployment even though the route is declared public, which is a separate deployed-route issue and does not block sign-in.",
+        "highlights": [
+          "iam: a lost concurrent authorization-snapshot refresh adopts the winner's snapshot at the live platform epoch instead of rejecting a valid session with 401",
+          "iam: revoked sessions, expired sessions and still-stale snapshots keep failing closed per AUTHORIZATION_STATE_SPEC 3.2",
+          "gateway: sign-in no longer clears the new session because the first parallel dashboard batch raced the lazy authz-epoch refresh",
+          "verification: sdkwork-iam-web-adapter iam_session tests (20) pass, including the new concurrent-refresh adoption regression test",
+          "known: GET /app/v3/api/iam/auth/runtime answers 401 although the route is public in the route manifest (deployed-route mismatch, separate from the sign-in bounce)"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.174",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.174",
         "summary": "Ships the IAM login/auth corrections and cloudrouter contract fixes that landed after the 0.1.173 build window and were therefore absent from the previous release. The embedded IAM assembly hands the login continuation back when a context selection is rejected instead of dropping the caller, recognizes wire envelopes structurally, and extends the organization workspace surface (i18n en-US/zh-CN paired, organization structure handlers reworked). Cloudrouter preserves structured problem details across SDK adapters and pins auth contract alignment across login, registration and reset flows with regression tests.",
         "highlights": [
