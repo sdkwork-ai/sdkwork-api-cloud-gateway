@@ -120,6 +120,13 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
     let body_text = String::from_utf8_lossy(&bytes).into_owned();
     let route_stage = header_text(&parts.headers, ROUTE_STAGE_HEADER);
     let route_reason = header_text(&parts.headers, ROUTE_REASON_HEADER);
+    // The headers are logged in their own right, not only through the envelope:
+    // a dependency that predates the reason-carrying envelope still reports the
+    // exact stage and the vendor's sentence here. Without these fields the log
+    // line for a `400 provider_http_400` was the generic
+    // "upstream invocation failed" and the real cause appeared nowhere.
+    let logged_route_stage = route_stage.as_deref().unwrap_or("");
+    let logged_route_reason = route_reason.as_deref().unwrap_or("");
     let translated = match serde_json::from_slice::<Value>(&bytes) {
         Ok(serde_json::Value::Object(envelope)) => {
             let fields = ENVELOPE_FIELDS
@@ -138,6 +145,8 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                     method = %method,
                     path = %path,
                     status = status.as_u16(),
+                    route_stage = logged_route_stage,
+                    route_reason = logged_route_reason,
                     error_envelope = %fields,
                     "embedded dependency rejected the request"
                 );
@@ -147,6 +156,8 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                     method = %method,
                     path = %path,
                     status = status.as_u16(),
+                    route_stage = logged_route_stage,
+                    route_reason = logged_route_reason,
                     error_envelope = %fields,
                     "embedded dependency rejected the request"
                 );
