@@ -187,16 +187,36 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.172",
+    "currentVersion": "0.1.173",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.172"
+      "BETA": "0.1.173"
     },
     "notes": [
       {
-        "version": "0.1.172",
+        "version": "0.1.173",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.173",
+        "summary": "All 110 sdkwork-space submodules were fast-forwarded to origin/main before the build. The gateway carries two dependency-rejection observability fixes: the upstream provider rejection reason is carried into the 4xx problem-details body, and the route stage plus vendor reason headers are logged when a dependency rejects a request. The embedded cloudrouter assembly advances with caller-visible traceId propagation into failure logs and request traces, a single-line invocation_failed summary with surface/path in dispatch logs, hardened gateway settlement, and an idempotent baseline DDL (ADD COLUMN IF NOT EXISTS / DROP CONSTRAINT IF EXISTS) that makes fresh-database bootstrap reproducible. The cloudrouter baseline change is additive/idempotent only; no migration is long-running or destructive.",
+        "highlights": [
+          "workspace: all 110 sdkwork-space repositories fast-forwarded to origin/main before the build, so every embedded assembly matches current main",
+          "gateway: carry the upstream provider rejection reason into the 4xx problem-details body so a downstream rejection is attributable",
+          "gateway: log the route stage and vendor reason headers of a dependency rejection for end-to-end diagnosis",
+          "cloudrouter: propagate the caller-visible traceId into failure logs and request traces",
+          "cloudrouter: emit a single-line invocation_failed summary with surface/path in dispatch logs",
+          "cloudrouter: harden gateway settlement and make the baseline DDL idempotent for fresh-database bootstrap",
+          "verification: cargo fmt, int64 OpenAPI patterns, component API prefixes, source-config/manifest/pnpm-script standards, gateway API closure and OpenAPI auth conformance pass; 41 config + 102 gateway unit tests pass",
+          "deployment: local production-shaped stack verified healthy before the same bundle is promoted to api.birdcoder.com"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.172",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.172",
         "summary": "A signed-in `admin` account opening `/admin/cors` received 403 problem `40301` (`the platform CORS policy requires a platform administrator`) on `GET /backend/v3/api/system/cors/settings`. The handler compared the caller's tenant with the policy row's storage scope (`cors.dynamic.tenantId`, `0`) and then consulted exactly one authority — an admin/owner membership of the token's organization scope — so the deployment owner, who signs in at the tenant level (`organization_id = 0`) and owns tenant 100001, matched neither. This release moves the administrator decision into one `platform_authority` definition the gateway-owned console surfaces share: the deployment storage tenant, the caller's tenant owner role, an admin/owner membership of the token's organization scope (narrowed to the configured super administrator when one is configured), or the `iam:platform:admin` bootstrap operator grant. Every branch binds only verified claim columns, a negative answer keeps `40301`, and an unauthenticated context never reaches a lookup. A second production defect behind the same symptom is recorded in the release notes: the console's credential-entry bootstrap Access-Token has been stale since 2026-11-17 because the host `cloudrouterctl` release (Nov 1) still queries the retired `iam_tenant_application.template_id`. The image is cut from a fully resynced workspace: all 114 sdkwork-space repositories were fast-forwarded to origin/main first, so the release also embeds the cloudrouter account-group and billing-materialization rework, the account wallet hold surfaces, the iam organization-ownership grant, the skills market-snapshot migration and the gateway's 4xx dependency-rejection observer. No migration in this release is irreversible or long-running: the only new schema step is an additive `ADD COLUMN IF NOT EXISTS` set on the skills package under a 2s lock timeout.",
         "highlights": [
