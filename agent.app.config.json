@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.179",
+    "currentVersion": "0.1.180",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.179"
+      "BETA": "0.1.180"
     },
     "notes": [
       {
-        "version": "0.1.179",
+        "version": "0.1.180",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.180",
+        "summary": "Removes the last boot-blocking route duplication and restores a single owner per surface. Cloud Router and the platform gateway each implemented the CORS settings endpoint under different operation ids, and the web server re-declared seven deploy-owned console routes, so composition failed closed before /readyz could answer. CORS policy management is now owned by the platform gateway alone, backed by the framework's DynamicCorsPolicySource SPI and the framework_cors_policy store; Cloud Router's duplicate implementation and the web server's duplicate declarations are gone, and the frontend's flat/layered compatibility branch is removed so the console speaks one contract.",
+        "highlights": [
+          "cloudrouter: the duplicate CORS settings API, its port, its PostgreSQL adapter and its frontend flat/layered compatibility branch are removed; CORS_SPEC layer 3 remains the gateway's responsibility",
+          "webserver: seven backend-api routes owned by sdkwork-deploy-backend-api are no longer re-declared, leaving the edge's own /nginx/etc surface intact",
+          "verification: cross-module API collisions across the workspace drop from 7 to 0, check-cors-standard passes for both repos, and the gateway composition tests pass"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.179",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.179",
         "summary": "Completes the boot-path repair for the embedded dependency graph. Cloud Router also declared the two sdkwork-aiot hardware console routes (GET /app/v3/api/iot/devices and GET /app/v3/api/iot/firmware), so once the manifest composition collision was gone the exact gateway route registry rejected the same paths at boot. Those two consumer records are now excluded from Cloud Router's app surface and removed from its route manifest, which leaves the Cloud Router app manifest declaring no path owned by sdkwork-agents or sdkwork-aiot.",
         "highlights": [
