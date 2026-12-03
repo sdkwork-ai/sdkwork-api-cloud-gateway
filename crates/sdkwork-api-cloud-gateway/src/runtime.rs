@@ -1734,6 +1734,39 @@ fn security_audit_reason(event: &security::SecurityEvent) -> &'static str {
     }
 }
 
+/// Infrastructure probe and scrape paths that must never appear in the
+/// gateway request (access) log.
+///
+/// Kubernetes/orchestrator probes hit `/healthz`, `/readyz` and `/livez` on
+/// every pod on a short interval, and a Prometheus scrape hits `/metrics` on
+/// every scrape interval. Logging them floods the request log with events that
+/// carry no diagnostic value and drown real traffic; the traffic and decision
+/// data they carry is already available from the metrics endpoint. The set
+/// mirrors the platform Web Framework infrastructure exemption
+/// (`sdkwork_web_bootstrap::infra_public_path_prefixes`), so the gateway, the
+/// framework request metrics, and the rate-limit exemptions agree.
+pub(crate) const PROBE_LOG_SUPPRESSED_PATHS: &[&str] =
+    &["/health", "/healthz", "/readyz", "/livez", "/metrics"];
+
+/// Whether `path` is an infrastructure probe/scrape path whose request-log
+/// event must be suppressed.
+///
+/// Matching is exact after trailing slashes are trimmed, so a probe path never
+/// shadows a real route such as `/healthz/details` or `/metrics/v2`.
+pub(crate) fn is_probe_route_path(_method: &str, path: &str) -> bool {
+    let normalized = path.trim();
+    if normalized.is_empty() {
+        return false;
+    }
+    let normalized = normalized.trim_end_matches('/');
+    let normalized = if normalized.is_empty() {
+        "/"
+    } else {
+        normalized
+    };
+    PROBE_LOG_SUPPRESSED_PATHS.contains(&normalized)
+}
+
 fn should_sample_log(sample_rate_basis_points: u32, seed_parts: &[&str]) -> bool {
     if sample_rate_basis_points == 0 {
         return false;
@@ -1840,6 +1873,9 @@ fn emit_access_log(
     headers: &HeaderMap,
 ) {
     if !state.config.observability.access_log_enabled {
+        return;
+    }
+    if is_probe_route_path(method, path) {
         return;
     }
 
@@ -2098,6 +2134,38 @@ mod tests {
 
         assert_eq!(rejection.status, StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(rejection.title, "request_body_too_large");
+    }
+
+    #[test]
+    fn probe_and_scrape_paths_are_excluded_from_the_request_log() {
+        for path in ["/health", "/healthz", "/readyz", "/livez", "/metrics"] {
+            assert!(
+                is_probe_route_path("GET", path),
+                "{path} must not reach the request log"
+            );
+            assert!(
+                is_probe_route_path("GET", &format!("{path}/")),
+                "trailing slash {path}/ must not reach the request log"
+            );
+        }
+        assert!(is_probe_route_path("HEAD", "/readyz"));
+    }
+
+    #[test]
+    fn probe_log_exclusion_does_not_shadow_real_routes() {
+        for path in [
+            "/app/v3/api/ping",
+            "/healthz/details",
+            "/metrics/v2",
+            "/healthcheck",
+            "/",
+            "",
+        ] {
+            assert!(
+                !is_probe_route_path("GET", path),
+                "{path:?} must still reach the request log"
+            );
+        }
     }
 
     #[test]

@@ -217,6 +217,10 @@ Observability is configured through `[observability]`. Access logs are enabled w
 `accessLogEnabled` and redact headers listed in `redactHeaders`. Access log events include bounded
 failure classes for gateway route misses and embedded dependency errors. `accessLogSampleRateBasisPoints`
 controls deterministic access-log sampling; `10000` records all events and `0` records none.
+Infrastructure probe and scrape paths — `/health`, `/healthz`, `/readyz`, `/livez`, and the
+configured `metricsPath` — never produce an access-log event at any sample rate: orchestrator
+probes and Prometheus scrapes run on short fixed intervals, so logging them only floods the
+request log. They remain visible through the metrics endpoint.
 Metrics are disabled by default and can be exposed as Prometheus text with `metricsEnabled = true`
 and `metricsPath = "/metrics"`. Problem responses include `traceId` when a valid W3C trace context
 is present. The metrics endpoint exports low-cardinality counters for gateway HTTP requests, WAF

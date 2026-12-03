@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.175",
+    "currentVersion": "0.1.176",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.175"
+      "BETA": "0.1.176"
     },
     "notes": [
       {
-        "version": "0.1.175",
+        "version": "0.1.176",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.176",
+        "summary": "Orchestrator probes and Prometheus scrapes no longer produce gateway access-log events. `/health`, `/healthz`, `/readyz`, `/livez` and the metrics path are hit on short fixed intervals by every pod and every scrape, so logging them flooded the request log with events that carry no diagnostic value and buried real traffic. The access-log emitter now returns before sampling for those exact paths, after trailing slashes are trimmed, so a real route such as `/healthz/details` or `/metrics/v2` is never shadowed. The traffic and decision data the probes carried remains available from the metrics endpoint.",
+        "highlights": [
+          "observability: probe and scrape paths are excluded from the request log at any sample rate",
+          "observability: matching is exact after trailing-slash normalization, so lookalike application routes still log",
+          "verification: gateway runtime probe-log exclusion tests cover every probe path, trailing slashes, HEAD probes and non-matching lookalike routes"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.175",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.175",
         "summary": "Signing in to the console and landing on /console could bounce straight back to /auth/login while the same token pair succeeded milliseconds later. The IAM dual-token resolver refreshes a session's authorization snapshot when it is missing or older than the platform authorization epoch, and a freshly created session carries no epoch. The console fires its first authenticated batch in parallel, so the compare-and-set refresh had exactly one winner: the losers saw zero affected rows, the resolver returned no result, and the gateway answered 401 'invalid or expired IAM session' for a valid pair. The client then cleared the just-created session and redirected to the login page. The resolver now re-reads the persisted snapshot when the refresh loses the race and adopts it only when it carries the live platform epoch; a revoked session or a still-stale snapshot keeps failing closed. Also records that /app/v3/api/iam/auth/runtime still answers 401 in this deployment even though the route is declared public, which is a separate deployed-route issue and does not block sign-in.",
         "highlights": [
