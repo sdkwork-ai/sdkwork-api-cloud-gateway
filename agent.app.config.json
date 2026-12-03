@@ -187,16 +187,47 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.176",
+    "currentVersion": "0.1.179",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.176"
+      "BETA": "0.1.179"
     },
     "notes": [
       {
-        "version": "0.1.176",
+        "version": "0.1.179",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.179",
+        "summary": "Completes the boot-path repair for the embedded dependency graph. Cloud Router also declared the two sdkwork-aiot hardware console routes (GET /app/v3/api/iot/devices and GET /app/v3/api/iot/firmware), so once the manifest composition collision was gone the exact gateway route registry rejected the same paths at boot. Those two consumer records are now excluded from Cloud Router's app surface and removed from its route manifest, which leaves the Cloud Router app manifest declaring no path owned by sdkwork-agents or sdkwork-aiot.",
+        "highlights": [
+          "cloudrouter: GET /app/v3/api/iot/devices and GET /app/v3/api/iot/firmware are no longer re-declared on the Cloud Router app surface, removing the exact route registry collision with sdkwork-aiot-app-api",
+          "cloudrouter: the app-api route manifest carries 37 routes and declares no path owned by a mounted capability",
+          "verification: host_manifest_does_not_redeclare_a_mounted_capability_route passes; route-manifest, OpenAPI and contract-materialization checks are current"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.178",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.178",
+        "summary": "Boot-blocking fixes for the embedded dependency graph. Two faults aborted gateway startup before /readyz could answer, so the container restarted in a loop: the skills artifact seed inserted rows whose parent packages were missing, failing the artifact foreign key; and Cloud Router's app-api manifest re-declared the sdkwork-agents route GET /app/v3/api/ai/agents, which manifest composition rejects with a panic. A third fault aborted the embedded router build, because UpdateUpstreamAccountGroupRequest.tags was nullable without declaring a type. The seed now creates its parent packages first, the agents-owned route is excluded from Cloud Router's app surface, and the backend schema declares type: array. The deploy tooling also stops comparing the target's image against the app manifest default when an explicit --image-tag is given.",
+        "highlights": [
+          "database: the skills marketplace artifact seed creates the skills_package parents it references, so the seed no longer fails fk_skills_artifact_tenant_package",
+          "cloudrouter: GET /app/v3/api/ai/agents is owned by sdkwork-agents and is no longer re-declared on the Cloud Router app surface, removing the boot-time manifest collision panic",
+          "cloudrouter: UpdateUpstreamAccountGroupRequest.tags declares its array type so the embedded router build stops failing on a nullable schema without a type",
+          "deploy: an explicit --image-tag is honored when deciding whether the target already has the image, instead of the app manifest default"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.176",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.176",
         "summary": "Orchestrator probes and Prometheus scrapes no longer produce gateway access-log events. `/health`, `/healthz`, `/readyz`, `/livez` and the metrics path are hit on short fixed intervals by every pod and every scrape, so logging them flooded the request log with events that carry no diagnostic value and buried real traffic. The access-log emitter now returns before sampling for those exact paths, after trailing slashes are trimmed, so a real route such as `/healthz/details` or `/metrics/v2` is never shadowed. The traffic and decision data the probes carried remains available from the metrics endpoint.",
         "highlights": [
