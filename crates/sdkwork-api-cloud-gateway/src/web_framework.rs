@@ -67,31 +67,6 @@ pub(crate) fn attach_vendor_credential_bridge(
 }
 
 /// Builds the platform CORS settings contribution.
-///
-/// The contribution exposes `GET`/`PATCH /backend/v3/api/system/cors/settings`
-/// through the composed pipeline (dual token + resolved tenant). The handler
-/// writes the platform-scoped `framework_cors_policy` row, whose `version`
-/// bump is the change signal the edge's periodic scan consumes, so an operator
-/// save applies on every process without a restart or deploy.
-#[cfg(feature = "foundation-appbase")]
-pub(crate) fn cors_admin_contribution(
-    pool: sqlx::PgPool,
-    config: &GatewayRuntimeConfig,
-) -> Result<sdkwork_web_bootstrap::ApiAssemblyContribution, crate::GatewayRuntimeError> {
-    let router = crate::cors_admin::cors_admin_router(pool, config);
-    let manifest =
-        sdkwork_web_core::HttpRouteManifest::new(crate::cors_admin::CORS_SETTINGS_ROUTES);
-    sdkwork_web_bootstrap::ApiAssemblyContribution::from_manifest(
-        "sdkwork-platform-cors-admin",
-        "SDKWork Platform CORS Administration",
-        router,
-        manifest,
-        Vec::new(),
-        std::sync::Arc::new(sdkwork_web_bootstrap::AlwaysReady),
-    )
-    .map_err(|message| crate::GatewayRuntimeError::ApiAssemblyComposition { message })
-}
-
 pub(crate) fn gateway_cors_policy(config: &GatewayRuntimeConfig) -> CorsPolicy {
     let mut policy = if matches!(
         config
@@ -452,41 +427,5 @@ mod tests {
             .headers()
             .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
             .is_none());
-    }
-
-    #[cfg(feature = "foundation-appbase")]
-    #[tokio::test]
-    async fn cors_admin_contribution_composes_the_settings_routes() {
-        // Composition proof for the console-managed CORS surface: the
-        // contribution must carry the dual-token GET/PATCH routes and a valid
-        // OpenAPI document so the composed pipeline can authorize the call.
-        let pool = sqlx::postgres::PgPoolOptions::new()
-            .connect_lazy("postgres://sdkwork@127.0.0.1:5432/sdkwork")
-            .expect("lazy pool");
-        let config = subdomain_config();
-        let contribution = cors_admin_contribution(pool, &config).expect("contribution");
-        let mut registry = sdkwork_web_bootstrap::ApiModuleRegistry::new();
-        registry.add_module(contribution);
-        let composed = registry
-            .try_compose("SDKWork Platform API")
-            .expect("compose CORS settings module");
-        let operations = composed
-            .route_manifest
-            .routes()
-            .iter()
-            .filter(|route| route.path.ends_with("/system/cors/settings"))
-            .map(|route| route.operation_id)
-            .collect::<Vec<_>>();
-        assert_eq!(
-            vec![
-                "system.cors.settings.retrieve",
-                "system.cors.settings.update"
-            ],
-            operations
-        );
-        assert!(!composed.openapi["paths"]
-            .as_object()
-            .expect("openapi paths")
-            .is_empty());
     }
 }

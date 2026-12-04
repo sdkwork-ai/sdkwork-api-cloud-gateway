@@ -359,21 +359,18 @@ async fn build_embedded_router(
     // fail closed inside try_compose.
     let mut module_registry = ApiModuleRegistry::new();
     module_registry.add_modules(dependency_bootstrap.modules);
-    // Platform CORS settings contribution. Operators manage the browser origin
-    // allowlist from `/admin/settings`; the handler writes the platform-scoped
-    // `framework_cors_policy` row and the edge's periodic scan applies it on
-    // every process without a restart or deploy.
-    if let Some(postgres_pool) = pool.as_postgres().cloned() {
-        module_registry.add_module(web_framework::cors_admin_contribution(
-            postgres_pool,
-            &config,
-        )?);
-    } else {
-        tracing::warn!(
-            target: "sdkwork.api.cloud_gateway",
-            "platform CORS settings API not mounted: the embedded runtime has no PostgreSQL pool"
-        );
-    }
+    // CORS settings management is not mounted here.
+    //
+    // The gateway is a host: it composes and serves APIs other applications own
+    // and owns no business API authority of its own
+    // (SDK_WORKSPACE_GENERATION_SPEC.md). The management API lives in
+    // `sdkwork-settings` (`/backend/v3/api/settings/system/cors/settings`), which
+    // also owns the stored policy; the console reaches it through that
+    // application's backend SDK.
+    //
+    // Policy enforcement stays here: `cors_dynamic::GatewayCorsPolicy` implements
+    // the framework `DynamicCorsPolicySource` SPI and applies the stored row on
+    // every process, which is the host's job (CORS_SPEC.md layer 3).
     for duplicate in module_registry.ignored_duplicates() {
         tracing::warn!(
             target: "sdkwork.api.cloud_gateway",

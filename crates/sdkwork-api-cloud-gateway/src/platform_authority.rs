@@ -280,7 +280,7 @@ mod tests {
             api_surface: WebApiSurface::BackendApi,
             auth_mode: WebAuthMode::DualToken,
             transport: WebTransportFacts {
-                path: "/backend/v3/api/system/cors/settings".to_owned(),
+                path: "/backend/v3/api/system/site/settings".to_owned(),
                 method: "GET".to_owned(),
                 auth_token_present: true,
                 access_token_present: true,
