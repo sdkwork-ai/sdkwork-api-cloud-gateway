@@ -817,7 +817,7 @@ export async function stageSkillsCatalog(plan) {
   if (!await fileExists(manifestPath)) {
     console.log(
       `[container-image-build] no skills catalog bundle at ${sourceRoot}; `
-      + `the image ships the skills schema and seeds only (build it with "pnpm catalog:bundle")`,
+      + `the image ships the skills schema and seeds only (build it with node scripts/skillhub/build-catalog-bundle.mjs)`,
     );
     return;
   }

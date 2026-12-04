@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.182",
+    "currentVersion": "0.1.183",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.182"
+      "BETA": "0.1.183"
     },
     "notes": [
       {
-        "version": "0.1.182",
+        "version": "0.1.183",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.183",
+        "summary": "Embeds the sdkwork-collections App API as a composed foundation dependency and forwards the tenant identity standard. Gateway 3d2c079 added the /app/v3/api/collections surface through a new foundation-collections feature and the sdkwork-api-collections-assembly workspace dependency; the sibling sdkwork-collections workspace was missing locally, which blocked cargo metadata until it was restored. Specs tooling also tightened the pnpm script namespace rule, so the two stale 'pnpm catalog:bundle' references (the script no longer exists; the build uses node scripts/skillhub/build-catalog-bundle.mjs) were corrected in AGENTS.md and the container build script.",
+        "highlights": [
+          "gateway: compose the sdkwork-collections App API under foundation-collections, adding /app/v3/api/collections to the API closure (4125 routes)",
+          "build: replace the retired pnpm catalog:bundle references with the actual node build-catalog-bundle.mjs command so the pnpm script standard gate passes",
+          "verification: cargo metadata/fmt green, config 41/41 and gateway lib 94/94 unit tests pass, API closure 4125 routes with closure tests 4/4, all schema/contract checks green"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.182",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.182",
         "summary": "Reconciles the gateway component contract with the Cloud Router app surface after the sdkwork-aiot route-ownership repair. Cloud Router removed its /app/v3/api/iot shadowing routes in favour of the sdkwork-aiot-app-api owner, but the gateway still declared that prefix on sdkwork-cloudrouter-app-api, so the embedded route-closure gate failed with 'configured prefix /app/v3/api/iot has no provider route'. The stale apiSurface and dependency apiPrefixes entries are removed; /app/v3/api/iot remains owned by sdkwork-aiot-app-api. Carries the CORS administration ownership change from 872147c unchanged.",
         "highlights": [
