@@ -727,6 +727,17 @@ pub async fn bootstrap_embedded_dependency_contributions(
         modules.push(module);
     }
 
+    // Cross-type favorites (`/app/v3/api/collections`). The assembly owns the
+    // route manifest, OpenAPI definition, PostgreSQL schema lifecycle and
+    // readiness; the gateway supplies the process-shared pool only.
+    #[cfg(feature = "foundation-collections")]
+    if workspace_surface_enabled(config, "sdkwork-collections") {
+        let module = sdkwork_api_collections_assembly::web_module_with_pool(pool.clone())
+            .await
+            .map_err(|message| workspace_build_error(config, "sdkwork-collections", message))?;
+        modules.push(module);
+    }
+
     #[cfg(feature = "foundation-feeds")]
     if workspace_surface_enabled(config, "sdkwork-feeds") {
         let module = sdkwork_api_feeds_assembly::web_module()
@@ -881,7 +892,7 @@ mod tests {
 
     use sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig;
 
-    #[cfg(feature = "foundation-community")]
+    #[cfg(any(feature = "foundation-community", feature = "foundation-collections"))]
     use super::bootstrap_embedded_dependency_contributions;
     use super::workspace_surface_enabled;
 
@@ -944,6 +955,7 @@ mod tests {
         assert!(workspace_surface_enabled(&config, "sdkwork-birdcoder"));
         assert!(workspace_surface_enabled(&config, "sdkwork-birdcoder2"));
         assert!(workspace_surface_enabled(&config, "sdkwork-canvas"));
+        assert!(workspace_surface_enabled(&config, "sdkwork-collections"));
         assert!(workspace_surface_enabled(&config, "sdkwork-company"));
         assert!(workspace_surface_enabled(&config, "sdkwork-feeds"));
         assert!(workspace_surface_enabled(&config, "sdkwork-github"));
@@ -996,6 +1008,64 @@ mod tests {
             .check()
             .await
             .expect("Community module uses the healthy process pool");
+
+        drop(bootstrap);
+        pool.close().await;
+    }
+
+    /// The Collections App API is composed as an owner module, not proxied: its
+    /// six declared operations come from the module's own route manifest and
+    /// its readiness answers from the process-shared pool.
+    #[cfg(feature = "foundation-collections")]
+    #[tokio::test]
+    #[ignore = "requires an explicit, initialized PostgreSQL integration profile"]
+    async fn collections_contribution_serves_the_declared_app_surface() {
+        std::env::set_var("SDKWORK_DATABASE_AUTO_MIGRATE", "false");
+        std::env::set_var("SDKWORK_DATABASE_SEED_ON_BOOT", "false");
+
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut config = GatewayRuntimeConfig::from_application_root(root)
+            .expect("gateway application manifest parses");
+        config.dependency_surfaces.retain(|surface| {
+            matches!(
+                surface.workspace.as_str(),
+                "sdkwork-iam" | "sdkwork-collections"
+            )
+        });
+
+        let pool = crate::embedded_database_bootstrap::bootstrap_embedded_databases(&config)
+            .await
+            .expect("bootstrap process database pool")
+            .expect("embedded profile requires PostgreSQL");
+        let bootstrap = bootstrap_embedded_dependency_contributions(&config, &pool)
+            .await
+            .expect("assemble embedded IAM and Collections web modules");
+        let collections = bootstrap
+            .modules
+            .iter()
+            .find(|module| module.owner() == "sdkwork-collections")
+            .expect("Collections module is selected");
+        let contribution = collections
+            .contributions()
+            .first()
+            .expect("Collections module carries its route contribution");
+
+        let routes = contribution.route_manifest.routes();
+        assert_eq!(routes.len(), 6);
+        assert!(
+            routes
+                .iter()
+                .any(|route| route.path == "/app/v3/api/collections"),
+            "the listing route must be part of the composed manifest: {routes:?}"
+        );
+        assert!(routes
+            .iter()
+            .all(|route| route.path.starts_with("/app/v3/api/collections")));
+        contribution
+            .readiness_check
+            .check()
+            .await
+            .expect("Collections module uses the healthy process pool");
 
         drop(bootstrap);
         pool.close().await;

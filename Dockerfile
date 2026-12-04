@@ -155,6 +155,7 @@ ENV SDKWORK_DATABASE_MODULES_ROOT=${INSTALL_ROOT}/database-modules \
     SDKWORK_CATALOG_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-catalog \
     SDKWORK_CLOUDROUTER_ROUTER_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-cloudrouter \
     SDKWORK_CMS_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-cms \
+    SDKWORK_COLLECTIONS_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-collections \
     SDKWORK_COMMUNITY_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-community \
     SDKWORK_COMPANY_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-company \
     SDKWORK_COURSE_APP_ROOT=${INSTALL_ROOT}/database-modules/sdkwork-course \

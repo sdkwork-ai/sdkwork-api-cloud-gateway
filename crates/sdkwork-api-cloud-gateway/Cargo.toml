@@ -131,6 +131,10 @@ foundation-birdcoder = ["dep:sdkwork-api-birdcoder-assembly"]
 # the whole surface set; the gateway only composes the module.
 foundation-birdcoder2 = ["dep:sdkwork-api-birdcoder2-assembly"]
 foundation-canvas = ["dep:sdkwork-api-canvas-assembly"]
+# Cross-type favorites (`/app/v3/api/collections`) served by sdkwork-collections'
+# App API face; the assembly owns its route manifest, OpenAPI definition and
+# schema lifecycle, the gateway only composes the module.
+foundation-collections = ["dep:sdkwork-api-collections-assembly"]
 foundation-company = ["dep:sdkwork-api-company-assembly"]
 foundation-feeds = ["dep:sdkwork-api-feeds-assembly"]
 foundation-github = ["dep:sdkwork-api-github-assembly"]
@@ -196,6 +200,7 @@ platform-foundation-suite-container = [
     "foundation-birdcoder",
     "foundation-birdcoder2",
     "foundation-canvas",
+    "foundation-collections",
     "foundation-company",
     "foundation-feeds",
     "foundation-github",
@@ -312,6 +317,7 @@ sdkwork-api-appbase-assembly = { workspace = true, optional = true }
 sdkwork-api-birdcoder-assembly = { workspace = true, optional = true }
 sdkwork-api-birdcoder2-assembly = { workspace = true, optional = true }
 sdkwork-api-canvas-assembly = { workspace = true, optional = true }
+sdkwork-api-collections-assembly = { workspace = true, optional = true }
 sdkwork-api-company-assembly = { workspace = true, optional = true }
 sdkwork-api-feeds-assembly = { workspace = true, optional = true }
 sdkwork-api-github-assembly = { workspace = true, optional = true }

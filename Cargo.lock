@@ -7414,6 +7414,7 @@ dependencies = [
  "sdkwork-api-cloud-gateway-registry",
  "sdkwork-api-cloudrouter-assembly",
  "sdkwork-api-cms-assembly",
+ "sdkwork-api-collections-assembly",
  "sdkwork-api-community-assembly",
  "sdkwork-api-company-assembly",
  "sdkwork-api-course-assembly",
@@ -7585,6 +7586,18 @@ dependencies = [
  "sdkwork-web-core",
  "sqlx",
  "tokio",
+]
+
+[[package]]
+name = "sdkwork-api-collections-assembly"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "sdkwork-collections-database-host",
+ "sdkwork-collections-items-repository-sqlx",
+ "sdkwork-database-sqlx",
+ "sdkwork-routes-collections-app-api",
+ "sdkwork-web-bootstrap",
 ]
 
 [[package]]
@@ -9575,6 +9588,39 @@ name = "sdkwork-code-kernel"
 version = "0.1.0"
 dependencies = [
  "sdkwork-agent-kernel",
+]
+
+[[package]]
+name = "sdkwork-collections-database-host"
+version = "0.1.0"
+dependencies = [
+ "dotenvy",
+ "sdkwork-database-config",
+ "sdkwork-database-lifecycle",
+ "sdkwork-database-spi",
+ "sdkwork-database-sqlx",
+]
+
+[[package]]
+name = "sdkwork-collections-items-repository-sqlx"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-collections-items-service",
+ "sdkwork-database-sqlx",
+ "serde",
+ "sqlx",
+ "thiserror 2.0.20",
+ "uuid",
+]
+
+[[package]]
+name = "sdkwork-collections-items-service"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "thiserror 2.0.20",
 ]
 
 [[package]]
@@ -14698,6 +14744,33 @@ dependencies = [
  "sdkwork-web-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sdkwork-routes-collections-app-api"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "sdkwork-collections-items-service",
+ "sdkwork-iam-web-adapter",
+ "sdkwork-routes-collections-http-auth",
+ "sdkwork-utils-rust",
+ "sdkwork-web-axum",
+ "sdkwork-web-core",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "sdkwork-routes-collections-http-auth"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "http",
+ "sdkwork-collections-items-service",
+ "sdkwork-utils-rust",
+ "sdkwork-web-core",
 ]
 
 [[package]]

@@ -295,6 +295,12 @@
       "ref": "main"
     },
     {
+      "id": "sdkwork-collections",
+      "repository": "sdkwork-ai/sdkwork-collections",
+      "tokenSecret": "SDKWORK_RELEASE_TOKEN",
+      "ref": "main"
+    },
+    {
       "id": "sdkwork-customerservice",
       "repository": "sdkwork-ai/sdkwork-customerservice",
       "tokenSecret": "SDKWORK_RELEASE_TOKEN",

@@ -125,6 +125,7 @@ sdkwork-api-birdcoder-assembly = { path = "../sdkwork-birdcoder/crates/sdkwork-a
 sdkwork-api-birdcoder2-assembly = { path = "../sdkwork-birdcoder2/crates/sdkwork-api-birdcoder2-assembly" }
 sdkwork-api-canvas-assembly = { path = "../sdkwork-canvas/crates/sdkwork-api-canvas-assembly" }
 sdkwork-api-company-assembly = { path = "../sdkwork-company/crates/sdkwork-api-company-assembly" }
+sdkwork-api-collections-assembly = { path = "../sdkwork-collections/crates/sdkwork-api-collections-assembly" }
 sdkwork-api-feeds-assembly = { path = "../sdkwork-feeds/crates/sdkwork-api-feeds-assembly" }
 sdkwork-api-github-assembly = { path = "../sdkwork-github/crates/sdkwork-api-github-assembly" }
 sdkwork-api-log-assembly = { path = "../sdkwork-log/crates/sdkwork-api-log-assembly" }

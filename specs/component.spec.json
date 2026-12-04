@@ -2286,6 +2286,13 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "app",
+      "prefix": "/app/v3/api/collections",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-collections-app-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "backend",
       "prefix": "/backend/v3/api/company",
       "ownership": "dependency",
@@ -4289,6 +4296,22 @@
       ],
       "executableExport": "sdkwork_api_company_assembly::web_module_with_pool",
       "coverage": "sdkwork-company-app-api-embedded-assembly-routes"
+    },
+    {
+      "serviceId": "sdkwork-collections-app-api",
+      "workspace": "sdkwork-collections",
+      "apiAuthority": "sdkwork-collections-app-api",
+      "sdkFamily": "sdkwork-collections-app-sdk",
+      "apiPrefixes": [
+        "/app/v3/api/collections"
+      ],
+      "cargoFeature": "foundation-collections",
+      "cargoDependency": "sdkwork-api-collections-assembly",
+      "runtimeModes": [
+        "embedded"
+      ],
+      "executableExport": "sdkwork_api_collections_assembly::web_module_with_pool",
+      "coverage": "sdkwork-collections-app-api-embedded-assembly-routes"
     },
     {
       "serviceId": "sdkwork-company-backend-api",
