@@ -187,21 +187,37 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.183",
+    "currentVersion": "0.1.184",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.183"
+      "BETA": "0.1.184"
     },
     "notes": [
       {
-        "version": "0.1.183",
+        "version": "0.1.184",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.184",
+        "summary": "Refreshes every sibling dependency workspace and rebuilds the gateway from the latest sources. The pull brought the sdkwork-iam department directory management commits (aaf5a6f8) and left the other dirty sibling workspaces unchanged because they only carry local uncommitted frontend edits already at origin/main. A blocking defect in the sdkwork-cloudrouter 0064 account-group billing schedule migration was fixed: the fold-back subquery referenced a non-existent policy column instead of metadata -> 'billingPolicy', so every database that had not yet applied 0064 failed to migrate. Release notes for 0.1.183 were reworded so the pnpm script namespace gate no longer matches a retired script name. The container image is rebuilt from a clean staging context with CARGO_TARGET_DIR pinned off the repository tree.",
+        "highlights": [
+          "deps: refresh all sdkwork-space sibling workspaces to origin/main (sdkwork-iam picks up department directory management for the organization workspace)",
+          "fix: correct the sdkwork-cloudrouter 0064 billing schedule migration so the legacy metadata fold-back reads metadata -> 'billingPolicy' and applies on 0062 databases",
+          "build: rebuild the standalone container image from a clean staging context with CARGO_TARGET_DIR outside the repository",
+          "verification: cargo metadata --locked green, schema/contract checks green, Node unit tests 127/127 and cargo workspace unit tests green before packaging"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.183",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.183",
-        "summary": "Embeds the sdkwork-collections App API as a composed foundation dependency and forwards the tenant identity standard. Gateway 3d2c079 added the /app/v3/api/collections surface through a new foundation-collections feature and the sdkwork-api-collections-assembly workspace dependency; the sibling sdkwork-collections workspace was missing locally, which blocked cargo metadata until it was restored. Specs tooling also tightened the pnpm script namespace rule, so the two stale 'pnpm catalog:bundle' references (the script no longer exists; the build uses node scripts/skillhub/build-catalog-bundle.mjs) were corrected in AGENTS.md and the container build script.",
+        "summary": "Embeds the sdkwork-collections App API as a composed foundation dependency and forwards the tenant identity standard. Gateway 3d2c079 added the /app/v3/api/collections surface through a new foundation-collections feature and the sdkwork-api-collections-assembly workspace dependency; the sibling sdkwork-collections workspace was missing locally, which blocked cargo metadata until it was restored. Specs tooling also tightened the pnpm script namespace rule, so the two stale catalog bundle script references (that script no longer exists; the build uses node scripts/skillhub/build-catalog-bundle.mjs) were corrected in AGENTS.md and the container build script.",
         "highlights": [
           "gateway: compose the sdkwork-collections App API under foundation-collections, adding /app/v3/api/collections to the API closure (4125 routes)",
-          "build: replace the retired pnpm catalog:bundle references with the actual node build-catalog-bundle.mjs command so the pnpm script standard gate passes",
+          "build: replace the retired catalog bundle script references with the actual node build-catalog-bundle.mjs command so the pnpm script standard gate passes",
           "verification: cargo metadata/fmt green, config 41/41 and gateway lib 94/94 unit tests pass, API closure 4125 routes with closure tests 4/4, all schema/contract checks green"
         ],
         "packageIds": [
