@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.180",
+    "currentVersion": "0.1.181",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.180"
+      "BETA": "0.1.181"
     },
     "notes": [
       {
-        "version": "0.1.180",
+        "version": "0.1.181",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.181",
+        "summary": "Fixes the production 500 on GET /backend/v3/api/system/analytics/admin/overview. The Cloud Router admin analytics repository assembled its SQL by interpolating template fragments whose slots were never expanded, so PostgreSQL rejected the statement with a syntax error at the first brace and the console received an unactionable 50001 problem document. The ranking statements were repaired first and this release completes the repair: slot names are normalized before expansion, the trend statement is built by a dedicated trend_sql builder, every analytics statement is covered by a format-safety regression test, and each trend granularity was executed read-only against the production schema before the image was built.",
+        "highlights": [
+          "cloudrouter: admin analytics SQL slots are normalized before expansion, so a caller that names a slot the way the template writes it can no longer leave the placeholder in the statement text",
+          "cloudrouter: the trend statement moved into trend_sql, and every_trend_granularity_expands_its_period_slot pins hourly/daily/weekly/monthly/yearly expansion alongside the existing rankings and distribution regression tests",
+          "diagnosis: the failing request traceId 0640f46a-0c87-4a69-814c-fad11f95d1ca matched PostgreSQL's syntax error at or near the first brace at character 3387 at 03:10:58.864Z, milliseconds before the gateway returned 500; the repository is a backend embedded dependency, not the console frontend",
+          "verification: the pre-fix statement reproduces LINE 91 {USER_GROUP_KEY} AS user_id against the production schema, the fixed ranking and trend statements execute read-only there, and the analytics crate's 7 regression tests pass",
+          "release: the image is rebuilt forward as 0.1.181 because 0.1.180 was cut but never built, and a behaviour change takes a new forward tag"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.180",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.180",
         "summary": "Removes the last boot-blocking route duplication and restores a single owner per surface. Cloud Router and the platform gateway each implemented the CORS settings endpoint under different operation ids, and the web server re-declared seven deploy-owned console routes, so composition failed closed before /readyz could answer. CORS policy management is now owned by the platform gateway alone, backed by the framework's DynamicCorsPolicySource SPI and the framework_cors_policy store; Cloud Router's duplicate implementation and the web server's duplicate declarations are gone, and the frontend's flat/layered compatibility branch is removed so the console speaks one contract.",
         "highlights": [
