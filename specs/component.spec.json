@@ -743,13 +743,6 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
-      "surface": "app",
-      "prefix": "/app/v3/api/iot",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-app-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
       "surface": "backend",
       "prefix": "/backend/v3/api/ai",
       "ownership": "dependency",
@@ -2598,7 +2591,6 @@
         "/app/v3/api/iam/invite",
         "/app/v3/api/iam/invites",
         "/app/v3/api/iam/users/settings",
-        "/app/v3/api/iot",
         "/app/v3/api/memory",
         "/app/v3/api/notification",
         "/app/v3/api/partner_center",

@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.181",
+    "currentVersion": "0.1.182",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.181"
+      "BETA": "0.1.182"
     },
     "notes": [
       {
-        "version": "0.1.181",
+        "version": "0.1.182",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.182",
+        "summary": "Reconciles the gateway component contract with the Cloud Router app surface after the sdkwork-aiot route-ownership repair. Cloud Router removed its /app/v3/api/iot shadowing routes in favour of the sdkwork-aiot-app-api owner, but the gateway still declared that prefix on sdkwork-cloudrouter-app-api, so the embedded route-closure gate failed with 'configured prefix /app/v3/api/iot has no provider route'. The stale apiSurface and dependency apiPrefixes entries are removed; /app/v3/api/iot remains owned by sdkwork-aiot-app-api. Carries the CORS administration ownership change from 872147c unchanged.",
+        "highlights": [
+          "gateway: remove the stale sdkwork-cloudrouter-app-api /app/v3/api/iot apiSurface and dependency apiPrefixes entry so the API closure check passes again",
+          "verification: check-gateway-api-closure.test.mjs 4/4 pass, gateway API closure passes (4112 routes), full fast node suite 86/86 pass, all schema/contract checks green",
+          "release: forward tag because a contract change must not overwrite an existing image tag"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.181",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.181",
         "summary": "Fixes the production 500 on GET /backend/v3/api/system/analytics/admin/overview. The Cloud Router admin analytics repository assembled its SQL by interpolating template fragments whose slots were never expanded, so PostgreSQL rejected the statement with a syntax error at the first brace and the console received an unactionable 50001 problem document. The ranking statements were repaired first and this release completes the repair: slot names are normalized before expansion, the trend statement is built by a dedicated trend_sql builder, every analytics statement is covered by a format-safety regression test, and each trend granularity was executed read-only against the production schema before the image was built.",
         "highlights": [
