@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.184",
+    "currentVersion": "0.1.187",
     "defaultChannel": "BETA",
     "latest": {
       "BETA": "0.1.184"
     },
     "notes": [
       {
-        "version": "0.1.184",
+        "version": "0.1.187",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.187",
+        "summary": "Fix-forward for the community admin console. Every Backend API circle-scoped write (circle, member, group, tier) re-checked circle membership through the shared service method, while the seeded official circles are owned by the sdkwork-official operator account, so a human administrator always received 401 40101 'owner or admin role required' even though the route permission community.categories.manage passed. The service now receives an explicit authorization authority: the App surface keeps the owner/admin membership rule, the Backend surface relies on the platform permission its route already enforces. A role/permission failure is now reported as 403/40301 instead of 401/40101, and the OpenAPI authorities declare 403 on authenticated operations. The change also repairs the community_category INSERT, whose 20-column list carried only 19 values with member_count/member_limit/post_count shifted, so admin circle creation always failed with a boolean-to-numeric cast error.",
+        "highlights": [
+          "authorization: CircleManagementAuthority (Member | PlatformOperator) is passed explicitly by the App and Backend route assemblies; require_manager short-circuits for the platform operator and keeps the owner/admin role rule for members",
+          "error classification: CommunityServiceError::Forbidden maps to HTTP 403 with 40301 PermissionRequired, so an authenticated but unauthorized caller is no longer told 'Authentication required' (401/40101)",
+          "data repair: community_category.create_category INSERT re-aligned to 20 columns/20 values with member_count=0, member_limit, post_count=0, is_paid, price, revenue_target, tags, tabs so admin circle creation succeeds",
+          "regression tests now run against real PostgreSQL: backend circle/tier writes succeed for a non-member operator, App circle writes from a non-member return 403/40301, and the stale route-test payload/query/sample-body drift is repaired",
+          "verified: cargo fmt, clippy -D warnings for the touched crates, cargo test (Postgres-backed route suites), check-api-operation-patterns, check-api-response-envelope, check-api-runtime-parity, OpenAPI materialize check and SDK generation check"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.184",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.184",
         "summary": "Refreshes every sibling dependency workspace and rebuilds the gateway from the latest sources. The pull brought the sdkwork-iam department directory management commits (aaf5a6f8) and left the other dirty sibling workspaces unchanged because they only carry local uncommitted frontend edits already at origin/main. A blocking defect in the sdkwork-cloudrouter 0064 account-group billing schedule migration was fixed: the fold-back subquery referenced a non-existent policy column instead of metadata -> 'billingPolicy', so every database that had not yet applied 0064 failed to migrate. Release notes for 0.1.183 were reworded so the pnpm script namespace gate no longer matches a retired script name. The container image is rebuilt from a clean staging context with CARGO_TARGET_DIR pinned off the repository tree.",
         "highlights": [

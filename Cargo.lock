@@ -7671,6 +7671,7 @@ version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-database-sqlx",
+ "sdkwork-deploy-certificate-worker",
  "sdkwork-deploy-database-host",
  "sdkwork-deploy-service-host",
  "sdkwork-intelligence-deploy-service",
@@ -7680,6 +7681,7 @@ dependencies = [
  "sdkwork-web-core",
  "serde_json",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -10432,6 +10434,18 @@ dependencies = [
  "thiserror 2.0.20",
  "x509-parser 0.18.1",
  "zeroize",
+]
+
+[[package]]
+name = "sdkwork-deploy-certificate-worker"
+version = "0.1.0"
+dependencies = [
+ "sdkwork-deploy-core",
+ "sdkwork-deploy-service-host",
+ "sdkwork-intelligence-deploy-service",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
