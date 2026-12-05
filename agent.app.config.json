@@ -187,12 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.185",
+    "currentVersion": "0.1.186",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.185"
+      "BETA": "0.1.186"
     },
     "notes": [
+      {
+        "version": "0.1.186",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.186",
+        "summary": "Rebuilds the gateway from the refreshed sibling workspaces and merges the upstream deployment-config commit. The pull moved sdkwork-canvas 9a756d9 (canvas runtime), sdkwork-deployments 8b9f118 (deployment bundles), sdkwork-drive 985abb7 (drive storage), sdkwork-iam 1e50d53 (organization workspace), sdkwork-specs 0406dc1 (contract tooling), sdkwork-ui 902d96b (shared UI) and sdkwork-webserver a8f2967 (edge webserver), and merged d37a225 (bundle compose plus production env example). The 0.1.185 production container had fenced its Skills Snowflake node lease after a transient database stall, so readyz stayed 503 until the container was recreated; this release recreates it. Gates: cargo metadata, cargo fmt --check, cargo test --workspace and the schema/API contract checks are green. The container image is rebuilt from a fresh staging context with CARGO_TARGET_DIR on /home/sdkwork/cargo-target.",
+        "highlights": [
+          "deps: refresh canvas, deployments, drive, iam, specs, ui and webserver workspaces to origin/main",
+          "config: merge the upstream bundle compose and production env example (d37a225)",
+          "deploy: recreate the production gateway container so the fenced Skills Snowflake node lease is reallocated and readyz returns 200",
+          "verification: cargo metadata, cargo fmt --check, cargo test --workspace and schema/API contract gates green before packaging"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
       {
         "version": "0.1.185",
         "channel": "BETA",
