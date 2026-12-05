@@ -187,16 +187,34 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.186",
+    "currentVersion": "0.1.188",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.186"
+      "BETA": "0.1.188"
     },
     "notes": [
       {
-        "version": "0.1.186",
+        "version": "0.1.188",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.188",
+        "summary": "Hotfix for the storage console's 初始化 action failing with 42201 'storage target rejected the request / Access Denied.' on Tencent Cloud COS even after the operator configured a fully privileged key pair. The embedded sdkwork-drive provider catalog seeded the bucket name sdkwork-drive-cos-1250000000, where 1250000000 is the APPID from Tencent's PUT Bucket documentation example and not any real account's APPID; COS addresses a bucket as <name>-<APPID> and answers every request for another account's namespace with 403 Access Denied., independently of CAM permissions. The release also stops the error from reading as a caller-permission problem: initialization now derives the account's own APPID from its bucket inventory, repairs a placeholder-qualified bucket name in place (persisted plus audited, deliberate cross-account names untouched), and otherwise names the APPID and the cos:PutBucket/cos:GetService action the key must carry. Verified with the production key pair: PUT on the placeholder namespace returns 403 while PUT on the account's own APPID returns 200, and a new route-level regression test pins that the placeholder never reaches the vendor.",
+        "highlights": [
+          "root cause: the built-in Tencent COS provider was seeded with the vendor documentation's example APPID (1250000000), so the bucket lived in another account's namespace and every bucket operation returned 403 Access Denied. while the key pair and CAM permissions were entirely healthy",
+          "fix: sdkwork-drive resolves the account APPID from the bound account's own bucket inventory during initialization, rewrites only a placeholder or APPID-less bucket name to <name>-<APPID>, persists the repair, and records drive.storage_provider.bucket_appid_aligned",
+          "fix: an APPID mismatch or an unresolvable APPID now returns an actionable 422 that names the account APPID and cos:PutBucket/cos:GetService instead of the vendor's two words",
+          "seed: the provider catalog (Rust bootstrap and database/seeds/common/002_storage_provider_catalog.sql) no longer embeds a fabricated APPID suffix",
+          "regression: new unit tests for suffix parsing, inventory-derived APPID, placeholder-only rewriting and the diagnostic messages, plus a route-level test asserting the placeholder namespace never reaches the vendor and the repaired name is persisted and audited",
+          "verification: cargo test -p sdkwork-routes-storage-backend-api against a real PostgreSQL test database (60 unit + 42 admin-storage route tests green; the four red tests are pre-existing environment gaps: two stale businessBindingCount expectations of 12 against the 13-entry space-type table, a non-canonical test database name, and a missing iam_provider_account table)"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.186",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.186",
         "summary": "Rebuilds the gateway from the refreshed sibling workspaces and merges the upstream deployment-config commit. The pull moved sdkwork-canvas 9a756d9 (canvas runtime), sdkwork-deployments 8b9f118 (deployment bundles), sdkwork-drive 985abb7 (drive storage), sdkwork-iam 1e50d53 (organization workspace), sdkwork-specs 0406dc1 (contract tooling), sdkwork-ui 902d96b (shared UI) and sdkwork-webserver a8f2967 (edge webserver), and merged d37a225 (bundle compose plus production env example). The 0.1.185 production container had fenced its Skills Snowflake node lease after a transient database stall, so readyz stayed 503 until the container was recreated; this release recreates it. Gates: cargo metadata, cargo fmt --check, cargo test --workspace and the schema/API contract checks are green. The container image is rebuilt from a fresh staging context with CARGO_TARGET_DIR on /home/sdkwork/cargo-target.",
         "highlights": [
