@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.189",
+    "currentVersion": "0.1.190",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.189"
+      "BETA": "0.1.190"
     },
     "notes": [
       {
-        "version": "0.1.189",
+        "version": "0.1.190",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.190",
+        "summary": "Ships the sdkwork-company seed idempotency fix that unblocked the 0.1.189 production rollout. The 0.1.189 boot re-ran 031_company_profile_enrichment.sql because its checksum changed, and the alias INSERT conflicted on company_alias_pkey instead of the business key it declared, so the gateway crash-looped while bootstrapping the company module. The statement now upserts on the primary key and refreshes the full alias payload, which was verified against the production dataset inside a rolled-back transaction (INSERT 0 8068). The 0.1.189 release already carried every refreshed sibling workspace, the IAM invite surface and the deploy ACME surfaces.",
+        "highlights": [
+          "fix(seeds): upsert company alias enrichment on the primary key so a changed seed checksum cannot crash the gateway bootstrap",
+          "verification: the fixed 031 alias statement replayed against the production database inside BEGIN/ROLLBACK and applied 8068 rows without a conflict",
+          "release: 0.1.189 production rollout completed after clearing the conflicting alias rows, which the fixed seed now recreates idempotently"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.189",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.189",
         "summary": "Rebuilds the gateway from refreshed sibling workspaces and reopens the deploy ACME application surface. The pull moved every fast-forwardable sdkwork-* workspace to origin/main, bringing the new sdkwork-iam invite service and repository crates plus new sdkwork-deployments app routes for /app/v3/api/acme_accounts and /app/v3/api/acme_account_environment. Those routes are now declared in the gateway component apiSurfaces contract so the API closure gate stays authoritative instead of silently dropping them, and the stale duplicate release-note flag (0.1.185 current=true) is cleared. Gates: cargo metadata, cargo fmt --check, cargo test --workspace (18 suites green), the schema/API contract checks and the gateway API closure (4171 routes) are green before packaging.",
         "highlights": [
