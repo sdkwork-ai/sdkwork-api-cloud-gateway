@@ -212,13 +212,48 @@
         "channel": "BETA",
         "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.191",
-        "summary": "Fixes the HTTP 422 (problem code 42201, detail 'Unprocessable entity') that every register-a-CA-account submit on /admin/domains/certificates received from POST /app/v3/api/acme_accounts. The gateway log for traceId 86dad742-188c-4601-a597-6d689a5afd25 recorded route_target=dependency and service_id=sdkwork-deploy-app-api, so the rejection came from the embedded Deploy assembly, not from the console or from authentication: CreateAcmeAccountRequest derived its wire name from the Rust field identifier, so serde looked for ca_profile while apis/app-api/deploy/deploy-app-api.openapi.json requires caProfile and the console sends caProfile. The body therefore failed at the axum Json extractor before the handler ran, and the caller was answered with a bare 422 that named neither the field nor the reason. The field now declares #[serde(rename = \"caProfile\")] like its three siblings, and a contract test pins the DTO against the OpenAPI schema so the two cannot drift apart again. The image is rebuilt forward as 0.1.191 because 0.1.190 is the deployed tag.",
+        "summary": "Fixes the HTTP 422 (problem code 42201, detail 'Unprocessable entity') that every register-a-CA-account submit on /admin/domains/certificates received from POST /app/v3/api/acme_accounts. The gateway log for traceId 86dad742-188c-4601-a597-6d689a5afd25 recorded route_target=dependency and service_id=sdkwork-deploy-app-api, so the rejection came from the embedded Deploy assembly, not from the console or from authentication: CreateAcmeAccountRequest derived its wire name from the Rust field identifier, so serde looked for ca_profile while apis/app-api/deploy/deploy-app-api.openapi.json requires caProfile and the console sends caProfile. The body therefore failed at the axum Json extractor before the handler ran, and the caller was answered with a bare 422 that named neither the field nor the reason. The field now declares #[serde(rename = \"caProfile\")] like its three siblings, and a contract test pins the DTO against the OpenAPI schema so the two cannot drift apart again. The image is rebuilt forward as 0.1.191 because 0.1.190 is the deployed tag. The parallel 0.1.191 release line also includes: Makes accounting-retry readiness degradation self-explanatory after a production /readyz incident pinned the gateway at 503 for hours. Two dead-lettered usage records left in the Redis dead-letter stream since an earlier write defect kept GatewayAccountingRetryHealth degraded, and the composite readiness check only reports a boolean, so every probe logged the masked 'cloudrouter-open-api readiness returned HTTP 503' with no cause. The dead-letter backlog was reconciled into a dated archive stream (records preserved, queue drained) and readiness recovered to 200. This release adds transition-only logging on each sticky degradation edge - dead-letter backlog, queue unavailable and lost record - so the next occurrence names its cause in one log line instead of requiring an investigation of Redis, the database and every sub-probe.",
         "highlights": [
           "deploy: CreateAcmeAccountRequest.ca_profile serializes and deserializes as caProfile, so the ACME account create no longer fails deserialization at the Json extractor",
           "deploy: tests/acme_account_create_wire_names.rs pins the console payload, the emitted camelCase names, and the required/property sets of components.schemas.CreateAcmeAccountRequest in the app API OpenAPI document",
           "diagnosis: reverting the rename reproduces the production failure exactly (missing field ca_profile, HTTP 422 problem 42201), which is how the traceId in the gateway log was tied to the DTO rather than to auth or the console",
           "verification: cargo test -p sdkwork-deploy-contract green (85 unit + 19 contract tests, including the three new wire-name assertions)",
-          "deploy: the console's register-a-CA-account dialog is the only caller of this operation, so no other surface changes behaviour"
+          "deploy: the console's register-a-CA-account dialog is the only caller of this operation, so no other surface changes behaviour",
+          "observability: GatewayAccountingRetryHealth logs a single warn on the transition into dead-letter backlog and queue-unavailable, and an error on the transition into an unreconciled lost record, so /readyz 503s name their cause",
+          "root cause: a non-empty Redis dead-letter stream (two records, attempt 7, recorder_retry_exhausted) kept readiness degraded; reconciling them into {cloudrouter-prod}:gateway-accounting-retry:dlq-archive-20261206T0747Z restored /readyz to 200 and container health to healthy",
+          "verification: cloudrouter-router-service compiles and its 15 accounting-retry unit tests stay green, including the dead-letter backlog and recovery cases"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.190",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.190",
+        "summary": "Ships the sdkwork-company seed idempotency fix that unblocked the 0.1.189 production rollout. The 0.1.189 boot re-ran 031_company_profile_enrichment.sql because its checksum changed, and the alias INSERT conflicted on company_alias_pkey instead of the business key it declared, so the gateway crash-looped while bootstrapping the company module. The statement now upserts on the primary key and refreshes the full alias payload, which was verified against the production dataset inside a rolled-back transaction (INSERT 0 8068). The 0.1.189 release already carried every refreshed sibling workspace, the IAM invite surface and the deploy ACME surfaces.",
+        "highlights": [
+          "fix(seeds): upsert company alias enrichment on the primary key so a changed seed checksum cannot crash the gateway bootstrap",
+          "verification: the fixed 031 alias statement replayed against the production database inside BEGIN/ROLLBACK and applied 8068 rows without a conflict",
+          "release: 0.1.189 production rollout completed after clearing the conflicting alias rows, which the fixed seed now recreates idempotently"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.189",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.189",
+        "summary": "Rebuilds the gateway from refreshed sibling workspaces and reopens the deploy ACME application surface. The pull moved every fast-forwardable sdkwork-* workspace to origin/main, bringing the new sdkwork-iam invite service and repository crates plus new sdkwork-deployments app routes for /app/v3/api/acme_accounts and /app/v3/api/acme_account_environment. Those routes are now declared in the gateway component apiSurfaces contract so the API closure gate stays authoritative instead of silently dropping them, and the stale duplicate release-note flag (0.1.185 current=true) is cleared. Gates: cargo metadata, cargo fmt --check, cargo test --workspace (18 suites green), the schema/API contract checks and the gateway API closure (4171 routes) are green before packaging.",
+        "highlights": [
+          "deps: fast-forward all sdkwork-* sibling workspaces to origin/main (111 repositories), including cloudrouter, deployments, drive, iam, specs and webserver",
+          "deps: pick up the sdkwork-iam invite service and invite repository-sqlx crates",
+          "api: declare /app/v3/api/acme_accounts and /app/v3/api/acme_account_environment for sdkwork-deploy-app-api so the API closure gate covers the new deployments routes",
+          "manifest: clear the duplicate current=true flag left on the 0.1.185 release note so exactly one release note is current",
+          "verification: cargo metadata, cargo fmt --check, cargo test --workspace, node unit tests, schema/API contract gates and gateway API closure green before the image rebuild"
         ],
         "packageIds": [
           "container-x64-standalone-container-oci"

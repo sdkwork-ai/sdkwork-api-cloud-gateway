@@ -1559,6 +1559,20 @@
     },
     {
       "surface": "app",
+      "prefix": "/app/v3/api/acme_accounts",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-deploy-app-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "app",
+      "prefix": "/app/v3/api/acme_account_environment",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-deploy-app-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "app",
       "prefix": "/app/v3/api/artifacts",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-deploy-app-api",
