@@ -10606,6 +10606,7 @@ dependencies = [
  "sdkwork-intelligence-deploy-service",
  "sdkwork-utils-rust",
  "sdkwork-webserver-acme-service",
+ "serde_json",
  "sqlx",
  "tokio",
  "tracing",
@@ -10938,6 +10939,7 @@ dependencies = [
  "aws-sdk-s3",
  "aws-smithy-http-client",
  "aws-smithy-runtime-api",
+ "aws-smithy-types",
  "aws-smithy-xml",
  "aws-types",
  "futures-util",
@@ -11402,6 +11404,32 @@ name = "sdkwork-iam-embedded-application-bootstrap"
 version = "0.1.0"
 dependencies = [
  "sdkwork-iam-web-adapter",
+]
+
+[[package]]
+name = "sdkwork-iam-invite-repository-sqlx"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "sdkwork-iam-invite-service",
+ "sqlx",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
+name = "sdkwork-iam-invite-service"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -15510,6 +15538,8 @@ dependencies = [
  "sdkwork-iam-bootstrap",
  "sdkwork-iam-context-service",
  "sdkwork-iam-database-host",
+ "sdkwork-iam-invite-repository-sqlx",
+ "sdkwork-iam-invite-service",
  "sdkwork-iam-web-adapter",
  "sdkwork-utils-rust",
  "sdkwork-web-axum",
@@ -15534,7 +15564,10 @@ dependencies = [
  "chrono",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
+ "sdkwork-iam-context-service",
  "sdkwork-iam-database-host",
+ "sdkwork-iam-invite-repository-sqlx",
+ "sdkwork-iam-invite-service",
  "sdkwork-iam-module-registry",
  "sdkwork-iam-provider-account-service",
  "sdkwork-iam-web-adapter",
