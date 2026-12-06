@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.188",
+    "currentVersion": "0.1.189",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.188"
+      "BETA": "0.1.189"
     },
     "notes": [
       {
-        "version": "0.1.188",
+        "version": "0.1.189",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.189",
+        "summary": "Rebuilds the gateway from refreshed sibling workspaces and reopens the deploy ACME application surface. The pull moved every fast-forwardable sdkwork-* workspace to origin/main, bringing the new sdkwork-iam invite service and repository crates plus new sdkwork-deployments app routes for /app/v3/api/acme_accounts and /app/v3/api/acme_account_environment. Those routes are now declared in the gateway component apiSurfaces contract so the API closure gate stays authoritative instead of silently dropping them, and the stale duplicate release-note flag (0.1.185 current=true) is cleared. Gates: cargo metadata, cargo fmt --check, cargo test --workspace (18 suites green), the schema/API contract checks and the gateway API closure (4171 routes) are green before packaging.",
+        "highlights": [
+          "deps: fast-forward all sdkwork-* sibling workspaces to origin/main (111 repositories), including cloudrouter, deployments, drive, iam, specs and webserver",
+          "deps: pick up the sdkwork-iam invite service and invite repository-sqlx crates",
+          "api: declare /app/v3/api/acme_accounts and /app/v3/api/acme_account_environment for sdkwork-deploy-app-api so the API closure gate covers the new deployments routes",
+          "manifest: clear the duplicate current=true flag left on the 0.1.185 release note so exactly one release note is current",
+          "verification: cargo metadata, cargo fmt --check, cargo test --workspace, node unit tests, schema/API contract gates and gateway API closure green before the image rebuild"
+        ],
+        "packageIds": [
+          "container-x64-standalone-container-oci"
+        ]
+      },
+      {
+        "version": "0.1.188",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.188",
         "summary": "Hotfix for the storage console's 初始化 action failing with 42201 'storage target rejected the request / Access Denied.' on Tencent Cloud COS even after the operator configured a fully privileged key pair. The embedded sdkwork-drive provider catalog seeded the bucket name sdkwork-drive-cos-1250000000, where 1250000000 is the APPID from Tencent's PUT Bucket documentation example and not any real account's APPID; COS addresses a bucket as <name>-<APPID> and answers every request for another account's namespace with 403 Access Denied., independently of CAM permissions. The release also stops the error from reading as a caller-permission problem: initialization now derives the account's own APPID from its bucket inventory, repairs a placeholder-qualified bucket name in place (persisted plus audited, deliberate cross-account names untouched), and otherwise names the APPID and the cos:PutBucket/cos:GetService action the key must carry. Verified with the production key pair: PUT on the placeholder namespace returns 403 while PUT on the account's own APPID returns 200, and a new route-level regression test pins that the placeholder never reaches the vendor.",
         "highlights": [
@@ -230,7 +247,7 @@
       {
         "version": "0.1.185",
         "channel": "BETA",
-        "current": true,
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.185",
         "summary": "Rebuilds the gateway from the refreshed sibling workspaces. The pull moved sdkwork-cloudrouter 6ec890a47 -> 64ae0b232 (domain certificate lifecycle management and personnel workspace streamlining), sdkwork-deployments 00fbdc647 -> be4762a0b (manual DNS-01 certificate issuance and renewal) and sdkwork-iam aaf5a6f8 -> 2e552e61 (department member drawer and organization structure workspace refinement). The gateway sources themselves were already at origin/main, so this release carries dependency refreshes only. Five sibling workspaces were skipped because they hold local uncommitted edits, and sdkwork-deepseekbot could not be pulled because its remote repository does not exist.",
         "highlights": [
