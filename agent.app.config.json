@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.191",
+    "currentVersion": "0.1.192",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.191"
+      "BETA": "0.1.192"
     },
     "notes": [
       {
-        "version": "0.1.191",
+        "version": "0.1.192",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.192",
+        "summary": "Fixes the HTTP 401 (problem code 40101, detail 'authenticated backend request context is required') that GET /backend/v3/api/apps/{appId}/update_targets and its /summary sibling returned on the /admin/applications/deploy page while the operator was signed in as admin. The response carried no failedStage and no reason, which is how it was told apart from a real credential failure: the gateway's own dual-token rejection appends authProfile, failedStage, and reason, while this document came from the embedded Deploy assembly as a bare ApiProblem. The cause was a missing injector, not a bad session. Every backend handler reads Option<Extension<DeployBackendRequestContext>> and funnels through auth::require_backend_context, and that gate cannot tell a missing credential apart from a host that never installed the injector. assemble_business_routes_with_service merged both the app and the backend routers but registered only deploy_app_api_domain_context_injectors(); the backend injector existed as a private type used solely inside the route crate's own wrap_router_with_web_framework_from_env, which the combined assembly never calls. The sibling /app/v3/api/apps/... calls in the same page load returned 200 for that reason. The backend injector is now exported and registered beside the app injector, with a behavioural test on the injector and a wiring guard in the assembly's test suite. The image is rebuilt forward as 0.1.192 because 0.1.191 is the deployed tag.",
+        "highlights": [
+          "deploy: sdkwork-routes-deploy-backend-api exports DeployBackendContextInjector and deploy_backend_api_domain_context_injectors(), mirroring the app route crate",
+          "deploy: assemble_business_routes_with_service now registers both the app and the backend domain-context injectors, so /backend/v3/api/apps/... handlers receive DeployBackendRequestContext",
+          "deploy: tests/backend_context_injection.rs proves the injector writes the extension for an operator, stays silent for anonymous traffic, and satisfies require_backend_context",
+          "deploy: same_origin_surface.rs fails when the combined assembly mounts backend routes without registering the backend injectors",
+          "diagnosis: the console's own /app/v3/api/apps/{appId}/resource_links and /app/v3/api/iam/users/current returned 200 in the same request burst that returned 401 for /backend/v3/api/apps/{appId}/update_targets, which ruled out an expired or missing token"
+        ]
+      },
+      {
+        "version": "0.1.191",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.191",
         "summary": "Fixes the HTTP 422 (problem code 42201, detail 'Unprocessable entity') that every register-a-CA-account submit on /admin/domains/certificates received from POST /app/v3/api/acme_accounts. The gateway log for traceId 86dad742-188c-4601-a597-6d689a5afd25 recorded route_target=dependency and service_id=sdkwork-deploy-app-api, so the rejection came from the embedded Deploy assembly, not from the console or from authentication: CreateAcmeAccountRequest derived its wire name from the Rust field identifier, so serde looked for ca_profile while apis/app-api/deploy/deploy-app-api.openapi.json requires caProfile and the console sends caProfile. The body therefore failed at the axum Json extractor before the handler ran, and the caller was answered with a bare 422 that named neither the field nor the reason. The field now declares #[serde(rename = \"caProfile\")] like its three siblings, and a contract test pins the DTO against the OpenAPI schema so the two cannot drift apart again. The image is rebuilt forward as 0.1.191 because 0.1.190 is the deployed tag.",
         "highlights": [
