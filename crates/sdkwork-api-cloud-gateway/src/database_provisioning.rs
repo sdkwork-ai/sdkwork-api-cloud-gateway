@@ -63,6 +63,12 @@ const EXTENSIONS: [(&str, &str); 4] = [
     ("pg_bigm", ""),
 ];
 
+/// Surfaces whose statements index their shape with `pg_trgm` and therefore
+/// require the extension whenever they are composed. `sdkwork-search` owns it
+/// for scored search; the skills catalog reads it for the keyword predicates of
+/// its listing statements, which degrade to sequential ILIKE without it.
+const PG_TRGM_CONSUMERS: [&str; 2] = ["sdkwork-search", "sdkwork-skills"];
+
 /// Result of one provisioning run. Reported as a structured log line by the
 /// explicit lifecycle command and asserted by unit tests.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -815,10 +821,21 @@ fn extension_required(owning_workspace: &str, config: &GatewayRuntimeConfig) -> 
     if owning_workspace.is_empty() {
         return false;
     }
+    if owning_workspace == "pg_trgm" {
+        return PG_TRGM_CONSUMERS
+            .iter()
+            .any(|workspace| is_composed(config, workspace));
+    }
+    is_composed(config, owning_workspace)
+}
+
+/// Whether a dependency workspace contributes a composed surface to this
+/// deployment.
+fn is_composed(config: &GatewayRuntimeConfig, workspace: &str) -> bool {
     config
         .dependency_surfaces
         .iter()
-        .any(|surface| surface.workspace == owning_workspace)
+        .any(|surface| surface.workspace == workspace)
 }
 
 #[derive(Clone)]

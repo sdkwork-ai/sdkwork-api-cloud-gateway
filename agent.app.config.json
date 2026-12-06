@@ -261,7 +261,7 @@
       {
         "version": "0.1.185",
         "channel": "BETA",
-        "current": true,
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.185",
         "summary": "Rebuilds the gateway from the refreshed sibling workspaces. The pull moved sdkwork-cloudrouter 6ec890a47 -> 64ae0b232 (domain certificate lifecycle management and personnel workspace streamlining), sdkwork-deployments 00fbdc647 -> be4762a0b (manual DNS-01 certificate issuance and renewal) and sdkwork-iam aaf5a6f8 -> 2e552e61 (department member drawer and organization structure workspace refinement). The gateway sources themselves were already at origin/main, so this release carries dependency refreshes only. Five sibling workspaces were skipped because they hold local uncommitted edits, and sdkwork-deepseekbot could not be pulled because its remote repository does not exist.",
         "highlights": [

@@ -24,6 +24,7 @@ mod service_config_loader;
 pub mod service_registry;
 mod traffic;
 pub mod vendor_open_api_auth;
+mod vendor_open_api_errors;
 pub mod web_framework;
 
 pub use error::GatewayRuntimeError;

@@ -28,7 +28,8 @@ pub async fn finalize_gateway_router_async(
 }
 
 /// Presents a vendor-compatible surface's published bearer credential as the
-/// canonical `X-API-Key` credential, before the Web Framework pipeline runs.
+/// canonical `X-API-Key` credential, and restores the vendor error wire on the
+/// way out.
 ///
 /// OpenAI/Anthropic-compatible operations publish `Authorization: Bearer <key>`
 /// (`API_SPEC.md` §4.5.2); the profile that serves them reads `X-API-Key`. The
@@ -40,6 +41,13 @@ pub async fn finalize_gateway_router_async(
 /// assembles its router directly and applies the bridge itself. Without it a
 /// vendor client's single bearer is rejected as an incomplete credential profile
 /// before any credential channel runs.
+///
+/// The same layer owns the outbound half of `API_SPEC.md` §4.5.2: the composed
+/// Web Framework pipeline normalizes every 4xx/5xx to `application/problem+json`,
+/// including a provider refusal that already carried the vendor schema. For a
+/// declared vendor prefix that envelope is reshaped back to the Anthropic,
+/// OpenAI, or Google error contract so the SDK client can branch on
+/// `error.type`. See [`crate::vendor_open_api_errors`].
 pub(crate) fn attach_vendor_credential_bridge(
     config: &GatewayRuntimeConfig,
     router: Router,
@@ -54,13 +62,19 @@ pub(crate) fn attach_vendor_credential_bridge(
         move |mut request: axum::extract::Request, next: axum::middleware::Next| {
             let prefixes = std::sync::Arc::clone(&prefixes);
             async move {
-                if crate::vendor_open_api_auth::is_vendor_open_api_path(
-                    request.uri().path(),
+                let path = request.uri().path().to_owned();
+                let is_vendor_path = crate::vendor_open_api_auth::is_vendor_open_api_path(
+                    &path,
                     prefixes.as_slice(),
-                ) {
+                );
+                if is_vendor_path {
                     crate::vendor_open_api_auth::bridge_vendor_authorization(request.headers_mut());
                 }
-                next.run(request).await
+                let mut response = next.run(request).await;
+                if is_vendor_path {
+                    crate::vendor_open_api_errors::present(&path, &mut response).await;
+                }
+                response
             }
         },
     ))
@@ -174,7 +188,7 @@ fn same_origin(origin: &str, host: &str) -> bool {
 mod tests {
     use super::*;
     use sdkwork_api_cloud_gateway_config::{
-        CorsConfig, GatewayRuntimeConfig, GatewayServiceConfig,
+        CorsConfig, DependencyApiSurfaceConfig, GatewayRuntimeConfig, GatewayServiceConfig,
     };
     use sdkwork_web_core::RegisteredSubdomainHosts;
 
@@ -282,6 +296,93 @@ mod tests {
             },
             ..GatewayRuntimeConfig::default()
         }
+    }
+
+    /// The middleware stack must hand an Anthropic SDK client the official
+    /// error wire even though the composed pipeline normalized the provider
+    /// refusal to Problem+json first (`API_SPEC.md` §4.5.2).
+    #[tokio::test]
+    async fn vendor_error_wire_is_restored_after_the_pipeline_normalizes_it() {
+        use axum::body::Body;
+        use axum::http::{header, Method, Request, StatusCode};
+        use axum::routing::post;
+        use axum::Router;
+        use tower::ServiceExt;
+
+        let config = GatewayRuntimeConfig {
+            service: GatewayServiceConfig {
+                name: "sdkwork-api-cloud-gateway".to_owned(),
+                environment: "production".to_owned(),
+            },
+            dependency_surfaces: vec![DependencyApiSurfaceConfig {
+                service_id: "sdkwork-cloudrouter-open-api".to_owned(),
+                workspace: "sdkwork-cloudrouter".to_owned(),
+                sdk_family: "cloudrouter-open-sdk".to_owned(),
+                api_authority: "sdkwork-cloudrouter-open-api".to_owned(),
+                surface: "open-api".to_owned(),
+                api_prefix: "/anthropic/v1".to_owned(),
+                runtime_mode: Default::default(),
+                same_origin_allowed: true,
+                executable_export: None,
+                cargo_feature: None,
+                cargo_dependency: None,
+                coverage: String::new(),
+            }],
+            ..GatewayRuntimeConfig::default()
+        };
+        let problem = serde_json::json!({
+            "type": "https://docs.sdkwork.com/problems/40002",
+            "title": "Malformed request",
+            "status": 400,
+            "detail": "The `content[].thinking` in the thinking mode must be passed back to the API.",
+            "code": 40002,
+            "traceId": "trace-vendor-1",
+            "failedStage": "provider_http_400"
+        });
+        let router = attach_vendor_credential_bridge(
+            &config,
+            Router::new().route(
+                "/anthropic/v1/messages",
+                post(move || {
+                    let problem = problem.clone();
+                    async move {
+                        (
+                            StatusCode::BAD_REQUEST,
+                            [(header::CONTENT_TYPE, "application/problem+json")],
+                            problem.to_string(),
+                        )
+                    }
+                }),
+            ),
+        );
+
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/anthropic/v1/messages")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok()),
+            Some("application/json")
+        );
+        let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&body).expect("json");
+        assert_eq!("error", body["type"]);
+        assert_eq!("invalid_request_error", body["error"]["type"]);
+        assert!(body.get("code").is_none());
     }
 
     #[test]
