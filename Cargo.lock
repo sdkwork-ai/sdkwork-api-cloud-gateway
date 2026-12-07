@@ -8599,6 +8599,10 @@ dependencies = [
 [[package]]
 name = "sdkwork-appstore-authorization"
 version = "0.1.0"
+dependencies = [
+ "chrono",
+ "uuid",
+]
 
 [[package]]
 name = "sdkwork-appstore-catalog-service"
@@ -8725,6 +8729,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "sdkwork-appstore-authorization",
  "sdkwork-appstore-catalog-service",
  "sdkwork-appstore-compliance-service",
  "sdkwork-appstore-library-service",
@@ -10943,6 +10948,7 @@ dependencies = [
  "aws-smithy-xml",
  "aws-types",
  "futures-util",
+ "md-5 0.11.0",
  "sdkwork-drive-storage-contract",
  "tokio",
 ]
@@ -11489,6 +11495,7 @@ dependencies = [
  "sha1 0.10.7",
  "sha2 0.10.9",
  "sqlx",
+ "tokio",
  "tracing",
  "urlencoding",
  "uuid",

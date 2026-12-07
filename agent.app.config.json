@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.194",
+    "currentVersion": "0.1.195",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.194"
+      "BETA": "0.1.195"
     },
     "notes": [
       {
-        "version": "0.1.194",
+        "version": "0.1.195",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.195",
+        "summary": "Fixes official-account (公众号) onboarding and the provider callback contract in sdkwork-iam. Creating an official account no longer requires all three provider-connection fields: the AppID creates the OAuth client immediately, the AppSecret and callback may arrive later, and an omitted callback is filed under the IAM login entry's /oauth/callback page. Provider callback validation now accepts the runtime application's own registered domains and the platform's registered base domains for that callback page, so every application (PC/H5/desktop) can complete WeChat web-authorization login while several applications share one official account. Saving the account's web-authorization domains derives and syncs the surface callback, and the official-account drawer exposes the callback as an optional, editable field. Switching from 0.1.194 to 0.1.195 keeps 0.1.194 addressable for rollback.",
+        "highlights": [
+          "iam oauth: create integration accepts incremental connection details (AppID first, AppSecret/callback later); only a secret without its client id is rejected, with a precise message",
+          "iam oauth: omitted provider callback defaults to the IAM login entry's /oauth/callback, and the write path records it on the web surface",
+          "iam oauth: callback validation accepts the runtime application's installation/environment domains and the platform base domains for /oauth/callback, enabling per-application callbacks and shared official accounts",
+          "iam oauth: saving web-authorization domains derives https://{first domain}/oauth/callback and writes redirect_uri plus allowed_redirect_hosts_json on the login surface",
+          "iam admin: the official-account drawer exposes an optional login callback URL with the derived default, and the account read model returns the effective callback",
+          "release: forward rebuild and in-place production upgrade keep 0.1.194 as the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.194",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.194",
         "summary": "Rebuilds the deployed image forward as 0.1.194 from the refreshed sibling workspaces. The workspace pull advanced 107 repositories and two of them actually moved: sdkwork-appbase (settings surfaces gained a back action) and sdkwork-news. The gateway crate sources are unchanged from 0.1.193, so this release is a dependency-refresh rebuild that keeps an immutable deployment target: 0.1.193 stays addressable for rollback instead of being overwritten. Validation before packaging: cargo test --workspace green, node --test suites green, and the schema/contract gates (API operation patterns, response envelope, pagination, source config, Rust naming and manifest standards, app manifest, agent workflow, pnpm scripts, API closure, OpenAPI auth) all passed with zero errors.",
         "highlights": [
