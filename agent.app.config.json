@@ -187,16 +187,43 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.192",
+    "currentVersion": "0.1.194",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.192"
+      "BETA": "0.1.194"
     },
     "notes": [
       {
-        "version": "0.1.192",
+        "version": "0.1.194",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.194",
+        "summary": "Rebuilds the deployed image forward as 0.1.194 from the refreshed sibling workspaces. The workspace pull advanced 107 repositories and two of them actually moved: sdkwork-appbase (settings surfaces gained a back action) and sdkwork-news. The gateway crate sources are unchanged from 0.1.193, so this release is a dependency-refresh rebuild that keeps an immutable deployment target: 0.1.193 stays addressable for rollback instead of being overwritten. Validation before packaging: cargo test --workspace green, node --test suites green, and the schema/contract gates (API operation patterns, response envelope, pagination, source config, Rust naming and manifest standards, app manifest, agent workflow, pnpm scripts, API closure, OpenAPI auth) all passed with zero errors.",
+        "highlights": [
+          "release: image rebuilt as 0.1.194 so the deployed tag and its rollback predecessor never share a mutable tag",
+          "deps: sdkwork-appbase advanced to ac8c27a (settings back action), sdkwork-news advanced to 2116bda",
+          "verify: cargo test --workspace passed, node script suites passed, schema and contract checks reported 0 errors",
+          "packaging: fresh container staging context staged without timestamp preservation and built from /home/sdkwork/cargo-target"
+        ]
+      },
+      {
+        "version": "0.1.193",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.193",
+        "summary": "Rebuilds the gateway forward from 0.1.192 so vendor compatibility paths return the upstream provider's own error structure instead of the SDKWork problem envelope. Operations under /anthropic/v1/..., /v1/..., and /google/v1beta/... declare x-sdkwork-wire-protocol: external, but the shared error mapper rewrote every 4xx/5xx into application/problem+json, so an official Anthropic, OpenAI, or Google SDK could not branch on error.type and the upstream failure classification was lost. The new vendor_open_api_errors module maps those responses to the vendor wire shape (Anthropic type=error with error.type, OpenAI error object with message/type/param/code, Google error object with code/message/status), keeps the Anthropic request-id header, and leaves SDKWork-owned operations on the sdkwork-v3 problem envelope. The same change aligns database provisioning and registers the module in lib.rs. The pull that preceded the build advanced 14 sibling workspaces, so the image also carries sdkwork-cloudrouter, sdkwork-iam, sdkwork-deployments, sdkwork-knowledgebase, sdkwork-llm, sdkwork-mcp, sdkwork-skills, and sdkwork-specs refreshes.",
+        "highlights": [
+          "gateway: new vendor_open_api_errors module maps 4xx/5xx on external wire-protocol surfaces to Anthropic, OpenAI, or Google error JSON",
+          "gateway: Anthropic Messages responses keep the upstream request-id header and use the canonical error.type vocabulary keyed by HTTP status",
+          "gateway: SDKWork-owned operations still return the sdkwork-v3 problem envelope with numeric code and traceId",
+          "gateway: database provisioning aligned with the refreshed sibling workspaces",
+          "release: 14 sibling workspaces advanced during the pull; four were skipped because they hold local uncommitted edits or a detached HEAD"
+        ]
+      },
+      {
+        "version": "0.1.192",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.192",
         "summary": "Fixes the HTTP 401 (problem code 40101, detail 'authenticated backend request context is required') that GET /backend/v3/api/apps/{appId}/update_targets and its /summary sibling returned on the /admin/applications/deploy page while the operator was signed in as admin. The response carried no failedStage and no reason, which is how it was told apart from a real credential failure: the gateway's own dual-token rejection appends authProfile, failedStage, and reason, while this document came from the embedded Deploy assembly as a bare ApiProblem. The cause was a missing injector, not a bad session. Every backend handler reads Option<Extension<DeployBackendRequestContext>> and funnels through auth::require_backend_context, and that gate cannot tell a missing credential apart from a host that never installed the injector. assemble_business_routes_with_service merged both the app and the backend routers but registered only deploy_app_api_domain_context_injectors(); the backend injector existed as a private type used solely inside the route crate's own wrap_router_with_web_framework_from_env, which the combined assembly never calls. The sibling /app/v3/api/apps/... calls in the same page load returned 200 for that reason. The backend injector is now exported and registered beside the app injector, with a behavioural test on the injector and a wiring guard in the assembly's test suite. The image is rebuilt forward as 0.1.192 because 0.1.191 is the deployed tag.",
         "highlights": [
