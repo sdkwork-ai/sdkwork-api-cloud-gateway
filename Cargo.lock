@@ -8364,6 +8364,7 @@ dependencies = [
  "sdkwork-web-core",
  "sqlx",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -8531,7 +8532,9 @@ dependencies = [
  "sdkwork-web-contract",
  "sdkwork-web-core",
  "serde_json",
+ "sqlx",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -12165,6 +12168,7 @@ dependencies = [
  "sdkwork-intelligence-mcp-service",
  "sdkwork-mcp-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "serde_json",
  "sqlx",
 ]
@@ -12247,6 +12251,7 @@ dependencies = [
  "sdkwork-intelligence-plugins-service",
  "sdkwork-plugins-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "serde_json",
  "sqlx",
  "tracing",
@@ -12328,6 +12333,7 @@ dependencies = [
  "sdkwork-intelligence-skills-service",
  "sdkwork-skills-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "serde_json",
  "sqlx",
 ]
