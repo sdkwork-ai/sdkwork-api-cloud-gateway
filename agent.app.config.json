@@ -187,7 +187,6 @@
     }
   },
   "release": {
-<<<<<<< HEAD
     "currentVersion": "0.1.200",
     "defaultChannel": "BETA",
     "latest": {
@@ -224,28 +223,14 @@
           "cloudrouter: enforce a risk rule's requests_per_minute on a minute window instead of the 24-hour window that divided it by 1440",
           "tool-cloudrouter: cap upstream error bodies at 64 KiB and reject streamed tool-call indexes above 64 so a hostile frame cannot size an allocation",
           "release: 0.1.198 is built from the sdkwork-agents and sdkwork-cloudrouter workspaces carrying these fixes; 0.1.197 stays addressable for rollback"
-=======
-    "currentVersion": "0.1.198",
-    "defaultChannel": "BETA",
-    "latest": {
-      "BETA": "0.1.198"
-    },
-    "notes": [
-      {
-        "version": "0.1.198",
-        "channel": "BETA",
-        "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.198",
-        "summary": "Rebuild release after an sdkwork-space pull that advanced ten sibling repositories (membership, cloudrouter, news, birdcoder2, appstore, account, database, iam, utils, web-framework). The gateway now embeds the membership angel program: qualification catalog, plan administration and qualification binding arrive as migration 0009 plus repository, route and portal surfaces, so production needs the one-shot --migrate-databases pass that follows this upgrade because MIGRATE_ON_START stays false there. Cloudrouter adds membership package plans and the token plan team console on the same plan graph, news redesigns its mini-program and mobile client, birdcoder2 adds markets search and the installed-skills page, and appstore aligns scope matching with the canonical permission code rules. The account, database, iam, utils and web-framework workspaces ship rustfmt-only passes, so their behavior is unchanged while the shared formatting gate stays green. The image is rebuilt from a fresh staging context with the mirrored SkillHub catalog regenerated from the current sdkwork-skills workspace. Switching from 0.1.197 to 0.1.198 keeps 0.1.197 addressable for rollback.",
-        "highlights": [
-          "membership: ship the angel membership program across service, routes, SDKs and portal, with the qualification catalog and plan-administration migration 0009",
+,
+          "membership: ship the angel membership program across service, routes, SDKs and portal, with qualification catalog and plan-administration migration 0009",
           "cloudrouter: add membership package plans and the token plan team console",
           "news: redesign the news mini program and mobile client surfaces",
           "birdcoder2: add markets search and the installed skills page",
           "appstore: align scope matching with the canonical permission code rules",
           "account, database, iam, utils, web-framework: rustfmt-only passes that keep the shared formatting gate green",
-          "release: fresh staging context, regenerated SkillHub catalog bundle and the rolled 0.1.197 image retained as the rollback target"
->>>>>>> 793218b4ea82ec6e3034976f78023fb16913b10a
+          "release: fresh staging context, regenerated SkillHub catalog bundle and the previous image retained as the rollback target"
         ]
       },
       {
