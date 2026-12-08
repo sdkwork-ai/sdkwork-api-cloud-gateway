@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.195",
+    "currentVersion": "0.1.196",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.195"
+      "BETA": "0.1.196"
     },
     "notes": [
       {
-        "version": "0.1.195",
+        "version": "0.1.196",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.196",
+        "summary": "Full-rebuild release after an sdkwork-space pull that advanced eight sibling repositories (iam, web-framework, company, memory, order, plugins, skills, ui). It adds the configurable platform web rate-limiting stage: the framework pipeline bucket (one fixed window per tenant|credential|anonymous + path key, applied before any handler runs) is now resolved from [traffic] webRateLimitMaxRequests/webRateLimitWindowSeconds instead of the framework's hard 120 requests per 60 s production default, which rejected honest batch writes and two-per-second pollers with 429. Staging and production resolve 600 requests / 60 s, 0 disables the stage, and manifest-declared rate-limit tiers keep their own contract. The dependency refresh also carries the iam database-governance fixes, the web-store-redis multiplexed connection reuse, the web-bootstrap generation-aware catalog snapshot refresher, the skills/plugins catalog read-state and ranking-index work, the company enterprise-invite join, the order admin refund asset selection, and the ui/memory portable declaration annotations. Switching from 0.1.195 to 0.1.196 keeps 0.1.195 addressable for rollback.",
+        "highlights": [
+          "gateway: resolve the web-framework pipeline rate limit from traffic.webRateLimitMaxRequests/windowSeconds (600/60 in staging and production, 0 disables) and declare the stage in specs/component.spec.json",
+          "gateway: keep manifest-declared x-sdkwork-rate-limit-tier contracts authoritative over the resolved pipeline window",
+          "iam: close the remaining database governance gaps and default the enterprise certification organization id on tenant scope",
+          "web-framework: reuse one multiplexed Redis connection per store and add the generation-aware catalog snapshot refresher",
+          "skills/plugins: maintain catalog read state, add ordering indexes and pin only the head of the catalog ranking",
+          "company/order/ui/memory: enterprise invite join, refund target asset selection, portable component type declarations",
+          "release: full sibling pull, fresh staging context and a new immutable tag keep 0.1.195 as the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.195",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.195",
         "summary": "Fixes official-account (公众号) onboarding and the provider callback contract in sdkwork-iam. Creating an official account no longer requires all three provider-connection fields: the AppID creates the OAuth client immediately, the AppSecret and callback may arrive later, and an omitted callback is filed under the IAM login entry's /oauth/callback page. Provider callback validation now accepts the runtime application's own registered domains and the platform's registered base domains for that callback page, so every application (PC/H5/desktop) can complete WeChat web-authorization login while several applications share one official account. Saving the account's web-authorization domains derives and syncs the surface callback, and the official-account drawer exposes the callback as an optional, editable field. Switching from 0.1.194 to 0.1.195 keeps 0.1.194 addressable for rollback.",
         "highlights": [
