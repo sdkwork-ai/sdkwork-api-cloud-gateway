@@ -466,6 +466,21 @@ pub struct GatewayTrafficConfig {
     /// Key namespace prefix for Redis rate-limit buckets.
     #[serde(default = "default_redis_key_prefix")]
     pub redis_key_prefix: String,
+    /// Requests allowed per window by the platform Web Framework pipeline
+    /// rate-limit stage (`rateLimitEnabled` above only governs the gateway's
+    /// own token buckets).
+    ///
+    /// The framework ships a production default of 120 requests per 60 s per
+    /// `tenant|credential|anonymous` + path key, which is invisible in this
+    /// configuration file and cannot be tuned from it. The gateway therefore
+    /// resolves that policy itself (see `web_rate_limit` in the runtime crate)
+    /// so an operator can widen it without patching a dependency. `0` disables
+    /// the stage for routes that declare no manifest tier.
+    #[serde(default = "default_web_rate_limit_max_requests")]
+    pub web_rate_limit_max_requests: u32,
+    /// Window in seconds paired with `webRateLimitMaxRequests`.
+    #[serde(default = "default_web_rate_limit_window_seconds")]
+    pub web_rate_limit_window_seconds: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -987,6 +1002,24 @@ impl GatewayRuntimeConfig {
                 self.traffic.redis_key_prefix = trimmed.to_owned();
             }
         }
+        // Platform Web Framework pipeline rate limit. It is a separate stage
+        // from `rateLimits` and applies in production-like deployments only,
+        // so these keys are the only operator-facing control over it.
+        if let Some(max_requests) = env.get("SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_MAX_REQUESTS")
+        {
+            self.traffic.web_rate_limit_max_requests = parse_u32_env(
+                "SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_MAX_REQUESTS",
+                max_requests,
+            )?;
+        }
+        if let Some(window_seconds) =
+            env.get("SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_WINDOW_SECONDS")
+        {
+            self.traffic.web_rate_limit_window_seconds = parse_u64_env(
+                "SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_WINDOW_SECONDS",
+                window_seconds,
+            )?;
+        }
         if let Some(enabled) = env.get("SDKWORK_API_CLOUD_GATEWAY_POLICY_ENABLED") {
             self.policy.enabled =
                 parse_bool_env("SDKWORK_API_CLOUD_GATEWAY_POLICY_ENABLED", enabled)?;
@@ -1160,6 +1193,12 @@ impl GatewayRuntimeConfig {
                     reason: format!("must be \"memory\" or \"redis\", found {other:?}"),
                 });
             }
+        }
+        if self.traffic.web_rate_limit_window_seconds == 0 {
+            return Err(GatewayConfigError::InvalidValue {
+                key: "traffic.webRateLimitWindowSeconds".to_string(),
+                reason: "must be greater than zero".to_string(),
+            });
         }
 
         Ok(())
@@ -1366,6 +1405,8 @@ impl Default for GatewayTrafficConfig {
             rate_limit_backend: default_rate_limit_backend(),
             redis_url: None,
             redis_key_prefix: default_redis_key_prefix(),
+            web_rate_limit_max_requests: default_web_rate_limit_max_requests(),
+            web_rate_limit_window_seconds: default_web_rate_limit_window_seconds(),
         }
     }
 }
@@ -1537,6 +1578,21 @@ fn default_rate_limit_backend() -> String {
 
 fn default_redis_key_prefix() -> String {
     "sdkwork:gateway:ratelimit".to_string()
+}
+
+/// Platform Web Framework pipeline rate limit: requests per window.
+///
+/// Raised from the framework's 120/60 s production default because the stage
+/// keys per `tenant|credential|anonymous` + path: 120 requests per minute per
+/// path is roughly two requests per second, which a single batch write, a
+/// two-per-second poller, or any multi-user tenant traffic on one path
+/// exhausts. `webRateLimitWindowSeconds` scales with it.
+fn default_web_rate_limit_max_requests() -> u32 {
+    600
+}
+
+fn default_web_rate_limit_window_seconds() -> u64 {
+    60
 }
 
 fn default_rate_limit_key() -> String {

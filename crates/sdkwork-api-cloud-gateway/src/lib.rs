@@ -26,6 +26,7 @@ mod traffic;
 pub mod vendor_open_api_auth;
 mod vendor_open_api_errors;
 pub mod web_framework;
+mod web_rate_limit;
 
 pub use error::GatewayRuntimeError;
 #[cfg(feature = "foundation-appbase")]

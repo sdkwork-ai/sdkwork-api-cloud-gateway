@@ -433,6 +433,16 @@ async fn build_embedded_router(
             open_api_prefixes,
             external_protocol_prefixes,
         );
+    // The platform Web Framework rate-limits every request before the route
+    // runs, one bucket per `tenant|credential|anonymous` + path key, and its
+    // production posture fixes 120 requests / 60 s. That stage is not visible
+    // in this configuration file and cannot be tuned from it, so the gateway
+    // resolves the policy itself from `[traffic]` (manifest-declared tiers keep
+    // their own contract). Without this the configured token buckets are not
+    // the binding limit and a list/batch client 429s on its 121st request.
+    framework = framework.rate_limit_resolver(std::sync::Arc::new(
+        crate::web_rate_limit::GatewayRateLimitPolicyResolver::from_config(&config.traffic),
+    ));
     if is_production_like_environment(&config) {
         let postgres_pool = pool.as_postgres().cloned().ok_or_else(|| {
             GatewayRuntimeError::ApiAssemblyComposition {
