@@ -11932,6 +11932,7 @@ dependencies = [
 name = "sdkwork-intelligence-agents-service"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.8.9",
  "chrono",
  "chrono-tz",
@@ -11965,6 +11966,7 @@ dependencies = [
  "sdkwork-iam-context-service",
  "sdkwork-intelligence-prompts-ai-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "sdkwork-web-core",
  "serde",
  "serde_json",

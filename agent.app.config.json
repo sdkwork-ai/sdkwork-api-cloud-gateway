@@ -187,22 +187,23 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.196",
+    "currentVersion": "0.1.197",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.196"
+      "BETA": "0.1.197"
     },
     "notes": [
       {
-        "version": "0.1.196",
+        "version": "0.1.197",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.196",
-        "summary": "Full-rebuild release after an sdkwork-space pull that advanced eight sibling repositories (iam, web-framework, company, memory, order, plugins, skills, ui). It adds the configurable platform web rate-limiting stage: the framework pipeline bucket (one fixed window per tenant|credential|anonymous + path key, applied before any handler runs) is now resolved from [traffic] webRateLimitMaxRequests/webRateLimitWindowSeconds instead of the framework's hard 120 requests per 60 s production default, which rejected honest batch writes and two-per-second pollers with 429. Staging and production resolve 600 requests / 60 s, 0 disables the stage, and manifest-declared rate-limit tiers keep their own contract. The dependency refresh also carries the iam database-governance fixes, the web-store-redis multiplexed connection reuse, the web-bootstrap generation-aware catalog snapshot refresher, the skills/plugins catalog read-state and ranking-index work, the company enterprise-invite join, the order admin refund asset selection, and the ui/memory portable declaration annotations. Switching from 0.1.195 to 0.1.196 keeps 0.1.195 addressable for rollback.",
+        "title": "sdkwork-api-cloud-gateway-v0.1.197",
+        "summary": "Full-rebuild release after an sdkwork-space pull that advanced nine sibling repositories (agents, iam, web-framework, company, memory, order, plugins, skills, ui). The 0.1.196 tag was retired before it served traffic: it was built while sdkwork-agents still sat eight commits behind origin/main, so it shipped an agents database manifest that predated migrations 0017-0019 and its startup drift gate refused the already-migrated production schema. 0.1.197 builds from the fast-forwarded agents main, so the shipped manifest matches the canonical Agents schema, and it carries the iam 0066/0067 migrations that the same pull introduced. It also adds the configurable platform web rate-limiting stage: the framework pipeline bucket (one fixed window per tenant|credential|anonymous + path key, applied before any handler runs) is now resolved from [traffic] webRateLimitMaxRequests/webRateLimitWindowSeconds instead of the framework's hard 120 requests per 60 s production default, which rejected honest batch writes and two-per-second pollers with 429. Staging and production resolve 600 requests / 60 s, 0 disables the stage, and manifest-declared rate-limit tiers keep their own contract. Switching from 0.1.195 to 0.1.197 keeps 0.1.195 addressable for rollback.",
         "highlights": [
+          "agents: fast-forward the workspace to origin/main so the shipped database manifest includes expert catalog read indexes, translation and read-model migrations 0017-0019 instead of failing the startup drift gate",
           "gateway: resolve the web-framework pipeline rate limit from traffic.webRateLimitMaxRequests/windowSeconds (600/60 in staging and production, 0 disables) and declare the stage in specs/component.spec.json",
           "gateway: keep manifest-declared x-sdkwork-rate-limit-tier contracts authoritative over the resolved pipeline window",
-          "iam: close the remaining database governance gaps and default the enterprise certification organization id on tenant scope",
+          "iam: close the remaining database governance gaps, default the enterprise certification organization id on tenant scope, and ship migrations 0066/0067",
           "web-framework: reuse one multiplexed Redis connection per store and add the generation-aware catalog snapshot refresher",
           "skills/plugins: maintain catalog read state, add ordering indexes and pin only the head of the catalog ranking",
           "company/order/ui/memory: enterprise invite join, refund target asset selection, portable component type declarations",
