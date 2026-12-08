@@ -11486,6 +11486,7 @@ dependencies = [
  "rand_core 0.6.4",
  "reqwest 0.13.1",
  "ring",
+ "rsa",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
