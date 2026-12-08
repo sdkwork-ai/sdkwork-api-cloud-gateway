@@ -504,10 +504,11 @@ async fn build_embedded_router(
     if config.cors.dynamic.enabled {
         match pool.as_postgres().cloned() {
             Some(postgres_pool) => {
-                cors.spawn_refresher(
-                    postgres_pool,
-                    cors_dynamic::CorsPolicyScope::from_config(&config),
-                );
+                let scope = cors_dynamic::CorsPolicyScope::from_config(&config);
+                // Apply a save on the next request (notification), and keep the
+                // periodic scan as the convergence fallback.
+                cors.spawn_change_listener(postgres_pool.clone(), scope.clone());
+                cors.spawn_refresher(postgres_pool, scope);
             }
             None => {
                 tracing::warn!(
@@ -517,6 +518,12 @@ async fn build_embedded_router(
             }
         }
     }
+    // Embedded dependency routers were assembled with their own static
+    // `SecurityPolicy`, so they would otherwise validate an `Origin` against a
+    // policy that never saw the console-managed origins. Registering the live
+    // source process-wide lets every mounted layer consult it
+    // (`WEB_FRAMEWORK_SPEC.md` §12: one origin set for the whole assembly).
+    sdkwork_web_core::set_process_cors_policy_source(cors.clone());
     let dynamic_cors_source: Arc<dyn sdkwork_web_core::DynamicCorsPolicySource> = cors.clone();
     let framework = framework.dynamic_cors_policy_source(dynamic_cors_source);
     // The IAM adapter assembles a production framework with

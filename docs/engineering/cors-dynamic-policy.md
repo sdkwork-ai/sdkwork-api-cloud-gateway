@@ -130,16 +130,16 @@ add or remove an origin.
 
 ### Storage
 
-`framework_cors_policy` (created by `sdkwork-web-store-sqlx` migrations 004 and
-014), one row per `(tenant_id, environment)`:
+`stg_cors_policy` (owned by `sdkwork-settings`, whose backend API is the only
+writer), one row per `(tenant_id, environment)`:
 
 | column | meaning |
 | --- | --- |
-| `tenant_id` | deployment scope, default `0` (config `cors.dynamic.tenantId`; production `100001`) |
-| `environment` | framework label `prod`/`test`/`dev`; the lifecycle names `production`/`staging`/`demo` are accepted as aliases |
-| `allow_all_origins` | `0`/`1`; ignored in production-like environments |
+| `tenant_id` | deployment scope, `SDKWORK_CORS_POLICY_TENANT_ID` (default `0`; falls back to `cors.dynamic.tenantId` when unset) |
+| `environment` | canonical lifecycle label (`production`/`staging`/`demo`/`test`/`development`); the framework labels `prod`/`test`/`dev` stay read aliases |
+| `allow_all_origins` | boolean; ignored in production-like environments |
 | `allowed_origins` | JSON array of exact origins and/or host wildcards |
-| `allow_credentials` | `0`/`1`, applied to the pipeline and header writer |
+| `allow_credentials` | boolean, applied to the pipeline and header writer |
 | `version` | change signal; the upsert increments it |
 
 Example:
@@ -160,10 +160,15 @@ Example:
 
 - One snapshot (`Arc<CorsPolicySnapshot>`) per process, published atomically;
   the request path performs one read lock plus one `Arc` clone.
+- The settings writer publishes `pg_notify('sdkwork_cors_policy_changed',
+  version)` from the saving transaction. Every process holds one `LISTEN`
+  connection and refreshes on the notification, so a save is enforceable on the
+  request that follows it.
 - A background scan (default every 10 s, config
   `cors.dynamic.refreshIntervalSeconds`, bounded 2–3600 s) reads the row and
   swaps the snapshot **only** when `version` changes, so the steady state costs
-  one indexed point read per interval.
+  one indexed point read per interval. It is the convergence fallback when the
+  notification channel is unavailable.
 - Every process and replica runs its own scan; a fleet restart is jittered by up
   to 25 % of the interval. This is what keeps a multi-process/distributed
   deployment converged without a shared pub/sub channel and without restarts.
