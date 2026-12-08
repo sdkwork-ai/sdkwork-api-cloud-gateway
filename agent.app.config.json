@@ -187,12 +187,21 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.199",
+<<<<<<< HEAD
+    "currentVersion": "0.1.200",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.199"
+      "BETA": "0.1.200"
     },
     "notes": [
+      {
+        "version": "0.1.200",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.200",
+        "summary": "Makes the manual DNS-01 'issue certificate' step take effect immediately. The preparation pass claims a manual order with a 15-minute lease, parks it for the operator, and returned without dropping the lease; the release command recorded the operator's intent but the claim predicate skips a leased order, so the completion pass could not start until the lease lapsed — up to 15 minutes after the operator pressed the button, longer than the console's polling budget. The preparation pass now drops its own lease (fenced on the holder) when it parks, and the release command clears any lease still standing on a released order in CHALLENGE_PRESENTING, including one left by a preparation pass that died before parking. Completion, version storage, activation and the ZIP artifact then run on the next poll.",
+        "content": "Root cause in sdkwork-deployments: deploy_certificate_order carries a lease as the fence between workers, and claim_certificate_orders_repo only claims orders whose lease_expires_at is null or past. prepare_manual_presentation returned OrderFulfilment::Abandoned while still holding the lease from its own claim, and release_manual_order_for_certificate_repo set presentation_ready_at/next_attempt_at without touching the lease. The manual issuance integration suite had been hiding it by writing the lease expiry directly; it now asserts the preparation pass drops its lease, the release leaves no lease behind, and the very next worker pass stores the version and produces the ZIP artifact. Verification: 6/6 certificate_manual_dns01_postgres tests pass against PostgreSQL with no manual lease manipulation, printing the TXT record and the issued ZIP entries (cert.pem, chain.pem, root.pem, fullchain.pem, certificate.json, no private key)."
+      },
       {
         "version": "0.1.199",
         "channel": "BETA",
@@ -215,6 +224,28 @@
           "cloudrouter: enforce a risk rule's requests_per_minute on a minute window instead of the 24-hour window that divided it by 1440",
           "tool-cloudrouter: cap upstream error bodies at 64 KiB and reject streamed tool-call indexes above 64 so a hostile frame cannot size an allocation",
           "release: 0.1.198 is built from the sdkwork-agents and sdkwork-cloudrouter workspaces carrying these fixes; 0.1.197 stays addressable for rollback"
+=======
+    "currentVersion": "0.1.198",
+    "defaultChannel": "BETA",
+    "latest": {
+      "BETA": "0.1.198"
+    },
+    "notes": [
+      {
+        "version": "0.1.198",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.198",
+        "summary": "Rebuild release after an sdkwork-space pull that advanced ten sibling repositories (membership, cloudrouter, news, birdcoder2, appstore, account, database, iam, utils, web-framework). The gateway now embeds the membership angel program: qualification catalog, plan administration and qualification binding arrive as migration 0009 plus repository, route and portal surfaces, so production needs the one-shot --migrate-databases pass that follows this upgrade because MIGRATE_ON_START stays false there. Cloudrouter adds membership package plans and the token plan team console on the same plan graph, news redesigns its mini-program and mobile client, birdcoder2 adds markets search and the installed-skills page, and appstore aligns scope matching with the canonical permission code rules. The account, database, iam, utils and web-framework workspaces ship rustfmt-only passes, so their behavior is unchanged while the shared formatting gate stays green. The image is rebuilt from a fresh staging context with the mirrored SkillHub catalog regenerated from the current sdkwork-skills workspace. Switching from 0.1.197 to 0.1.198 keeps 0.1.197 addressable for rollback.",
+        "highlights": [
+          "membership: ship the angel membership program across service, routes, SDKs and portal, with the qualification catalog and plan-administration migration 0009",
+          "cloudrouter: add membership package plans and the token plan team console",
+          "news: redesign the news mini program and mobile client surfaces",
+          "birdcoder2: add markets search and the installed skills page",
+          "appstore: align scope matching with the canonical permission code rules",
+          "account, database, iam, utils, web-framework: rustfmt-only passes that keep the shared formatting gate green",
+          "release: fresh staging context, regenerated SkillHub catalog bundle and the rolled 0.1.197 image retained as the rollback target"
+>>>>>>> 793218b4ea82ec6e3034976f78023fb16913b10a
         ]
       },
       {
