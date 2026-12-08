@@ -187,12 +187,20 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.198",
+    "currentVersion": "0.1.199",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.198"
+      "BETA": "0.1.199"
     },
     "notes": [
+      {
+        "version": "0.1.199",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.199",
+        "summary": "Makes Let's Encrypt certificate issuance reachable end to end. The Deployments module resolved the caller's CA-account scope by literal permission comparison, so the platform administrator's IAM `*` grant counted as no grant: POST /app/v3/api/certificates answered 400 CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED on a tenant whose ACTIVE default account already existed, while the route gate (which honors the wildcard) let the request through. Scope resolution and platform account registration now read the principal through has_permission, and CreateCertificateRequest accepts an optional acmeAccountId so the console can pin an account, verified server-side for tenant, ACTIVE status, and owner kind before the certificate row is written. The container environment also gains the missing certificate wiring: the ACME profile and contact, a durable certificate master key provisioned in the gateway-secrets volume, and a durable certificate live root. The module's own SDKWORK_DEPLOY_ENVIRONMENT stays an explicit opt-in, because its production posture additionally requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade. Previously the module stayed on the Let's Encrypt staging directory, kept CA account keys in memory (a restart registered a new account), and could not store an issued certificate at all.",
+        "content": "Root cause in sdkwork-deployments: certificate_issuance_scope::issuance_scope_for_caller and create_acme_account compared permission codes with ==, so a principal carrying the literal `*` grant resolved to User scope and was told it owned no CA account. Both call sites now use DeployAppRequestContext::has_permission, which the ownership reach already used for the same reason. Explicit account selection is new: acmeAccountId on create is checked against tenant ownership, ACTIVE status, and the caller's right to spend a PLATFORM/ORGANIZATION/USER account (CERTIFICATE_ACME_ACCOUNT_INACTIVE / CERTIFICATE_ACME_ACCOUNT_FORBIDDEN), then pinned before the first order. Deployment wiring: SDKWORK_DEPLOY_ENVIRONMENT is exposed as GATEWAY_DEPLOY_ENVIRONMENT rather than forced from GATEWAY_ENVIRONMENT, because the module's production posture also requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade, none of which this deployment supplies; SDKWORK_DEPLOY_ACME_PROFILE is settable per environment so production orders from the public directory instead of staging; SDKWORK_DEPLOY_ACME_CONTACT_EMAIL names the CA contact; the entrypoint provisions a durable 32-byte certificate master key in the gateway-secrets volume (GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY) and SDKWORK_DEPLOY_CERT_LIVE_ROOT points at the durable data volume. The admin console (sdkwork-cloudrouter) gains a CA-account selector in the issue dialog and maps the backend's CERTIFICATE_* refusal codes to actionable copy instead of the generic 40001 message."
+      },
       {
         "version": "0.1.198",
         "channel": "BETA",

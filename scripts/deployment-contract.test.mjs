@@ -502,6 +502,35 @@ test('single-node containers provision the Payment key in the canonical secret m
   assert.match(entrypoint, /set -C/u);
 });
 
+test('single-node containers provision the Deployments certificate master key', () => {
+  const compose = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');
+  const bundleCompose = readFileSync(path.join(appRoot, 'docker-compose.bundle.yml'), 'utf8');
+  const entrypoint = readFileSync(path.join(appRoot, 'bin', 'container', 'entrypoint'), 'utf8');
+
+  for (const [name, contents] of [
+    ['docker-compose.yml', compose],
+    ['docker-compose.bundle.yml', bundleCompose],
+  ]) {
+    assert.match(
+      contents,
+      /SDKWORK_DEPLOY_CERTIFICATE_MASTER_KEY_FILE: \/run\/secrets\/sdkwork\/api-gateway\//u,
+      `${name} must mount the certificate master key from the canonical secret volume`,
+    );
+    assert.match(
+      contents,
+      /SDKWORK_API_CLOUD_GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY:/u,
+      `${name} must expose the provisioning switch`,
+    );
+    assert.match(
+      contents,
+      /SDKWORK_DEPLOY_ENVIRONMENT: \$\{GATEWAY_DEPLOY_ENVIRONMENT/u,
+      `${name} must expose the Deployments module environment as an explicit opt-in`,
+    );
+  }
+  assert.match(entrypoint, /SDKWORK_API_CLOUD_GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY/u);
+  assert.match(entrypoint, /provision_certificate_master_key/u);
+});
+
 test('containers provision the anonymous cashier token secret like the Payment key', () => {
   const entrypoint = readFileSync(path.join(appRoot, 'bin', 'container', 'entrypoint'), 'utf8');
   const repoCompose = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');

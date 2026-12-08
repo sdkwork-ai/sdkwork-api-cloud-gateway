@@ -179,6 +179,51 @@ provision_commerce_cashier_token_secret() {
   export SDKWORK_COMMERCE_CASHIER_TOKEN_SECRET
 }
 
+# The Deployments module seals issued certificate material and CA account
+# credentials with this key. Without it a production deployment cannot store a
+# certificate at all, and a non-production one silently keeps CA account keys in
+# memory (a restart then registers a new CA account and splits the CA's
+# rate-limit history). Same custody rule as the payment key: a 32-byte file in
+# the canonical secret mount, created once and never overwritten.
+provision_certificate_master_key() {
+  enabled=${SDKWORK_API_CLOUD_GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY:-false}
+  case "$enabled" in
+    true) ;;
+    false) return 0 ;;
+    *)
+      echo "SDKWORK_API_CLOUD_GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY must be true or false" >&2
+      exit 2
+      ;;
+  esac
+
+  key_file=${SDKWORK_DEPLOY_CERTIFICATE_MASTER_KEY_FILE:-}
+  case "$key_file" in
+    /run/secrets/sdkwork/api-gateway/*) ;;
+    *)
+      echo "certificate master key provisioning requires a path under /run/secrets/sdkwork/api-gateway" >&2
+      exit 1
+      ;;
+  esac
+
+  key_directory=${key_file%/*}
+  mkdir -p "$key_directory"
+  if [ ! -e "$key_file" ]; then
+    # noclobber makes concurrent single-host starts race safely: only one
+    # process creates the durable key and no process overwrites an existing key.
+    if ! (umask 077; set -C; dd if=/dev/urandom bs=32 count=1 status=none > "$key_file") 2>/dev/null; then
+      [ -s "$key_file" ] || {
+        echo "failed to provision the certificate master key" >&2
+        exit 1
+      }
+    fi
+  fi
+
+  [ -s "$key_file" ] || {
+    echo "certificate master key is empty" >&2
+    exit 1
+  }
+}
+
 provision_iam_signing_master_secret() {
   enabled=${SDKWORK_API_CLOUD_GATEWAY_PROVISION_IAM_SIGNING_MASTER_SECRET:-false}
   case "$enabled" in
@@ -239,6 +284,7 @@ load_iam_signing_master_secret() {
 provision_postgres_trust_bundle
 # Container images do not embed sdkwork-webserver; do not load WebServer secrets.
 provision_payment_credential_key
+provision_certificate_master_key
 provision_commerce_cashier_token_secret
 provision_iam_signing_master_secret
 load_iam_signing_master_secret

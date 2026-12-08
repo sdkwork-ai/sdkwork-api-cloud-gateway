@@ -239,6 +239,28 @@ x-gateway-common: &gateway-common
     IMAGE_DRIVE_OBJECT_STORE_ROOT: /var/lib/sdkwork/api-gateway/image-drive-objects
     VOICE_DRIVE_OBJECT_STORE_ROOT: /var/lib/sdkwork/api-gateway/voice-drive-objects
     SDKWORK_DEPLOY_SANDBOX_ROOT: /var/lib/sdkwork/api-gateway/deploy-sandbox
+    # Deployments module scope (pass-through only). Turning it on makes the
+    # module fail closed on production requirements it does not currently
+    # receive — SDKWORK_DEPLOY_SECRET_ENCRYPTION_KEY, a Snowflake database node
+    # lease, the Web runtime facade — so an operator enables it only together
+    # with that full set. Certificate custody and the ACME directory are
+    # configured below and do not depend on this switch.
+    SDKWORK_DEPLOY_ENVIRONMENT: ${GATEWAY_DEPLOY_ENVIRONMENT:-}
+    # ACME directory. The module's own default is staging in every environment;
+    # a deployment that means to issue publicly trusted certificates must say
+    # `production` here.
+    SDKWORK_DEPLOY_ACME_PROFILE: ${GATEWAY_DEPLOY_ACME_PROFILE:-}
+    # Contact address the CA sends expiry notices to. Required once the module
+    # runs in a production-like environment.
+    SDKWORK_DEPLOY_ACME_CONTACT_EMAIL: ${GATEWAY_DEPLOY_ACME_CONTACT_EMAIL:-}
+    # Certificate material custody (issued keys and CA account credentials at
+    # rest). Single-node compositions provision one durable key in the canonical
+    # secret mount; multi-replica deployments must set provisioning false and
+    # mount the same operator/KMS-managed key.
+    SDKWORK_DEPLOY_CERTIFICATE_MASTER_KEY_FILE: /run/secrets/sdkwork/api-gateway/deploy-certificate-master.key
+    SDKWORK_API_CLOUD_GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY: ${GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY:-true}
+    # The live certificate directory must outlive a container replacement.
+    SDKWORK_DEPLOY_CERT_LIVE_ROOT: /var/lib/sdkwork/api-gateway/deploy-certificates
     # Payment credential master key: multi-replica deployments MUST set
     # GATEWAY_PROVISION_PAYMENT_CREDENTIAL_KEY=false and mount an
     # operator/KMS-managed key (the first boot provisions it once).
