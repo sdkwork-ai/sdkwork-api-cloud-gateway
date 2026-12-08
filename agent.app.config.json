@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.197",
+    "currentVersion": "0.1.198",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.197"
+      "BETA": "0.1.198"
     },
     "notes": [
       {
-        "version": "0.1.197",
+        "version": "0.1.198",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.198",
+        "summary": "Rebuild release after an sdkwork-space pull that advanced ten sibling repositories (membership, cloudrouter, news, birdcoder2, appstore, account, database, iam, utils, web-framework). The gateway now embeds the membership angel program: qualification catalog, plan administration and qualification binding arrive as migration 0009 plus repository, route and portal surfaces, so production needs the one-shot --migrate-databases pass that follows this upgrade because MIGRATE_ON_START stays false there. Cloudrouter adds membership package plans and the token plan team console on the same plan graph, news redesigns its mini-program and mobile client, birdcoder2 adds markets search and the installed-skills page, and appstore aligns scope matching with the canonical permission code rules. The account, database, iam, utils and web-framework workspaces ship rustfmt-only passes, so their behavior is unchanged while the shared formatting gate stays green. The image is rebuilt from a fresh staging context with the mirrored SkillHub catalog regenerated from the current sdkwork-skills workspace. Switching from 0.1.197 to 0.1.198 keeps 0.1.197 addressable for rollback.",
+        "highlights": [
+          "membership: ship the angel membership program across service, routes, SDKs and portal, with the qualification catalog and plan-administration migration 0009",
+          "cloudrouter: add membership package plans and the token plan team console",
+          "news: redesign the news mini program and mobile client surfaces",
+          "birdcoder2: add markets search and the installed skills page",
+          "appstore: align scope matching with the canonical permission code rules",
+          "account, database, iam, utils, web-framework: rustfmt-only passes that keep the shared formatting gate green",
+          "release: fresh staging context, regenerated SkillHub catalog bundle and the rolled 0.1.197 image retained as the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.197",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.197",
         "summary": "Full-rebuild release after an sdkwork-space pull that advanced nine sibling repositories (agents, iam, web-framework, company, memory, order, plugins, skills, ui). The 0.1.196 tag was retired before it served traffic: it was built while sdkwork-agents still sat eight commits behind origin/main, so it shipped an agents database manifest that predated migrations 0017-0019 and its startup drift gate refused the already-migrated production schema. 0.1.197 builds from the fast-forwarded agents main, so the shipped manifest matches the canonical Agents schema, and it carries the iam 0066/0067 migrations that the same pull introduced. It also adds the configurable platform web rate-limiting stage: the framework pipeline bucket (one fixed window per tenant|credential|anonymous + path key, applied before any handler runs) is now resolved from [traffic] webRateLimitMaxRequests/webRateLimitWindowSeconds instead of the framework's hard 120 requests per 60 s production default, which rejected honest batch writes and two-per-second pollers with 429. Staging and production resolve 600 requests / 60 s, 0 disables the stage, and manifest-declared rate-limit tiers keep their own contract. Switching from 0.1.195 to 0.1.197 keeps 0.1.195 addressable for rollback.",
         "highlights": [
