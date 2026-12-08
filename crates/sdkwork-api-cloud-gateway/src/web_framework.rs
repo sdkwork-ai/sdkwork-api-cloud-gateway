@@ -82,15 +82,12 @@ pub(crate) fn attach_vendor_credential_bridge(
 
 /// Builds the platform CORS settings contribution.
 pub(crate) fn gateway_cors_policy(config: &GatewayRuntimeConfig) -> CorsPolicy {
-    let mut policy = if matches!(
-        config
-            .service
-            .environment
-            .trim()
-            .to_ascii_lowercase()
-            .as_str(),
+    let environment = config.service.environment.trim().to_ascii_lowercase();
+    let development_like = matches!(
+        environment.as_str(),
         "dev" | "development" | "test" | "testing" | "local"
-    ) {
+    );
+    let mut policy = if development_like {
         CorsPolicy::development_private_network()
     } else {
         CorsPolicy::default()
@@ -99,6 +96,54 @@ pub(crate) fn gateway_cors_policy(config: &GatewayRuntimeConfig) -> CorsPolicy {
         if !policy.allowed_origins.contains(origin) {
             policy.allowed_origins.push(origin.clone());
         }
+    }
+    for method in &config.cors.allowed_methods {
+        if let Ok(method) = method.trim().parse::<axum::http::Method>() {
+            if !policy.allowed_methods.contains(&method) {
+                policy.allowed_methods.push(method);
+            }
+        }
+    }
+    // The complete response contract is configurable from the deployment file
+    // exactly like the stored layer: additions merge onto the framework
+    // defaults, and a production profile never accepts the `*` header wildcard.
+    for (key, target) in [
+        ("cors.allowedHeaders", &mut policy.allowed_headers),
+        ("cors.exposeHeaders", &mut policy.expose_headers),
+    ] {
+        let source = if key == "cors.allowedHeaders" {
+            &config.cors.allowed_headers
+        } else {
+            &config.cors.expose_headers
+        };
+        for header in source {
+            let header = header.trim();
+            if header.is_empty() {
+                continue;
+            }
+            if header == "*" && !development_like {
+                tracing::warn!(
+                    config_key = key,
+                    "ignoring '*' header from a production CORS profile; declare explicit headers"
+                );
+                continue;
+            }
+            if !target
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(header))
+            {
+                target.push(header.to_owned());
+            }
+        }
+    }
+    if let Some(max_age) = config.cors.max_age_seconds {
+        policy.max_age = Some(max_age.min(86_400));
+    }
+    if let Some(allow_credentials) = config.cors.allow_credentials {
+        policy.allow_credentials = allow_credentials;
+    }
+    if config.cors.allow_private_network {
+        policy.allow_private_network = true;
     }
     policy = policy.with_registered_sdkwork_client_origins();
     // The registered console host pattern is validated by the config layer, so a
@@ -218,6 +263,40 @@ mod tests {
         policy
             .validate_origin_value("https://api.sdkwork.com")
             .expect("configured production origin");
+    }
+
+    #[test]
+    fn config_file_carries_the_complete_cors_contract() {
+        let config = GatewayRuntimeConfig {
+            service: GatewayServiceConfig {
+                name: "sdkwork-api-cloud-gateway".to_owned(),
+                environment: "production".to_owned(),
+            },
+            cors: CorsConfig {
+                allow_any_origin: false,
+                allowed_origins: vec!["https://api.sdkwork.com".to_owned()],
+                allowed_methods: vec!["PATCH".to_owned()],
+                allowed_headers: vec!["x-partner".to_owned(), "*".to_owned()],
+                expose_headers: vec!["x-trace-id".to_owned()],
+                max_age_seconds: Some(7200),
+                allow_credentials: Some(false),
+                allow_private_network: true,
+                ..CorsConfig::default()
+            },
+            ..GatewayRuntimeConfig::default()
+        };
+        let policy = gateway_cors_policy(&config);
+        assert!(policy.allowed_methods.contains(&axum::http::Method::PATCH));
+        assert!(policy
+            .allowed_headers
+            .iter()
+            .any(|header| header.eq_ignore_ascii_case("x-partner")));
+        // The production profile drops the development wildcard.
+        assert!(!policy.allowed_headers.iter().any(|header| header == "*"));
+        assert!(policy.expose_headers.contains(&"x-trace-id".to_owned()));
+        assert_eq!(Some(7200), policy.max_age);
+        assert!(!policy.allow_credentials);
+        assert!(policy.allow_private_network);
     }
 
     #[tokio::test]

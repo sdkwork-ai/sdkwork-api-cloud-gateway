@@ -295,6 +295,28 @@ pub struct CorsConfig {
     /// widened to an unrelated domain. `None` keeps exact matching only.
     #[serde(default)]
     pub registered_subdomain_hosts: Option<RegisteredSubdomainHosts>,
+    /// Additional request methods the preflight accepts (merged onto the
+    /// framework default methods).
+    #[serde(default)]
+    pub allowed_methods: Vec<String>,
+    /// Additional request headers the preflight accepts (merged onto the
+    /// framework credential/protocol allowlist). `*` is a development wildcard
+    /// and is dropped in a production profile.
+    #[serde(default)]
+    pub allowed_headers: Vec<String>,
+    /// Additional response headers exposed through
+    /// `Access-Control-Expose-Headers`.
+    #[serde(default)]
+    pub expose_headers: Vec<String>,
+    /// `Access-Control-Max-Age` in seconds; `None` keeps the framework default.
+    #[serde(default)]
+    pub max_age_seconds: Option<u64>,
+    /// Overrides the floor's credential flag; `None` keeps the framework value.
+    #[serde(default)]
+    pub allow_credentials: Option<bool>,
+    /// Enables Private Network Access preflight handling.
+    #[serde(default)]
+    pub allow_private_network: bool,
     /// Admin-managed (dynamic) CORS policy refresh settings.
     ///
     /// The platform edge reads the `framework_cors_policy` row for this
@@ -1317,6 +1339,12 @@ impl Default for CorsConfig {
             allowed_origins: Vec::new(),
             registered_console_hosts: None,
             registered_subdomain_hosts: None,
+            allowed_methods: Vec::new(),
+            allowed_headers: Vec::new(),
+            expose_headers: Vec::new(),
+            max_age_seconds: None,
+            allow_credentials: None,
+            allow_private_network: false,
             dynamic: CorsDynamicConfig::default(),
         }
     }

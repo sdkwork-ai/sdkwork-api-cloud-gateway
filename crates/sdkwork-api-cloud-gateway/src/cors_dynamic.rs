@@ -98,7 +98,10 @@ impl CorsPolicyScope {
             environment_aliases.push(environment.clone());
         }
         let pipeline_label = policy_environment_label(environment.as_str());
-        if !environment_aliases.iter().any(|value| value == pipeline_label) {
+        if !environment_aliases
+            .iter()
+            .any(|value| value == pipeline_label)
+        {
             environment_aliases.push(pipeline_label.to_owned());
         }
         Self {
@@ -396,8 +399,7 @@ impl GatewayCorsPolicy {
                         loop {
                             match listener.recv().await {
                                 Ok(_notification) => {
-                                    if let Err(error) =
-                                        policy.refresh_from_db(&pool, &scope).await
+                                    if let Err(error) = policy.refresh_from_db(&pool, &scope).await
                                     {
                                         warn!(
                                             target: "sdkwork.api.cloud_gateway",
@@ -544,7 +546,10 @@ fn build_snapshot(
                 );
                 continue;
             }
-            if !target.iter().any(|known| known.eq_ignore_ascii_case(&header)) {
+            if !target
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(&header))
+            {
                 target.push(header);
                 has_overrides = true;
             }

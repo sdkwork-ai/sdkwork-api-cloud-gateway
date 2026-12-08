@@ -139,6 +139,11 @@ writer), one row per `(tenant_id, environment)`:
 | `environment` | canonical lifecycle label (`production`/`staging`/`demo`/`test`/`development`); the framework labels `prod`/`test`/`dev` stay read aliases |
 | `allow_all_origins` | boolean; ignored in production-like environments |
 | `allowed_origins` | JSON array of exact origins and/or host wildcards |
+| `allowed_methods` | JSON array merged onto the framework method allowlist |
+| `allowed_headers` | JSON array merged onto the credential/protocol header allowlist |
+| `expose_headers` | JSON array written as `Access-Control-Expose-Headers` |
+| `max_age_seconds` | `Access-Control-Max-Age` (`0..=86400`, `NULL` = framework default) |
+| `allow_private_network` | Private Network Access preflight |
 | `allow_credentials` | boolean, applied to the pipeline and header writer |
 | `version` | change signal; the upsert increments it |
 
