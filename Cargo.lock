@@ -11485,6 +11485,8 @@ dependencies = [
  "quick-xml 0.41.0",
  "rand_core 0.6.4",
  "reqwest 0.13.1",
+ "ring",
+ "rsa",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
@@ -11930,6 +11932,7 @@ dependencies = [
 name = "sdkwork-intelligence-agents-service"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.8.9",
  "chrono",
  "chrono-tz",
@@ -11963,6 +11966,7 @@ dependencies = [
  "sdkwork-iam-context-service",
  "sdkwork-intelligence-prompts-ai-contract",
  "sdkwork-utils-rust",
+ "sdkwork-web-bootstrap",
  "sdkwork-web-core",
  "serde",
  "serde_json",

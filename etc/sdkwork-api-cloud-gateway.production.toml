@@ -105,6 +105,15 @@ inspectJsonBody = true
 rateLimitEnabled = true
 compatXRateLimitHeaders = true
 globalMaxInFlight = 4096
+# Platform Web Framework pipeline rate limit. It is a separate stage from the
+# token-bucket rules below: one fixed window per `tenant|credential|anonymous`
+# + path key, applied before any handler runs, and it is the binding limit for
+# most surfaces. The framework's own production default (120 requests / 60 s ≈
+# 2 rps per path) rejects a batch write or a two-per-second poller, and it is
+# not visible in this file, so the gateway resolves it from here instead.
+# 0 disables the stage for routes that declare no rate-limit tier.
+webRateLimitMaxRequests = 600
+webRateLimitWindowSeconds = 60
 rateLimits = [
   # Buyer cart writes: add/update/delete mutate buyer-owned rows, so a scripted
   # client gets a strict per-IP budget instead of the wide default.

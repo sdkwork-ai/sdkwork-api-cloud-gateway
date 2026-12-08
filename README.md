@@ -90,6 +90,8 @@ Environment overrides are then applied:
 - `SDKWORK_API_CLOUD_GATEWAY_SECURITY_HEADERS_ENABLED`
 - `SDKWORK_API_CLOUD_GATEWAY_ALLOWED_HOSTS`
 - `SDKWORK_API_CLOUD_GATEWAY_RATE_LIMIT_ENABLED`
+- `SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_MAX_REQUESTS`
+- `SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_WINDOW_SECONDS`
 - `SDKWORK_API_CLOUD_GATEWAY_POLICY_ENABLED`
 - `SDKWORK_API_CLOUD_GATEWAY_POLICY_DRY_RUN`
 - `SDKWORK_API_CLOUD_GATEWAY_DIAGNOSTICS_ENABLED`
@@ -279,6 +281,19 @@ the socket peer, honouring `X-Forwarded-For` / `X-Real-IP` only when that peer i
 `[security].trustedProxyCidrs`; an east-west registry call therefore keeps its own bucket instead of
 sharing one `unknown` bucket with every uninspectable client. These stores are process-local and
 intended as Phase 1 defaults; shared Redis-backed policy state belongs in a later deployment phase.
+
+Those token buckets are **not** the binding limit for ordinary traffic. The platform Web Framework
+runs its own pipeline rate-limit stage before any handler: one fixed window per
+`tenant|credential|anonymous` + path key (authenticated requests consume both the credential-scoped
+and the tenant-scoped bucket). Its production posture hard-codes 120 requests per 60 s, which is
+invisible in this configuration file and cannot be tuned from it, so the gateway resolves that
+policy itself from `traffic.webRateLimitMaxRequests` / `traffic.webRateLimitWindowSeconds`
+(default 600 requests per 60 s; `0` disables the stage for routes that declare no rate-limit tier).
+Routes that declare a manifest rate-limit tier keep the framework tier table — `auth_critical`
+stays at 10 requests per 60 s — because a tier is an explicit per-route abuse contract. The stage
+is skipped for `/healthz`, `/readyz`, `/livez`, `/metrics`, `/favicon.ico`, CORS preflight, and it
+is disabled entirely in `development`/`test`/`demo`. Rejections are `429` with
+`code 42901`, `failedStage: "rate-limit"`, and `Retry-After` set to the window.
 
 Policy governance is configured through `[policy]`. Empty `rules = []` is a no-op. Each rule can
 match `matchServiceId` and/or `matchPathPrefix`, then enforce `allowedMethods` or a stricter

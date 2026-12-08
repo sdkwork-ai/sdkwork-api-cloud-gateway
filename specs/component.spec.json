@@ -4862,6 +4862,24 @@
           }
         ]
       },
+      "webFrameworkRateLimit": {
+        "description": "Platform Web Framework pipeline rate-limit stage: one fixed window per tenant|credential|anonymous + path key, applied before any handler runs. The framework's own production default is 120 requests per 60 s and is not configurable, so the gateway resolves the policy itself from source configuration.",
+        "maxRequestsField": "traffic.webRateLimitMaxRequests",
+        "windowSecondsField": "traffic.webRateLimitWindowSeconds",
+        "defaults": {
+          "maxRequests": 600,
+          "windowSeconds": 60
+        },
+        "disableValue": 0,
+        "manifestTierField": "x-sdkwork-rate-limit-tier",
+        "enforcedEnvironments": [
+          "staging",
+          "production"
+        ],
+        "rejectStatus": 429,
+        "resultCode": 42901,
+        "failedStage": "rate-limit"
+      },
       "concurrencyLimit": {
         "globalField": "traffic.globalMaxInFlight",
         "rulesField": "traffic.concurrencyLimits",

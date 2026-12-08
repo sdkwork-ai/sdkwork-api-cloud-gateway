@@ -1261,3 +1261,75 @@ fn request_timeout_parses_from_toml_and_env_and_is_bounded() {
     )
     .is_err());
 }
+
+/// The platform Web Framework pipeline rate limit is not visible in this
+/// configuration file unless the gateway declares it, and its dependency
+/// default (120 requests / 60 s per tenant|credential|anonymous + path) rejects
+/// ordinary batch and polling traffic. The gateway owns the raised default.
+#[test]
+fn web_rate_limit_defaults_are_raised_and_configurable() {
+    let config = GatewayRuntimeConfig::default();
+    assert_eq!(600, config.traffic.web_rate_limit_max_requests);
+    assert_eq!(60, config.traffic.web_rate_limit_window_seconds);
+
+    let parsed = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [traffic]
+        rateLimitEnabled = true
+        webRateLimitMaxRequests = 1500
+        webRateLimitWindowSeconds = 30
+    "#,
+    )
+    .expect("traffic web rate limit config parses");
+    assert_eq!(1500, parsed.traffic.web_rate_limit_max_requests);
+    assert_eq!(30, parsed.traffic.web_rate_limit_window_seconds);
+}
+
+#[test]
+fn web_rate_limit_accepts_environment_overrides() {
+    let env = HashMap::from([
+        (
+            "SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_MAX_REQUESTS".to_string(),
+            "2400".to_string(),
+        ),
+        (
+            "SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_WINDOW_SECONDS".to_string(),
+            "120".to_string(),
+        ),
+    ]);
+    let config = GatewayRuntimeConfig::default()
+        .with_env_overrides(&env)
+        .expect("env override");
+    assert_eq!(2400, config.traffic.web_rate_limit_max_requests);
+    assert_eq!(120, config.traffic.web_rate_limit_window_seconds);
+
+    let invalid = HashMap::from([(
+        "SDKWORK_API_CLOUD_GATEWAY_WEB_RATE_LIMIT_MAX_REQUESTS".to_string(),
+        "many".to_string(),
+    )]);
+    assert!(GatewayRuntimeConfig::default()
+        .with_env_overrides(&invalid)
+        .is_err());
+}
+
+#[test]
+fn web_rate_limit_zero_disables_and_a_zero_window_is_rejected() {
+    // `0` requests is a deliberate "switch the stage off" value for routes that
+    // declare no tier, so it must parse.
+    let disabled = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [traffic]
+        webRateLimitMaxRequests = 0
+    "#,
+    )
+    .expect("zero disables the stage");
+    assert_eq!(0, disabled.traffic.web_rate_limit_max_requests);
+
+    assert!(GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [traffic]
+        webRateLimitWindowSeconds = 0
+    "#,
+    )
+    .is_err());
+}
