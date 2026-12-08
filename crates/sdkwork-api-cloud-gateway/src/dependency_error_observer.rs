@@ -102,6 +102,11 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
             );
             // Never hand the client an empty body where a real one was: state the
             // transport failure explicitly instead.
+            let mut parts = parts;
+            // The replacement body has its own length; the buffered response's
+            // `content-length` no longer describes it.
+            parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+            parts.headers.remove(axum::http::header::CONTENT_ENCODING);
             return Response::from_parts(
                 parts,
                 Body::from(
@@ -186,6 +191,16 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
         }
     };
 
+    // The observed body is replayed byte for byte unless `restore_provider_reason`
+    // rewrote the envelope. A rewrite changes the length, so the original
+    // `content-length` (and any `content-encoding`) must be dropped with it —
+    // keeping them makes the client read a truncated body or fail on framing,
+    // which is exactly the detail this middleware exists to preserve.
+    let mut parts = parts;
+    if translated.is_some() {
+        parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+        parts.headers.remove(axum::http::header::CONTENT_ENCODING);
+    }
     Response::from_parts(
         parts,
         Body::from(translated.unwrap_or_else(|| bytes.to_vec())),

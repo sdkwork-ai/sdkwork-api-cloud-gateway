@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.197",
+    "currentVersion": "0.1.198",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.197"
+      "BETA": "0.1.198"
     },
     "notes": [
       {
-        "version": "0.1.197",
+        "version": "0.1.198",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.198",
+        "summary": "Fixes the agent turn path where an OpenAI-compatible provider rejected the whole request because SDKWork tool names use a dotted vocabulary (mcp__generations__image.create) while the provider accepts only [A-Za-z0-9_-]. Every turn carrying such a tool failed with provider 400, the failure was reported as a 503 Service unavailable, and clients kept retrying it. Three changes close the chain. (1) The agents turn executor now projects toolkit names onto a per-turn, reversible provider-safe alias (sanitized alphabet, 64-character ceiling, deterministic collision suffixes) and resolves the returned tool_calls back to the real toolkit entry, so tools execute normally and audit rows keep toolkit ids. (2) The provider error class now reaches the HTTP boundary instead of collapsing into 503: a provider 400/422 answers 400 with retryable=false, a 429 answers 429 with retryable=true, and only real upstream faults stay 503. (3) The cloud router invocation limiter no longer reports an infrastructure failure as a quota breach: a Redis error (MISCONF, NOSCRIPT, timeout) degrades to the local per-node window with a warning and the cloudrouter_rate_limit_redis_degraded gauge, where previously any store error returned 429 'gateway invocation rate limit exceeded' — the exact 429 production produced eight seconds after the failed turn, while the caller's busiest second in 24 hours held four requests against a 20 rps / burst 40 quota. A risk rule's requests_per_minute also stops being folded into the daily window (it silently shrank a per-minute allowance by 1440x). Hardening in the same build: upstream error bodies are capped at 64 KiB and streamed tool-call indexes above 64 are ignored, closing a remote memory-exhaustion path; provider failures no longer put the supplier's raw body, request id or account-pool remediation text in the user-visible problem detail. Switching from 0.1.197 to 0.1.198 keeps 0.1.197 addressable for rollback.",
+        "highlights": [
+          "agents: project toolkit tool names onto a reversible provider-safe alias per turn and resolve returned tool_calls back to the toolkit id (fixes provider 400 on every tool-carrying turn)",
+          "agents: keep the failure class through the turn output so provider 400/422 answers 400 retryable=false and 429 answers 429 retryable=true instead of a 503 that clients retry forever",
+          "agents: sanitize user-visible provider failures (supplier request id, account-pool remediation text and raw upstream body stay in the operator log)",
+          "cloudrouter: degrade to the local per-node limiter when the Redis rate-limit store fails instead of answering 429 (production emitted a false 429 while the quota bucket was at 4 rps of 40 burst)",
+          "cloudrouter: enforce a risk rule's requests_per_minute on a minute window instead of the 24-hour window that divided it by 1440",
+          "tool-cloudrouter: cap upstream error bodies at 64 KiB and reject streamed tool-call indexes above 64 so a hostile frame cannot size an allocation",
+          "release: 0.1.198 is built from the sdkwork-agents and sdkwork-cloudrouter workspaces carrying these fixes; 0.1.197 stays addressable for rollback"
+        ]
+      },
+      {
+        "version": "0.1.197",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.197",
         "summary": "Full-rebuild release after an sdkwork-space pull that advanced nine sibling repositories (agents, iam, web-framework, company, memory, order, plugins, skills, ui). The 0.1.196 tag was retired before it served traffic: it was built while sdkwork-agents still sat eight commits behind origin/main, so it shipped an agents database manifest that predated migrations 0017-0019 and its startup drift gate refused the already-migrated production schema. 0.1.197 builds from the fast-forwarded agents main, so the shipped manifest matches the canonical Agents schema, and it carries the iam 0066/0067 migrations that the same pull introduced. It also adds the configurable platform web rate-limiting stage: the framework pipeline bucket (one fixed window per tenant|credential|anonymous + path key, applied before any handler runs) is now resolved from [traffic] webRateLimitMaxRequests/webRateLimitWindowSeconds instead of the framework's hard 120 requests per 60 s production default, which rejected honest batch writes and two-per-second pollers with 429. Staging and production resolve 600 requests / 60 s, 0 disables the stage, and manifest-declared rate-limit tiers keep their own contract. Switching from 0.1.195 to 0.1.197 keeps 0.1.195 addressable for rollback.",
         "highlights": [
