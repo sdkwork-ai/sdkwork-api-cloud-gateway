@@ -187,12 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.203",
+    "currentVersion": "0.1.204",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.203"
+      "BETA": "0.1.204"
     },
     "notes": [
+      {
+        "version": "0.1.204",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.204",
+        "summary": "Hardens the container and systemd deployment surface on top of the wildcard-only certificate planning and the restored settings migration headers, and refreshes cloudrouter, knowledgebase, deployments and settings to their current heads.",
+        "content": "This tag carries the whole 0.1.203 wildcard-only planning change (a wildcard order plans exactly the requested identifier, so a manual DNS-01 wildcard publishes one TXT value instead of two) together with the sdkwork-settings CORS migration repair that makes the module checksums match the production history again. On top of that it adds the deployment hardening pass: an explicit --seed-databases operator mode that stays ledger-guarded and evaluates locale/profile selection, a loopback-only CORS debug exception (SDKWORK_CORS_LOCAL_DEBUG_ORIGINS) that accepts exact http(s) localhost/127.0.0.1/[::1] origins with an explicit port and is rejected in every environment when malformed, plus container entrypoint, systemd unit, compose and env-template updates for the same surface. sdkwork-settings persists the platform CORS policy with repair migration 0003, cloudrouter and deployments restrict wildcard certificates to subdomains only and add the read-only DNS check for manual orders, and knowledgebase publishes WeChat articles through a typed outcome while wiring the agent writing actions into editor, notes and publish. The CORS migrations 0001-0003 and the cloudrouter 0069 and knowledgebase 0008 heads are byte-identical to the applied production ledger, and this release adds no new migration, so the post-upgrade --migrate-databases pass converges without schema change. 0.1.198 stays addressable for rollback.",
+        "highlights": [
+          "cors: accept an exact loopback debug origin list without widening the production-like posture, and reject malformed entries at startup in every environment",
+          "database: add the explicit --seed-databases operator mode, ledger-guarded and independent from the serve path",
+          "deployments: a wildcard certificate covers subdomains only, plus a read-only DNS check while a manual DNS-01 order is parked",
+          "settings: persist the platform CORS policy with repair migration 0003 and publish change notifications",
+          "knowledgebase: publish WeChat articles through a typed outcome and wire the agent writing actions into editor, notes and publish",
+          "release: fresh staging context, regenerated SkillHub catalog bundle and the running 0.1.198 image retained as the rollback target"
+        ]
+      },
       {
         "version": "0.1.203",
         "channel": "BETA",
@@ -203,7 +219,6 @@
       {
         "version": "0.1.202",
         "channel": "BETA",
-        "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.202",
         "summary": "A wildcard certificate request now plans exactly the requested identifier. '*.example.com' no longer silently adds 'example.com', so a manual DNS-01 wildcard order publishes one TXT value instead of two.",
         "content": "plan_certificate_identifiers added every wildcard's apex as a second SAN. The intent was convenience (a wildcard SAN does not cover the bare domain), but the effect was that one requested name became two identifiers, two CA authorizations, and two TXT values at the same _acme-challenge owner — which the console then had to explain, and which reads as a duplicate record. The plan is now exactly the identifiers the caller named: '*.birdcoder.com' is one identifier and one TXT record, and a certificate for 'birdcoder.com' is requested separately. A caller that explicitly names both still gets both (each needs its own verified claim). Verification: the manual DNS-01 integration suite adds a wildcard-only case asserting one identifier and one TXT owner, and the contract planner tests assert the apex is never added implicitly."
@@ -211,7 +226,6 @@
       {
         "version": "0.1.201",
         "channel": "BETA",
-        "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.201",
         "summary": "Adds a read-only DNS check for manual certificate orders. POST /app/v3/api/certificates/{id}/challenge/check reports whether each TXT value is visible and returns the resolver evidence, without releasing the order or asking the CA to validate — so the console can offer a repeatable 'check my DNS' action next to the one-shot issue command.",
         "content": "The Deployments module's release step already ran the DNS self-check before handing an order to the CA, but it was only reachable as part of that release: an operator whose record had not propagated could only retry the release, which re-checks and records. The new check operation uses the same CertificatePresentationInspectorPort, answers per TXT value with the resolver reports, records nothing, and does not touch the order lease or state. Wildcard orders report both the wildcard and apex values even though they share one _acme-challenge owner, which is what the console now explains. Verification: the manual DNS-01 integration suite grows a case proving a hidden record checks as not-visible without releasing, a visible one checks as visible without releasing, and only the release command starts validation; 7/7 pass."
@@ -219,7 +233,6 @@
       {
         "version": "0.1.200",
         "channel": "BETA",
-        "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.200",
         "summary": "Makes the manual DNS-01 'issue certificate' step take effect immediately. The preparation pass claims a manual order with a 15-minute lease, parks it for the operator, and returned without dropping the lease; the release command recorded the operator's intent but the claim predicate skips a leased order, so the completion pass could not start until the lease lapsed — up to 15 minutes after the operator pressed the button, longer than the console's polling budget. The preparation pass now drops its own lease (fenced on the holder) when it parks, and the release command clears any lease still standing on a released order in CHALLENGE_PRESENTING, including one left by a preparation pass that died before parking. Completion, version storage, activation and the ZIP artifact then run on the next poll.",
         "content": "Root cause in sdkwork-deployments: deploy_certificate_order carries a lease as the fence between workers, and claim_certificate_orders_repo only claims orders whose lease_expires_at is null or past. prepare_manual_presentation returned OrderFulfilment::Abandoned while still holding the lease from its own claim, and release_manual_order_for_certificate_repo set presentation_ready_at/next_attempt_at without touching the lease. The manual issuance integration suite had been hiding it by writing the lease expiry directly; it now asserts the preparation pass drops its lease, the release leaves no lease behind, and the very next worker pass stores the version and produces the ZIP artifact. Verification: 6/6 certificate_manual_dns01_postgres tests pass against PostgreSQL with no manual lease manipulation, printing the TXT record and the issued ZIP entries (cert.pem, chain.pem, root.pem, fullchain.pem, certificate.json, no private key)."
@@ -227,7 +240,6 @@
       {
         "version": "0.1.199",
         "channel": "BETA",
-        "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.199",
         "summary": "Makes Let's Encrypt certificate issuance reachable end to end. The Deployments module resolved the caller's CA-account scope by literal permission comparison, so the platform administrator's IAM `*` grant counted as no grant: POST /app/v3/api/certificates answered 400 CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED on a tenant whose ACTIVE default account already existed, while the route gate (which honors the wildcard) let the request through. Scope resolution and platform account registration now read the principal through has_permission, and CreateCertificateRequest accepts an optional acmeAccountId so the console can pin an account, verified server-side for tenant, ACTIVE status, and owner kind before the certificate row is written. The container environment also gains the missing certificate wiring: the ACME profile and contact, a durable certificate master key provisioned in the gateway-secrets volume, and a durable certificate live root. The module's own SDKWORK_DEPLOY_ENVIRONMENT stays an explicit opt-in, because its production posture additionally requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade. Previously the module stayed on the Let's Encrypt staging directory, kept CA account keys in memory (a restart registered a new account), and could not store an issued certificate at all.",
         "content": "Root cause in sdkwork-deployments: certificate_issuance_scope::issuance_scope_for_caller and create_acme_account compared permission codes with ==, so a principal carrying the literal `*` grant resolved to User scope and was told it owned no CA account. Both call sites now use DeployAppRequestContext::has_permission, which the ownership reach already used for the same reason. Explicit account selection is new: acmeAccountId on create is checked against tenant ownership, ACTIVE status, and the caller's right to spend a PLATFORM/ORGANIZATION/USER account (CERTIFICATE_ACME_ACCOUNT_INACTIVE / CERTIFICATE_ACME_ACCOUNT_FORBIDDEN), then pinned before the first order. Deployment wiring: SDKWORK_DEPLOY_ENVIRONMENT is exposed as GATEWAY_DEPLOY_ENVIRONMENT rather than forced from GATEWAY_ENVIRONMENT, because the module's production posture also requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade, none of which this deployment supplies; SDKWORK_DEPLOY_ACME_PROFILE is settable per environment so production orders from the public directory instead of staging; SDKWORK_DEPLOY_ACME_CONTACT_EMAIL names the CA contact; the entrypoint provisions a durable 32-byte certificate master key in the gateway-secrets volume (GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY) and SDKWORK_DEPLOY_CERT_LIVE_ROOT points at the durable data volume. The admin console (sdkwork-cloudrouter) gains a CA-account selector in the issue dialog and maps the backend's CERTIFICATE_* refusal codes to actionable copy instead of the generic 40001 message."
@@ -235,7 +247,6 @@
       {
         "version": "0.1.198",
         "channel": "BETA",
-        "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.198",
         "summary": "Fixes the agent turn path where an OpenAI-compatible provider rejected the whole request because SDKWork tool names use a dotted vocabulary (mcp__generations__image.create) while the provider accepts only [A-Za-z0-9_-]. Every turn carrying such a tool failed with provider 400, the failure was reported as a 503 Service unavailable, and clients kept retrying it. Three changes close the chain. (1) The agents turn executor now projects toolkit names onto a per-turn, reversible provider-safe alias (sanitized alphabet, 64-character ceiling, deterministic collision suffixes) and resolves the returned tool_calls back to the real toolkit entry, so tools execute normally and audit rows keep toolkit ids. (2) The provider error class now reaches the HTTP boundary instead of collapsing into 503: a provider 400/422 answers 400 with retryable=false, a 429 answers 429 with retryable=true, and only real upstream faults stay 503. (3) The cloud router invocation limiter no longer reports an infrastructure failure as a quota breach: a Redis error (MISCONF, NOSCRIPT, timeout) degrades to the local per-node window with a warning and the cloudrouter_rate_limit_redis_degraded gauge, where previously any store error returned 429 'gateway invocation rate limit exceeded' — the exact 429 production produced eight seconds after the failed turn, while the caller's busiest second in 24 hours held four requests against a 20 rps / burst 40 quota. A risk rule's requests_per_minute also stops being folded into the daily window (it silently shrank a per-minute allowance by 1440x). Hardening in the same build: upstream error bodies are capped at 64 KiB and streamed tool-call indexes above 64 are ignored, closing a remote memory-exhaustion path; provider failures no longer put the supplier's raw body, request id or account-pool remediation text in the user-visible problem detail. Switching from 0.1.197 to 0.1.198 keeps 0.1.197 addressable for rollback.",
         "highlights": [
