@@ -209,6 +209,14 @@ x-gateway-common: &gateway-common
     # Knowledgebase deployment scope.
     SDKWORK_KNOWLEDGEBASE_DEPLOYMENT_PROFILE: standalone
     SDKWORK_KNOWLEDGEBASE_ENVIRONMENT: ${GATEWAY_KNOWLEDGEBASE_ENVIRONMENT:-development}
+    # The knowledgebase app-api surface is also served inside the gateway
+    # process (embedded_dependency_routes, for in-process agent grounding). In a
+    # production-like knowledgebase environment that surface refuses to boot
+    # without a shared Redis rate-limit store ("Redis rate limit store is
+    # required for production-like environments"), so it points at the
+    # per-environment Redis released by the deps singletons. A deployment with
+    # its own managed Redis sets GATEWAY_KNOWLEDGEBASE_REDIS_URL instead.
+    SDKWORK_KNOWLEDGEBASE_REDIS_URL: ${GATEWAY_KNOWLEDGEBASE_REDIS_URL:-redis://redis:6379/9}
     SDKWORK_KNOWLEDGEBASE_TENANT_ID: ${GATEWAY_KNOWLEDGEBASE_TENANT_ID:-100001}
     SDKWORK_KNOWLEDGEBASE_ORGANIZATION_ID: ${GATEWAY_KNOWLEDGEBASE_ORGANIZATION_ID:-1}
     SDKWORK_KNOWLEDGEBASE_SECRETS_ENCRYPTION_KEY_FILE: /run/secrets/sdkwork/api-gateway/knowledgebase-rpc/knowledgebase-secrets.key

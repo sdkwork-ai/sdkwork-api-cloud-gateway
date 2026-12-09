@@ -187,12 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.205",
+    "currentVersion": "0.1.206",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.205"
+      "BETA": "0.1.206"
     },
     "notes": [
+      {
+        "version": "0.1.206",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.206",
+        "summary": "Ships every change accumulated after the 0.1.205 image: in-process generations and knowledgebase tool dispatch, environment-ranked CORS policy precedence, the settings CORS policy route manifest, staged certificate archive uploads with a trust anchor, and the refreshed foundation module heads.",
+        "content": "This release is the first image built after 0.1.205 and carries everything that landed in the tree since. Generations and knowledgebase tool transport now dispatch in-process through the new foundation-agents-generations-embedded and foundation-agents-knowledgebase-embedded features instead of dialling the gateway's own listener, per APPLICATION_GATEWAY_SPEC section 2.3. The dynamic CORS policy is ranked by environment precedence so a loopback debug origin, a persisted platform policy and an environment allowlist resolve deterministically instead of by mount order. The settings assembly declares GET/PATCH /backend/v3/api/settings/system/cors/settings in its route manifest with a manifest-vs-OpenAPI regression test, so the /admin/cors console loads the policy and Save works instead of failing with 40401 route-not-in-manifest. Certificate archive files are spooled to an owner-only staging file before the Drive upload with a drop guard and an hourly sweep, and the module receives SDKWORK_DEPLOY_TRUST_ANCHOR_FILE so a successful issuance no longer fails material verification when the chain stops at the intermediate. A manual order that reuses a cached CA authorization is released immediately instead of parking on a TXT record that can never exist. The embedded heads are refreshed: agents adds the generations transport and the streamable HTTP MCP bridge plus the discover-capability contracts, cloudrouter persists admin-managed auth runtime settings, knowledgebase aligns the publish modal with the real capability matrix, and the SkillHub catalog bundle is regenerated. No migration head changes, so the post-upgrade --migrate-databases pass converges without schema change. The container bundle also hands the in-process knowledgebase surface SDKWORK_KNOWLEDGEBASE_REDIS_URL pointing at the per-environment Redis released by the deps singletons, because a production-like knowledgebase environment refuses to boot without a shared rate-limit store. 0.1.205 stays addressable for rollback.",
+        "highlights": [
+          "generations: dispatch the MCP tools in-process when the gateway composes the generations surface",
+          "knowledgebase: dispatch the knowledge grounding retrieval in-process instead of through the gateway listener",
+          "cors: rank the dynamic policy by environment precedence, then by loopback debug, persisted policy and allowlist",
+          "settings: declare the platform CORS policy GET/PATCH operations in the assembly route manifest",
+          "deployments: stage certificate archive uploads on disk with guaranteed cleanup and pass the trust anchor through",
+          "deploy: point the in-process knowledgebase rate-limit store at the environment Redis a production deployment releases",
+          "release: fresh staging context with a regenerated SkillHub catalog and 0.1.205 retained as the rollback target"
+        ]
+      },
       {
         "version": "0.1.205",
         "channel": "BETA",
@@ -206,50 +223,6 @@
         "title": "sdkwork-api-cloud-gateway-v0.1.204",
         "summary": "A manual order with a cached CA authorization no longer parks on an empty TXT panel, and the presentation list reports the order error code.",
         "content": "Lets Encrypt caches a completed authorization for up to 30 days. A later order for the same name prepares with zero challenges and one already-valid authorization; the worker still parked it in CHALLENGE_PRESENTING, so the console waited for a TXT record that can never exist and the release command refused the incomplete presentation. The prepare pass now records the release itself when no challenge was returned, letting the completion pass finalize on its next claim. The challenge presentation list additionally echoes the order or challenge last_error_code so a failure is visible instead of an empty panel. Verification: the manual DNS-01 integration suite adds a cached-authorization case (zero records, released immediately, stored on the next pass) and passes 9/9."
-      },
-      {
-        "version": "0.1.206",
-        "channel": "BETA",
-        "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.206",
-        "summary": "Declares the platform CORS policy operations in the settings assembly route manifest so the admin console can read and save /backend/v3/api/settings/system/cors/settings instead of receiving 40401 route-not-in-manifest.",
-        "content": "The settings router already mounted GET/PATCH /backend/v3/api/settings/system/cors/settings, but the assembly's hand-maintained BACKEND_API_ROUTES inventory did not declare them, so the framework's request-context stage rejected every call with 40401 (route-not-in-manifest) before the handler ran, and the /admin/cors panel could never load the policy or enable Save. This release adds both operations to the manifest with the iam:system:admin permission and a regression test that compares the manifest against the app-api and backend-api OpenAPI authorities, so a mounted-but-undeclared route fails the build instead of production. No schema change: the stg_cors_policy table and settings migrations 0001-0003 already exist in the production ledger and stay byte-identical, so the post-upgrade migrate pass converges without schema change. 0.1.205 stays addressable for rollback.",
-        "highlights": [
-          "settings: declare the platform CORS policy GET/PATCH operations in the assembly route manifest",
-          "settings: add a manifest-vs-OpenAPI regression test so a mounted-but-undeclared route fails the build",
-          "console: /admin/cors loads the policy and enables Save instead of failing with 40401"
-        ]
-      },
-      {
-        "version": "0.1.205",
-        "channel": "BETA",
-        "current": false,
-        "title": "sdkwork-api-cloud-gateway-v0.1.205",
-        "summary": "Refreshes every embedded foundation module to its current head and rebuilds on the corrected web-framework CORS policy production guard, the newly persisted cloudrouter auth runtime settings, the agents administration APIs and the knowledgebase capability matrix.",
-        "content": "This release carries the dependency refresh on top of 0.1.204. sdkwork-web-framework fixes the production guard so the CORS policy fields are initialised before the exact-origin allowlist is evaluated, and the CORS policy stores plus the rate-limit timeout branch are rustfmt clean. sdkwork-cloudrouter persists admin-managed auth runtime settings across the API and the admin console and lets the console edit angel membership tiers and token plan team copy. sdkwork-agents adds the backend administration APIs for agents, devices and client instances and declares the identity/settings capabilities together with the discover-capability contracts. sdkwork-knowledgebase aligns the publish modal platforms with the real capability matrix and publishes the Flutter app SDK. sdkwork-iam and sdkwork-appbase ship the account-type switching and the THEME_DARKMODE_SPEC v2.2 dark theme tokens, and sdkwork-skills refreshes the SkillHub catalog ranking and adds its Flutter app SDK, so the embedded catalog bundle is regenerated. No migration head changes: the CORS 0001-0003, cloudrouter 0069 and knowledgebase 0008 heads stay byte-identical to the applied production ledger, so the post-upgrade --migrate-databases pass converges without schema change. 0.1.204 stays addressable for rollback.",
-        "highlights": [
-          "web-framework: initialise the CORS policy fields in the production guard and keep the CORS stores rustfmt clean",
-          "cloudrouter: persist admin-managed auth runtime settings across the API and admin console and edit angel membership tiers",
-          "agents: add backend administration APIs for agents, devices and client instances with the identity/settings capability contracts",
-          "knowledgebase: align publish modal platforms with the real capability matrix and publish the Flutter app SDK",
-          "skills: refresh the catalog ranking and regenerate the embedded SkillHub catalog bundle",
-          "release: fresh staging context with a regenerated skills catalog and 0.1.204 retained as the rollback target"
-        ]
-      },
-      {
-        "version": "0.1.204",
-        "channel": "BETA",
-        "title": "sdkwork-api-cloud-gateway-v0.1.204",
-        "summary": "Hardens the container and systemd deployment surface on top of the wildcard-only certificate planning and the restored settings migration headers, and refreshes cloudrouter, knowledgebase, deployments and settings to their current heads.",
-        "content": "This tag carries the whole 0.1.203 wildcard-only planning change (a wildcard order plans exactly the requested identifier, so a manual DNS-01 wildcard publishes one TXT value instead of two) together with the sdkwork-settings CORS migration repair that makes the module checksums match the production history again. On top of that it adds the deployment hardening pass: an explicit --seed-databases operator mode that stays ledger-guarded and evaluates locale/profile selection, a loopback-only CORS debug exception (SDKWORK_CORS_LOCAL_DEBUG_ORIGINS) that accepts exact http(s) localhost/127.0.0.1/[::1] origins with an explicit port and is rejected in every environment when malformed, plus container entrypoint, systemd unit, compose and env-template updates for the same surface. sdkwork-settings persists the platform CORS policy with repair migration 0003, cloudrouter and deployments restrict wildcard certificates to subdomains only and add the read-only DNS check for manual orders, and knowledgebase publishes WeChat articles through a typed outcome while wiring the agent writing actions into editor, notes and publish. The CORS migrations 0001-0003 and the cloudrouter 0069 and knowledgebase 0008 heads are byte-identical to the applied production ledger, and this release adds no new migration, so the post-upgrade --migrate-databases pass converges without schema change. 0.1.198 stays addressable for rollback.",
-        "highlights": [
-          "cors: accept an exact loopback debug origin list without widening the production-like posture, and reject malformed entries at startup in every environment",
-          "database: add the explicit --seed-databases operator mode, ledger-guarded and independent from the serve path",
-          "deployments: a wildcard certificate covers subdomains only, plus a read-only DNS check while a manual DNS-01 order is parked",
-          "settings: persist the platform CORS policy with repair migration 0003 and publish change notifications",
-          "knowledgebase: publish WeChat articles through a typed outcome and wire the agent writing actions into editor, notes and publish",
-          "release: fresh staging context, regenerated SkillHub catalog bundle and the running 0.1.198 image retained as the rollback target"
-        ]
       },
       {
         "version": "0.1.203",
