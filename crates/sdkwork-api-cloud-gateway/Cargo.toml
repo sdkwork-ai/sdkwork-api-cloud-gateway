@@ -90,6 +90,23 @@ foundation-agents-cloudrouter-embedded = [
     "dep:sdkwork-agents-tool-cloudrouter",
 ]
 foundation-generations = ["dep:sdkwork-api-generations-assembly"]
+# The generations MCP tools call the generations app-api. When the gateway
+# composes agents and generations, the tool transport must dispatch in-process
+# instead of dialling this process' own listener (APPLICATION_GATEWAY_SPEC
+# section 2.3, APP_SDK_INTEGRATION_SPEC section 5.2).
+foundation-agents-generations-embedded = [
+    "foundation-agents",
+    "foundation-generations",
+    "dep:sdkwork-agents-tool-cloudrouter",
+]
+# The Agents knowledge grounding adapter dispatches the Knowledgebase App API
+# retrieval request in-process when the gateway composes the Knowledgebase
+# surface (APPLICATION_GATEWAY_SPEC section 2.3, APP_SDK_INTEGRATION_SPEC 5.2).
+foundation-agents-knowledgebase-embedded = [
+    "foundation-agents",
+    "foundation-knowledgebase",
+    "dep:sdkwork-agents-tool-cloudrouter",
+]
 foundation-account = ["dep:sdkwork-api-account-assembly"]
 foundation-catalog = ["dep:sdkwork-api-catalog-assembly"]
 foundation-customerservice = ["dep:sdkwork-api-customerservice-assembly"]
@@ -196,6 +213,8 @@ platform-foundation-suite-container = [
     "foundation-doudizhu",
     "foundation-xiangqi",
     "foundation-generations",
+    "foundation-agents-generations-embedded",
+    "foundation-agents-knowledgebase-embedded",
     "foundation-appbase-data",
     "foundation-birdcoder",
     "foundation-birdcoder2",

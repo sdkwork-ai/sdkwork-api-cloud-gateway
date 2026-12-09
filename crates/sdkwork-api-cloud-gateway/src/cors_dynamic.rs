@@ -63,8 +63,11 @@ const LOAD_POLICY_ROW_SQL: &str =
             allowed_headers::text, expose_headers::text, max_age_seconds, \
             allow_private_network, allow_credentials \
      FROM stg_cors_policy WHERE tenant_id IN ($1, '0') \
-     AND (environment = $2 OR environment = $3 OR environment = $4) \
-     ORDER BY (tenant_id = $1) DESC, version DESC LIMIT 1";
+     AND environment = ANY($2) \
+     ORDER BY (tenant_id = $1) DESC, \
+              array_position($2::text[], environment), \
+              version DESC \
+     LIMIT 1";
 
 /// PostgreSQL notification channel published by the settings writer.
 const CORS_POLICY_CHANGE_CHANNEL: &str = "sdkwork_cors_policy_changed";
@@ -453,12 +456,12 @@ pub(crate) async fn load_row(
     pool: &PgPool,
     scope: &CorsPolicyScope,
 ) -> Result<Option<CorsPolicyRow>, String> {
-    let [primary, alias, fallback] = scope.environment_candidates();
+    // The candidate array order is the precedence: the canonical lifecycle
+    // label first, then its aliases. Without it a `staging` row whose version
+    // happens to be higher would override `production` on a production instance.
     sqlx::query_as::<_, CorsPolicyRow>(LOAD_POLICY_ROW_SQL)
         .bind(scope.tenant_id.as_str())
-        .bind(primary)
-        .bind(alias)
-        .bind(fallback)
+        .bind(scope.environment_candidates().to_vec())
         .fetch_optional(pool)
         .await
         .map_err(|error| format!("stg_cors_policy read failed: {error}"))
@@ -791,5 +794,134 @@ mod tests {
         assert_eq!("test", policy_environment_label("test"));
         assert_eq!("dev", policy_environment_label("development"));
         assert_eq!("dev", policy_environment_label("local"));
+    }
+
+    /// Save → `pg_notify` → snapshot swap, the multi-process propagation path.
+    ///
+    /// The scan interval is 10s and the snapshot was already populated, so a
+    /// reader that only saw the new origin by scanning could not answer inside
+    /// the assertion window; only the notification-driven refresh can.
+    #[tokio::test]
+    #[ignore = "requires SDKWORK_CORS_SMOKE_DATABASE_URL"]
+    async fn postgres_notification_swaps_the_gateway_snapshot_immediately() {
+        use std::time::Instant;
+
+        let url = std::env::var("SDKWORK_CORS_SMOKE_DATABASE_URL")
+            .expect("SDKWORK_CORS_SMOKE_DATABASE_URL must point at a scratch database");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(4)
+            .connect(&url)
+            .await
+            .expect("connect");
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS stg_cors_policy (\
+                id BIGINT PRIMARY KEY,\
+                tenant_id TEXT NOT NULL,\
+                environment TEXT NOT NULL,\
+                allow_all_origins BOOLEAN NOT NULL DEFAULT FALSE,\
+                allowed_origins JSONB NOT NULL DEFAULT '[]'::jsonb,\
+                allowed_methods JSONB NOT NULL DEFAULT '[]'::jsonb,\
+                allowed_headers JSONB NOT NULL DEFAULT '[]'::jsonb,\
+                expose_headers JSONB NOT NULL DEFAULT '[]'::jsonb,\
+                max_age_seconds INTEGER,\
+                allow_private_network BOOLEAN NOT NULL DEFAULT FALSE,\
+                allow_credentials BOOLEAN NOT NULL DEFAULT TRUE,\
+                version BIGINT NOT NULL DEFAULT 1)",
+        )
+        .execute(&pool)
+        .await
+        .expect("create table");
+        sqlx::query("DELETE FROM stg_cors_policy WHERE id = 990002")
+            .execute(&pool)
+            .await
+            .expect("cleanup");
+        sqlx::query(
+            "INSERT INTO stg_cors_policy (id, tenant_id, environment, allowed_origins, version) \
+             VALUES (990002, '0', 'production', '[\"https://before.example.com\"]'::jsonb, 1)",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed");
+
+        let scope = CorsPolicyScope {
+            tenant_id: "0".to_owned(),
+            environment: "production".to_owned(),
+            environment_aliases: vec![
+                "production".to_owned(),
+                "prod".to_owned(),
+                "live".to_owned(),
+            ],
+            refresh_interval: Duration::from_secs(10),
+            production_like: true,
+        };
+        let policy = GatewayCorsPolicy::new(base_policy());
+        policy
+            .refresh_from_db(&pool, &scope)
+            .await
+            .expect("initial refresh");
+        assert!(policy
+            .snapshot()
+            .policy()
+            .allowed_origins
+            .iter()
+            .any(|origin| origin == "https://before.example.com"));
+
+        let mut listener = sqlx::postgres::PgListener::connect_with(&pool)
+            .await
+            .expect("listener");
+        listener
+            .listen(CORS_POLICY_CHANGE_CHANNEL)
+            .await
+            .expect("listen");
+        let listener_pool = pool.clone();
+        let listener_policy = Arc::clone(&policy);
+        let listener_scope = scope.clone();
+        let listener_task = tokio::spawn(async move {
+            let _ = listener.recv().await;
+            let _ = listener_policy
+                .refresh_from_db(&listener_pool, &listener_scope)
+                .await;
+        });
+
+        sqlx::query(
+            "UPDATE stg_cors_policy \
+             SET allowed_origins = '[\"https://after.example.com\"]'::jsonb, version = 2 \
+             WHERE id = 990002",
+        )
+        .execute(&pool)
+        .await
+        .expect("update");
+        sqlx::query("SELECT pg_notify($1, '2')")
+            .bind(CORS_POLICY_CHANGE_CHANNEL)
+            .execute(&pool)
+            .await
+            .expect("notify");
+
+        let started = Instant::now();
+        let deadline = started + Duration::from_secs(5);
+        let mut applied = false;
+        while Instant::now() < deadline {
+            if policy
+                .snapshot()
+                .policy()
+                .allowed_origins
+                .iter()
+                .any(|origin| origin == "https://after.example.com")
+            {
+                applied = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        listener_task.abort();
+        assert!(applied, "the notification must swap the gateway snapshot");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the refresh must not wait for the 10s scan interval"
+        );
+        sqlx::query("DELETE FROM stg_cors_policy WHERE id = 990002")
+            .execute(&pool)
+            .await
+            .expect("cleanup");
     }
 }

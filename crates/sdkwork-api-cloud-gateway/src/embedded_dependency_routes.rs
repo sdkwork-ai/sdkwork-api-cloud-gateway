@@ -9,9 +9,14 @@
 use sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig;
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_web_bootstrap::WebModule;
-// The embedded cloud router turn surface is the only tracing user here and it
-// is compiled behind `foundation-agents-cloudrouter-embedded`.
-#[cfg(feature = "foundation-agents-cloudrouter-embedded")]
+// The embedded agent surfaces (cloud router turn transport and the generations
+// MCP tool transport) are the only tracing users here; each is compiled behind
+// its own embedded-surface feature.
+#[cfg(any(
+    feature = "foundation-agents-cloudrouter-embedded",
+    feature = "foundation-agents-generations-embedded",
+    feature = "foundation-agents-knowledgebase-embedded"
+))]
 use tracing::{info, warn};
 
 use crate::GatewayRuntimeError;
@@ -568,7 +573,70 @@ pub async fn bootstrap_embedded_dependency_contributions(
         let module = sdkwork_api_generations_assembly::web_module_with_pool(pool.clone())
             .await
             .map_err(|message| workspace_build_error(config, "sdkwork-generations", message))?;
+        // APPLICATION_GATEWAY_SPEC §2.3 / APP_SDK_INTEGRATION_SPEC §5.2: the
+        // generations MCP tools reach the generations app-api exactly the way
+        // the chat turn reaches CloudRouter — through the surface this
+        // composition root mounted, never by dialling this process' own
+        // published origin. The dispatcher needs the **served** router (the
+        // contribution router is unwrapped because the host applies the Web
+        // Framework once for the whole composition), so the assembly builds one
+        // from the shared pool for this in-process consumer only.
+        #[cfg(feature = "foundation-agents-generations-embedded")]
+        let generations_app_surface =
+            match sdkwork_api_generations_assembly::served_router_with_pool(pool.clone()).await {
+                Ok(router) => Some(router),
+                Err(message) => {
+                    warn!(
+                        workspace = "sdkwork-generations",
+                        error = %message,
+                        "generations served surface could not be built for in-process MCP tool \
+                         dispatch; generations tool calls will fail closed"
+                    );
+                    None
+                }
+            };
         modules.push(module);
+        #[cfg(feature = "foundation-agents-generations-embedded")]
+        if workspace_surface_enabled(config, "sdkwork-agents") {
+            match generations_app_surface {
+                Some(router) => {
+                    let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
+                        std::sync::Arc::new(move |request: axum::extract::Request| {
+                            let router = router.clone();
+                            Box::pin(
+                                async move { tower::ServiceExt::oneshot(router, request).await },
+                            )
+                        });
+                    let installed =
+                        sdkwork_api_agents_assembly::install_embedded_generations_surface(
+                            dispatcher,
+                        );
+                    // `false` means an earlier installation was kept; the
+                    // transport already logged an error for it.
+                    if installed {
+                        info!(
+                            workspace = "sdkwork-agents",
+                            "embedded generations surface installed for in-process MCP tool \
+                             dispatch (no loopback HTTP base URL is used)"
+                        );
+                    } else {
+                        warn!(
+                            workspace = "sdkwork-agents",
+                            "an embedded generations surface was already installed; this \
+                             composition root's router is NOT serving generations tool calls — \
+                             check for a duplicated wiring path or a changed composition order"
+                        );
+                    }
+                }
+                None => {
+                    warn!(
+                        workspace = "sdkwork-agents",
+                        "sdkwork-generations is composed but its app-api router was not captured; \
+                         generations tool calls will fail closed until the assembly exposes one"
+                    );
+                }
+            }
+        }
     }
 
     #[cfg(feature = "foundation-aiot")]
@@ -602,7 +670,71 @@ pub async fn bootstrap_embedded_dependency_contributions(
         )
         .await
         .map_err(|message| workspace_build_error(config, "sdkwork-knowledgebase", message))?;
+        // APPLICATION_GATEWAY_SPEC §2.3 / APP_SDK_INTEGRATION_SPEC §5.2: the
+        // Agents knowledge grounding adapter must dispatch the retrieval request
+        // into the mounted surface instead of dialling this process' own
+        // listener. The dispatcher needs the served router (the contribution
+        // router is unwrapped because the host applies the Web Framework once
+        // for the whole composition), so the assembly builds one for this
+        // in-process consumer only.
+        #[cfg(feature = "foundation-agents-knowledgebase-embedded")]
+        let knowledgebase_served_surface =
+            match sdkwork_api_knowledgebase_assembly::served_router_with_pool(
+                pool.clone(),
+                &knowledgebase_environment,
+            )
+            .await
+            {
+                Ok(router) => Some(router),
+                Err(message) => {
+                    warn!(
+                        workspace = "sdkwork-knowledgebase",
+                        error = %message,
+                        "knowledgebase served surface could not be built for in-process agent \
+                         grounding; knowledge grounding will fail closed"
+                    );
+                    None
+                }
+            };
         modules.push(module);
+        #[cfg(feature = "foundation-agents-knowledgebase-embedded")]
+        if workspace_surface_enabled(config, "sdkwork-agents") {
+            match knowledgebase_served_surface {
+                Some(router) => {
+                    let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
+                        std::sync::Arc::new(move |request: axum::extract::Request| {
+                            let router = router.clone();
+                            Box::pin(
+                                async move { tower::ServiceExt::oneshot(router, request).await },
+                            )
+                        });
+                    let installed =
+                        sdkwork_api_agents_assembly::install_embedded_knowledgebase_surface(
+                            dispatcher,
+                        );
+                    if installed {
+                        info!(
+                            workspace = "sdkwork-agents",
+                            "embedded knowledgebase surface installed for in-process agent \
+                             grounding (no loopback HTTP base URL is used)"
+                        );
+                    } else {
+                        warn!(
+                            workspace = "sdkwork-agents",
+                            "an embedded knowledgebase surface was already installed; this \
+                             composition root's router is NOT serving knowledge grounding"
+                        );
+                    }
+                }
+                None => {
+                    warn!(
+                        workspace = "sdkwork-agents",
+                        "sdkwork-knowledgebase is composed but its served router was not built; \
+                         knowledge grounding will fail closed"
+                    );
+                }
+            }
+        }
     }
 
     #[cfg(feature = "foundation-customerservice")]
