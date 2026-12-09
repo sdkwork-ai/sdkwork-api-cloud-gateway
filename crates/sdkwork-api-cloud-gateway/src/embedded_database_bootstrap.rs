@@ -55,7 +55,32 @@ pub async fn bootstrap_embedded_database_schemas(
                 .to_owned(),
         }
     })?;
-    discover_and_bootstrap_embedded_database_modules(config, &pool, true).await
+    discover_and_bootstrap_embedded_database_modules(config, &pool, true, false).await
+}
+
+/// Seeds every discovered module through the standard lifecycle and exits.
+///
+/// This is the explicit seed command (`--seed-databases`) authorized by the
+/// operator or deployment profile. It runs `init` and `seed` for every
+/// discovered module regardless of the module manifest's `lifecycle.seedOnBoot`
+/// or `SDKWORK_DATABASE_SEED_ON_BOOT`; the seed ledger keeps it idempotent and
+/// the configured locale/profile (`SDKWORK_DATABASE_SEED_LOCALE` /
+/// `SDKWORK_DATABASE_SEED_PROFILE`) select the data set.
+///
+/// Schema changes stay the responsibility of `--migrate-databases`; callers run
+/// this phase after migration so a missing schema fails closed instead of
+/// silently skipping catalog data.
+pub async fn seed_embedded_databases(
+    config: &GatewayRuntimeConfig,
+) -> Result<(), GatewayRuntimeError> {
+    let Some(pool) = bootstrap_embedded_databases(config).await? else {
+        tracing::info!(
+            target: "sdkwork.api.cloud_gateway.database",
+            "no embedded database surfaces are enabled; seed phase skipped"
+        );
+        return Ok(());
+    };
+    discover_and_bootstrap_embedded_database_modules(config, &pool, false, true).await
 }
 
 /// Discovers database modules for every enabled dependency surface and runs
@@ -72,6 +97,7 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
     config: &GatewayRuntimeConfig,
     pool: &DatabasePool,
     force_migrate: bool,
+    force_seed: bool,
 ) -> Result<(), GatewayRuntimeError> {
     // Standalone container/install packages ship every dependency's database
     // module under SDKWORK_DATABASE_MODULES_ROOT. Provision them before surface
@@ -118,7 +144,8 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
         let Some(workspace) = workspace_by_root.get(&discovered.app_root) else {
             continue;
         };
-        bootstrap_discovered_module(workspace, module.clone(), pool, force_migrate).await?;
+        bootstrap_discovered_module(workspace, module.clone(), pool, force_migrate, force_seed)
+            .await?;
         bootstrapped_workspaces.insert(workspace.clone());
     }
 
@@ -127,7 +154,7 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
     // Its schema must be current before the CloudRouter owner assembly loads
     // the catalog (the assembly fails closed otherwise).
     if !bootstrapped_workspaces.contains(MODELS_CATALOG_WORKSPACE) {
-        bootstrap_models_catalog(pool, force_migrate).await?;
+        bootstrap_models_catalog(pool, force_migrate, force_seed).await?;
     }
 
     // The developer catalog is platform-wide content owned by the documents
@@ -137,7 +164,7 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
     // surface is already selected through its explicit root, the loop above has
     // already bootstrapped it.
     if !bootstrapped_workspaces.contains(DEVELOPER_CATALOG_WORKSPACE) {
-        bootstrap_developer_catalog(pool, force_migrate).await?;
+        bootstrap_developer_catalog(pool, force_migrate, force_seed).await?;
     }
 
     tracing::info!(
@@ -145,6 +172,7 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
         registered = report.registered.len(),
         skipped = report.skipped_without_database_assets.len(),
         force_migrate,
+        force_seed,
         "embedded database module discovery and bootstrap completed"
     );
     Ok(())
@@ -158,6 +186,7 @@ pub async fn discover_and_bootstrap_embedded_database_modules(
 async fn bootstrap_models_catalog(
     pool: &DatabasePool,
     force_migrate: bool,
+    force_seed: bool,
 ) -> Result<(), GatewayRuntimeError> {
     let Some(app_root) = resolve_models_catalog_app_root() else {
         tracing::warn!(
@@ -189,6 +218,7 @@ async fn bootstrap_models_catalog(
             module.clone(),
             pool,
             force_migrate,
+            force_seed,
         )
         .await?;
     }
@@ -528,6 +558,7 @@ async fn bootstrap_packaged_modules_until_stable(
 async fn bootstrap_developer_catalog(
     pool: &DatabasePool,
     force_migrate: bool,
+    force_seed: bool,
 ) -> Result<(), GatewayRuntimeError> {
     if std::env::var("SDKWORK_DEVELOPER_CATALOG_BOOTSTRAP")
         .is_ok_and(|value| value.eq_ignore_ascii_case("false"))
@@ -568,6 +599,7 @@ async fn bootstrap_developer_catalog(
             module.clone(),
             pool,
             force_migrate,
+            force_seed,
         )
         .await?;
     }
@@ -584,6 +616,7 @@ async fn bootstrap_discovered_module(
     module: std::sync::Arc<dyn sdkwork_database_spi::DatabaseModule>,
     pool: &DatabasePool,
     force_migrate: bool,
+    force_seed: bool,
 ) -> Result<(), GatewayRuntimeError> {
     let descriptor = module.descriptor();
     let module_id = descriptor.module_id.clone();
@@ -619,7 +652,7 @@ async fn bootstrap_discovered_module(
     }
 
     let mut applied_seeds = 0usize;
-    if options.seed_on_boot {
+    if force_seed || options.seed_on_boot {
         applied_seeds = orchestrator
             .seed(&options.seed_locale, &options.seed_profile)
             .await
@@ -637,6 +670,7 @@ async fn bootstrap_discovered_module(
         applied_migrations,
         applied_seeds,
         auto_migrate = options.auto_migrate || force_migrate,
+        force_seed,
         "embedded database module bootstrap completed"
     );
     Ok(())
@@ -791,7 +825,7 @@ pub async fn migrate_embedded_databases(
     // Explicit migrate runs always migrate every discovered module,
     // regardless of SDKWORK_DATABASE_AUTO_MIGRATE: this mode IS the explicit
     // migrate command (container entrypoint migrate-on-start, installer runs).
-    discover_and_bootstrap_embedded_database_modules(config, &pool, true).await?;
+    discover_and_bootstrap_embedded_database_modules(config, &pool, true, false).await?;
 
     let bootstrap = crate::embedded_dependency_routes::bootstrap_embedded_dependency_contributions(
         config, &pool,

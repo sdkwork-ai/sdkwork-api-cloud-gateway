@@ -57,6 +57,10 @@ schema, extensions, grants) and the schema-only discovery phase (`--bootstrap-da
 precede owner-assembly migration on install/start for every environment. Splitting bootstrap from
 assembly lets the Knowledgebase RPC sidecar validate drive tables before IM/CloudRouter composition;
 both phases stay separate from module lifecycle per `DATABASE_FRAMEWORK_SPEC.md` §4.1/§4.4.
+An optional `--seed-databases` phase runs the same discovery after migration and forces each
+module's seed plan. It is off by default and only runs when the deployment enables
+`SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START` (container/systemd) or the installer's
+`--seed-on-start`; the seed ledger keeps it idempotent.
 
 ### 2.1 Building-Block Integration Point
 

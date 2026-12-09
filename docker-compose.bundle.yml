@@ -80,6 +80,12 @@ x-gateway-common: &gateway-common
     # reachable directly through the host IP (security.allowIpHosts).
     SDKWORK_API_CLOUD_GATEWAY_SECURITY_ALLOW_IP_HOSTS: ${GATEWAY_SECURITY_ALLOW_IP_HOSTS:-false}
     SDKWORK_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-}
+    # Local debug console origins (CORS_SPEC section 4.2 exception): exact
+    # loopback origins a browser dev server may call this edge from
+    # cross-origin. Loopback-only; empty keeps the shipped profile closed. The
+    # packaged env templates enable the enterprise-admin PC console on :4173
+    # so a local console can be tested against a deployed edge.
+    SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: ${GATEWAY_CORS_LOCAL_DEBUG_ORIGINS:-}
     SDKWORK_CORS_CONSOLE_HOST_LABELS: ${GATEWAY_CORS_CONSOLE_HOST_LABELS:-}
     SDKWORK_CORS_CONSOLE_HOST_SUFFIX: ${GATEWAY_CORS_CONSOLE_HOST_SUFFIX:-}
     SDKWORK_CORS_CONSOLE_HOST_SCHEMES: ${GATEWAY_CORS_CONSOLE_HOST_SCHEMES:-}
@@ -108,6 +114,9 @@ x-gateway-common: &gateway-common
     SDKWORK_DRIVE_DEFAULT_STORAGE_PROVIDER: ${GATEWAY_DRIVE_DEFAULT_STORAGE_PROVIDER:-tencent_cos}
     # Migration ownership: instance 1 migrates; instances 2..N must not.
     SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START: ${GATEWAY_MIGRATE_ON_START:-true}
+    # Explicit seed phase after migration; default off. Enable on the elected
+    # migrate instance only (ledger-guarded, selected locale/profile).
+    SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START: ${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}
     SDKWORK_DATABASE_AUTO_MIGRATE: ${SDKWORK_DATABASE_AUTO_MIGRATE:-false}
     # External PostgreSQL (split fields + explicit schema identity).
     SDKWORK_DATABASE_ENGINE: postgresql

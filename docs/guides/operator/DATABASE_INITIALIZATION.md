@@ -5,7 +5,7 @@ sdkwork-api-cloud-gateway 会装配 component contract 声明的 foundation 数�
 （development / test / staging / demo / production）执行完整的三阶段初始化：
 
 ```text
---provision-databases  →  --bootstrap-databases  →  --migrate-databases  →  启动网关
+--provision-databases  →  --bootstrap-databases  →  --migrate-databases  →  [--seed-databases]  →  启动网关
   角色/数据库/schema/      每个模块的 ops 历史表、      owner assembly 装配 +
   扩展/授权（管理员级）    baseline、增量迁移          drift/完整性校验
 ```
@@ -37,7 +37,8 @@ export SDKWORK_DATABASE_ADMIN_USERNAME=postgres
 export SDKWORK_DATABASE_ADMIN_PASSWORD=...
 # 或用文件形式：export SDKWORK_DATABASE_ADMIN_PASSWORD_FILE=/etc/sdkwork/database/admin.secret
 
-# 2. 启动安装后的网关（容器/systemd 自动完成 provision + bootstrap + migrate）
+# 2. 启动安装后的网关（容器/systemd 自动完成 provision + bootstrap + migrate；
+#    --seed-databases 为可选阶段，默认关闭）
 ./bin/sdkwork-api-cloud-gateway
 
 # 3. 验证
@@ -62,6 +63,7 @@ pnpm db:postgres:provision   # 宿主 PostgreSQL 角色/库/schema 供给（WSL 
 | 管理员准备 | `--provision-databases` | 角色、数据库、schema、扩展（vector/pg_trgm，可选 zhparser/pg_bigm）、schema/默认权限授权、角色密码与 search_path 收敛 | 是（存在性检查 + IF NOT EXISTS） |
 | 模块 schema | `--bootstrap-databases` | 每个模块：ops 历史表、baseline、增量迁移与 drift 检查（含 Models/CloudRouter 依赖表），不组装 router/RPC | 是（ops_* 状态记录） |
 | Owner 装配 | `--migrate-databases` | 再次幂等 discovery，然后装配 IM/CloudRouter 等 owner router 并校验完整性 | 是（零新增迁移） |
+| 可选 Seed | `--seed-databases` | 对 discovery 到的每个模块强制执行 seed（受 locale/profile 与 `ops_seed_history` 约束） | 是（按内容 checksum 跳过） |
 | 服务启动 | 网关服务进程 | 连接并校验已迁移 schema，不在生产运行时改变 schema | 是 |
 
 ### Seed 初始化
@@ -90,6 +92,28 @@ pnpm db:postgres:provision   # 宿主 PostgreSQL 角色/库/schema 供给（WSL 
   provision → bootstrap → migrate；服务运行时使用
   `SDKWORK_DATABASE_AUTO_MIGRATE=false`。Knowledgebase RPC sidecar 在 bootstrap
   之后启动；容器重启策略会吸收首次启动时的短暂等待。
+- **可选显式 Seed 阶段（默认关闭）**：`--seed-databases` 会对 discovery 到的
+  **所有模块**强制执行一次 seed（忽略模块 manifest 的 `seedOnBoot=false`），
+  适合“显式 opt-in 的目录/运营数据”需要随部署落地的场景。它只应在 schema
+  迁移完成后执行（entrypoint/systemd 的顺序已保证）。
+  - Docker：在选举的迁移实例上设置
+    `SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true`；`docker-compose.yml` /
+    `docker-compose.bundle.yml` 默认 `false`。
+  - 安装包：`bin/packaging/install-ubuntu.sh --seed-on-start` 会把
+    `SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true` 写入
+    `/etc/sdkwork/api-gateway/api-gateway.env`；systemd 的 `ExecStartPre`
+    在 `--migrate-databases` 之后按该变量决定是否执行。
+  ```bash
+  SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true
+  SDKWORK_DATABASE_SEED_LOCALE=zh-CN
+  SDKWORK_DATABASE_SEED_PROFILE=standard
+  ```
+  - 数据范围由 `SDKWORK_DATABASE_SEED_LOCALE` / `SDKWORK_DATABASE_SEED_PROFILE`
+    决定（默认 `zh-CN` / `standard`），所有 seed 受 `ops_seed_history` 约束，
+    重复启动不会重复写入。
+  - 注意：该阶段会连同 demo/opt-in 模块（如 shop、aiot、im 等）的 standard
+    profile 一并执行；如果不希望带入这些示例/运营数据，保持默认关闭，改用
+    对应模块自己的 `db:seed`。
 - **surface 发现输入（容器 / host-native / 源码）**：discovery 只读取
   `SDKWORK_<MODULE>_APP_ROOT`，键名规则为 workspace 去掉 `sdkwork-` 前缀、大写、
   `-`→`_`。容器镜像在 Dockerfile 中显式声明这些键；host-native 安装器

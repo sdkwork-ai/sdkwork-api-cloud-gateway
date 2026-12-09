@@ -298,6 +298,19 @@ pub struct CorsConfig {
     pub allow_any_origin: bool,
     #[serde(default)]
     pub allowed_origins: Vec<String>,
+    /// Exact loopback origins a local development console may call this edge
+    /// from (`SDKWORK_CORS_LOCAL_DEBUG_ORIGINS`).
+    ///
+    /// `CORS_SPEC.md` section 4.2 keeps loopback origins out of production-like
+    /// profiles, so a browser console served by a local dev server cannot call a
+    /// deployed edge cross-origin. This key is the explicit, narrowly bounded
+    /// exception: every entry MUST be an exact `http(s)://localhost:<port>`,
+    /// `http(s)://127.0.0.1:<port>` or `http(s)://[::1]:<port>` origin with an
+    /// explicit numeric port. Remote hosts, wildcards, credentials, paths and
+    /// queries are rejected, so the switch can never widen the policy beyond the
+    /// machine that requested it. Empty (the default) keeps the strict profile.
+    #[serde(default)]
+    pub local_debug_origins: Vec<String>,
     /// Registered console host pattern
     /// (`<scheme>://<label><suffix>.<registered base domain>`).
     ///
@@ -980,6 +993,14 @@ impl GatewayRuntimeConfig {
         if let Some(allowed_origins) = env.get("SDKWORK_CORS_ALLOWED_ORIGINS") {
             self.cors.allowed_origins = parse_csv_env(allowed_origins);
         }
+        // Local debug console origins: a deliberate loopback-only exception so a
+        // browser dev server can exercise a deployed edge cross-origin. They stay
+        // out of `cors.allowedOrigins` (governed by the production-like posture
+        // check), are validated on their own loopback boundary, and are merged by
+        // the runtime policy.
+        if let Some(local_debug_origins) = env.get("SDKWORK_CORS_LOCAL_DEBUG_ORIGINS") {
+            self.cors.local_debug_origins = parse_csv_env(local_debug_origins);
+        }
         // Registered console host pattern: a half-configured or invalid pattern
         // must fail loudly at startup rather than silently rejecting every
         // module console preflight. Resolved through the injected environment so
@@ -1137,6 +1158,12 @@ impl GatewayRuntimeConfig {
             "cors.dynamic.tenantId",
             self.cors.dynamic.tenant_id.as_str(),
         )?;
+        // The local-debug exception is validated in every environment: it is a
+        // closed loopback boundary, so an invalid entry is a configuration
+        // defect rather than a posture choice.
+        for origin in &self.cors.local_debug_origins {
+            validate_local_debug_origin("cors.localDebugOrigins[]", origin)?;
+        }
 
         if is_production_like_environment(self.service.environment.as_str())
             && self
@@ -1362,6 +1389,7 @@ impl Default for CorsConfig {
         Self {
             allow_any_origin: true,
             allowed_origins: Vec::new(),
+            local_debug_origins: Vec::new(),
             registered_console_hosts: None,
             registered_subdomain_hosts: None,
             allowed_methods: Vec::new(),
@@ -1865,6 +1893,44 @@ fn validate_exact_allowed_origin(key: &str, origin: &str) -> Result<(), GatewayC
         key,
         "must be an exact HTTP(S) origin, a registered desktop origin (app:// or tauri://), or a host wildcard such as https://**.example.com; credentials, path, query and fragment are not allowed",
     ))
+}
+
+/// Loopback-only boundary for `cors.localDebugOrigins`.
+///
+/// The list exists so a browser development server can exercise a deployed
+/// edge, so it must never name a remote host. Accepted forms are the exact
+/// loopback origins `http://localhost:<port>`, `http://127.0.0.1:<port>` and
+/// `http://[::1]:<port>` (and their `https` variants) with an explicit numeric
+/// port in `1..=65535`. The shared exact-origin rule already rejects wildcards,
+/// credentials, paths, queries and fragments.
+fn validate_local_debug_origin(key: &str, origin: &str) -> Result<(), GatewayConfigError> {
+    validate_exact_http_origin(key, origin)?;
+    let authority = origin
+        .strip_prefix("https://")
+        .or_else(|| origin.strip_prefix("http://"))
+        .unwrap_or_default();
+    let Some((host, port)) = authority.rsplit_once(':') else {
+        return Err(invalid_value(
+            key,
+            "must declare an explicit loopback port, for example http://127.0.0.1:4173",
+        ));
+    };
+    if !matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
+        return Err(invalid_value(
+            key,
+            "must be a loopback host (localhost, 127.0.0.1 or [::1]); declare remote origins in cors.allowedOrigins",
+        ));
+    }
+    let Ok(port) = port.parse::<u16>() else {
+        return Err(invalid_value(
+            key,
+            "port must be a number between 1 and 65535, for example http://127.0.0.1:4173",
+        ));
+    };
+    if port == 0 {
+        return Err(invalid_value(key, "port must be between 1 and 65535"));
+    }
+    Ok(())
 }
 
 fn invalid_value(key: &str, reason: impl Into<String>) -> GatewayConfigError {

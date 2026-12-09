@@ -53,6 +53,11 @@ ExecStartPre=/opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --bootstrap-
 # restarting; wait briefly before owner assembly migration.
 ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do if (exec 3<>/dev/tcp/127.0.0.1/50054) 2>/dev/null; then exit 0; fi; sleep 2; done; exit 0'
 ExecStartPre=/opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --migrate-databases
+# Optional explicit seed phase, controlled by
+# SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START in the EnvironmentFile (default off).
+# Enabling it applies every discovered module's seed plan once per start; the
+# seed ledger keeps the phase idempotent.
+ExecStartPre=/bin/bash -c 'if [ "${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}" = "true" ]; then exec /opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --seed-databases; fi'
 ExecStart=/opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway
 Restart=on-failure
 RestartSec=5

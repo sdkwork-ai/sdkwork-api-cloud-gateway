@@ -340,6 +340,14 @@ if [ "${SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START:-true}" = "true" ]; then
     fi
   fi
   /opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --migrate-databases
+  # Optional explicit seed phase, decided by the deployment startup parameter.
+  # Default off: an ordinary install/redeploy migrates only. When enabled,
+  # every discovered module is seeded once (ledger-guarded, selected locale and
+  # profile) after the schema is current. The module manifest's seedOnBoot
+  # remains authoritative for modules that always seed.
+  if [ "${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}" = "true" ]; then
+    /opt/sdkwork/api-gateway/bin/sdkwork-api-cloud-gateway --seed-databases
+  fi
   # Mirror the marketplace catalog the image ships. Migrations create the skills
   # tables and seeds write nine demo packages; the mirrored SkillHub catalog is
   # data, so it is loaded here exactly once per boot. The loader upserts and

@@ -344,7 +344,7 @@ async fn build_embedded_router(
     // dependency surface's database module and run its lifecycle bootstrap
     // before the owner assemblies compose. Failures fail closed.
     crate::embedded_database_bootstrap::discover_and_bootstrap_embedded_database_modules(
-        &config, &pool, false,
+        &config, &pool, false, false,
     )
     .await?;
     let dependency_bootstrap =

@@ -263,8 +263,12 @@ sdkwork_deploy_app() {
           # Requires a remote account with root privileges (systemd + /opt install).
           sdkwork_push_dir "${host}" "$(dirname "${archive}")" "${staging}"
           sdkwork_remote_in_dir "${host}" "${staging}" tar -xzf "${base}" -C "${staging}"
+          local seed_arg=""
+          if [ "${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}" = "true" ]; then
+            seed_arg="--seed-on-start"
+          fi
           sdkwork_remote_in_dir "${host}" "${staging}/${stage_dir}" \
-            bash install/install-ubuntu.sh --environment production --deployment-profile "${profile}"
+            bash install/install-ubuntu.sh --environment production --deployment-profile "${profile}" ${seed_arg}
           sdkwork_service_enable_now "${host}" "${service}" ;;
         rollback)
           sdkwork_die "${SDKWORK_BIN_E_STATE}" \

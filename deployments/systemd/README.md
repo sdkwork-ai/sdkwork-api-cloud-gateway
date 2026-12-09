@@ -50,6 +50,11 @@ sudo bash install/install-ubuntu.sh \
   --deployment-profile standalone
 ```
 
+> 可选：追加 `--seed-on-start`。安装器会写入
+> `SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true`，systemd 在
+> `--migrate-databases` 成功后执行一次 `--seed-databases`；默认关闭。
+> 该阶段会播种 discovery 到的全部模块，包含 demo/opt-in 数据，启用前请确认范围。
+
 > 安装器源码位于仓库 `bin/packaging/install-ubuntu.sh`（MODULE_BIN_SPEC.md §2.1），
 > 由 `scripts/package-server.mjs` 打包进归档的 `install/` 目录。
 
@@ -79,6 +84,7 @@ sudo editor /etc/sdkwork/api-gateway/api-gateway.env
 #   SDKWORK_DATABASE_* 连接注入（密码走 /etc/sdkwork/database/database.secret
 #   或 SDKWORK_DATABASE_PASSWORD_FILE，禁止写入本文件，PACKAGING_SPEC §5.5）
 #   Redis：外部实例、无密码（空 SDKWORK_CLOUDROUTER_REDIS_PASSWORD）
+#   可选 Seed 阶段：SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true（默认 false）
 
 # 4. 安装服务单元并启动
 sudo install -o root -g root -m 0644 \

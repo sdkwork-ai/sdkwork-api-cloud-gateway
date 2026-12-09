@@ -19,6 +19,11 @@ database_ssl_mode=
 redis_url=
 rate_limit_backend=
 redis_key_prefix=
+seed_on_start=${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}
+seed_on_start_set=false
+if [ "${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-}" = "true" ]; then
+  seed_on_start_set=true
+fi
 
 usage() {
   cat <<'EOF'
@@ -60,6 +65,8 @@ PACKAGING_SPEC §5.5):
                                 verify-full (default disable).
   --redis-url <url>             Redis URL for the Web Framework shared stores.
                                 Required for production-like environments.
+  --seed-on-start               Run the explicit --seed-databases phase once
+                                before the service starts (default off).
   --rate-limit-backend <memory|redis>
                                 Rate-limit backend; redis additionally needs
                                 --redis-url.
@@ -150,6 +157,11 @@ while [ "$#" -gt 0 ]; do
       require_value "$@"
       redis_url=$2
       shift 2
+      ;;
+    --seed-on-start)
+      seed_on_start=true
+      seed_on_start_set=true
+      shift
       ;;
     --rate-limit-backend)
       require_value "$@"
@@ -436,9 +448,16 @@ if [ ! -e "$env_target" ]; then
     echo "SDKWORK_KNOWLEDGEBASE_ENVIRONMENT=$environment"
     echo "SDKWORK_KNOWLEDGEBASE_DEPLOYMENT_PROFILE=$deployment_profile"
     echo "SDKWORK_KNOWLEDGEBASE_TENANT_ID=100001"
+    echo "SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=$seed_on_start"
     echo "SDKWORK_SECRETS_DIR=/etc/sdkwork/api-gateway/secrets"
   } > "$env_target"
   chmod 0640 "$env_target"
+fi
+
+# Re-running the installer with --seed-on-start opts an existing EnvironmentFile
+# into the explicit seed phase without rewriting unrelated operator values.
+if [ "$seed_on_start_set" = "true" ]; then
+  set_env SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START "true" "$env_target"
 fi
 
 # Installation-time overrides (PACKAGING_SPEC §5.5): the EnvironmentFile is the

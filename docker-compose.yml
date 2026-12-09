@@ -191,6 +191,13 @@ services:
       # shared key (SOURCE_CONFIG_SPEC) resolved by both the gateway and the
       # IAM web adapter.
       SDKWORK_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:3910,http://127.0.0.1:3910}
+      # Local debug console origins (CORS_SPEC section 4.2 exception): exact
+      # loopback origins a browser dev server — for example the
+      # enterprise-admin PC console on :4173 — may call this edge from
+      # cross-origin. Loopback-only; the gateway rejects anything else. The
+      # `-` (not `:-`) fallback keeps an explicitly empty value empty, so
+      # `GATEWAY_CORS_LOCAL_DEBUG_ORIGINS=` restores the strict profile.
+      SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: ${GATEWAY_CORS_LOCAL_DEBUG_ORIGINS-http://localhost:4173,http://127.0.0.1:4173}
       SDKWORK_CORS_CONSOLE_HOST_LABELS: ${GATEWAY_CORS_CONSOLE_HOST_LABELS:-account,admin,agent,agents,agents-admin,agents-app,agents-open,agentstudio,agentstudio-admin,agentstudio-app,aiot,aiot-admin,aiot-app,api,appbase,appstore,assets,audio,audio-api,birdcoder2,browser,canvas,cloudrouter,cms,code,codebox,community,company,console,course,customer-service,deploy,deploy-admin,deploy-app,dezhou,discovery,discovery-admin,doc,documents,documents-admin,documents-open,doudizhu,drama,drive,drive-internal,events,feeds,forum,gameengine,games,generations,github,github-workflow,harness,iam,im,image,inventory,invoice,kernel,knowledge,knowledgebase,knowledgebase-admin,llm,llm-admin,llm-app,llm-open,local-router,mahjong,mail,mcp,mem,membership,memory,memory-admin,memory-app,memory-open,merchandise,messaging,modelkit,models,music,news,notary,notary-admin,notes,order,partner,payment,portal,promotion,prompts,router,router-admin,router-open,rtc,search,server,server-admin,server-app,settings,shop,skills,terminal,tts,video,video-cut,voice,web-internal,web-provider-events,xiangqi}
       SDKWORK_CORS_CONSOLE_HOST_SUFFIX: ${GATEWAY_CORS_CONSOLE_HOST_SUFFIX:--dev}
       SDKWORK_CORS_CONSOLE_HOST_SCHEMES: ${GATEWAY_CORS_CONSOLE_HOST_SCHEMES:-http,https}
@@ -343,6 +350,10 @@ services:
       # including production; set MIGRATE_ON_START=false when another elected
       # release job owns migrations.
       SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START: ${GATEWAY_MIGRATE_ON_START:-true}
+      # Explicit seed phase after migration; default off. Enable on the
+      # elected migrate instance only when the deployment wants catalog seeds
+      # applied at start (ledger-guarded, selected locale/profile).
+      SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START: ${SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false}
       SDKWORK_DATABASE_AUTO_MIGRATE: ${SDKWORK_DATABASE_AUTO_MIGRATE:-false}
       # Default: external Redis, no password (GATEWAY_CLOUDROUTER_REDIS_*).
       SDKWORK_CLOUDROUTER_REDIS_ENABLED: "true"

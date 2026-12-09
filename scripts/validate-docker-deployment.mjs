@@ -194,6 +194,18 @@ export function validateDeploymentEnvironment(env, mode) {
       );
     }
   }
+  // Local debug console origins are the one loopback allowance a production-like
+  // profile may carry: exact `http(s)://localhost:<port>` / `127.0.0.1` /
+  // `[::1]` origins with an explicit port, never a wildcard or a remote host.
+  const localDebugOrigins = csv(env.GATEWAY_CORS_LOCAL_DEBUG_ORIGINS);
+  for (const origin of localDebugOrigins) {
+    if (!/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}$/u.test(origin)) {
+      throw new Error(
+        `GATEWAY_CORS_LOCAL_DEBUG_ORIGINS must be an exact loopback origin with an explicit ` +
+          `port (http(s)://localhost:<port>, 127.0.0.1 or [::1]), got ${origin}`,
+      );
+    }
+  }
 
   const consoleConfig = canonicalConsoleHostConfig(environment);
   const declaredLabels = csv(env.GATEWAY_CORS_CONSOLE_HOST_LABELS);

@@ -13,7 +13,7 @@ use sdkwork_api_cloud_gateway::build_sdkwork_api_cloud_gateway_router_with_embed
 use sdkwork_api_cloud_gateway::{
     database_provisioning::provision_databases,
     embedded_database_bootstrap::{
-        bootstrap_embedded_database_schemas, migrate_embedded_databases,
+        bootstrap_embedded_database_schemas, migrate_embedded_databases, seed_embedded_databases,
     },
     load_gateway_config,
 };
@@ -28,6 +28,7 @@ const GATEWAY_RUNTIME_STACK_SIZE: usize = 16 * 1024 * 1024;
 const PROVISION_DATABASES_ARG: &str = "--provision-databases";
 const BOOTSTRAP_DATABASES_ARG: &str = "--bootstrap-databases";
 const MIGRATE_DATABASES_ARG: &str = "--migrate-databases";
+const SEED_DATABASES_ARG: &str = "--seed-databases";
 const HELP_ARGS: [&str; 2] = ["-h", "--help"];
 const VERSION_ARGS: [&str; 2] = ["-V", "--version"];
 
@@ -49,6 +50,7 @@ enum ProcessMode {
     ProvisionDatabases,
     BootstrapDatabases,
     MigrateDatabases,
+    SeedDatabases,
     Help,
     Version,
 }
@@ -97,7 +99,8 @@ fn main() -> anyhow::Result<()> {
         ProcessMode::Serve
         | ProcessMode::ProvisionDatabases
         | ProcessMode::BootstrapDatabases
-        | ProcessMode::MigrateDatabases => {}
+        | ProcessMode::MigrateDatabases
+        | ProcessMode::SeedDatabases => {}
     }
 
     publish_deployment_profile()?;
@@ -115,6 +118,12 @@ fn main() -> anyhow::Result<()> {
         // production/staging guards (Cloud Router, Models, ...) admit this
         // operator path while plain runtime processes stay fail-closed.
         unsafe { env::set_var("SDKWORK_DATABASE_LIFECYCLE_COMMAND", "migrate") };
+    }
+    if process_mode == ProcessMode::SeedDatabases {
+        // Mark the explicit seed command so dependency-owned lifecycle guards
+        // admit the operator path; seeding remains ledger-guarded and must run
+        // after the schema migration phase.
+        unsafe { env::set_var("SDKWORK_DATABASE_LIFECYCLE_COMMAND", "seed") };
     }
 
     std::thread::Builder::new()
@@ -222,6 +231,11 @@ async fn run_gateway(process_mode: ProcessMode) -> anyhow::Result<()> {
         info!("sdkwork api gateway database migration completed");
         return Ok(());
     }
+    if process_mode == ProcessMode::SeedDatabases {
+        seed_embedded_databases(&config).await?;
+        info!("sdkwork api gateway database seed completed");
+        return Ok(());
+    }
     let bind: SocketAddr = config
         .server
         .bind
@@ -316,6 +330,9 @@ where
         if argument == MIGRATE_DATABASES_ARG {
             mode = ProcessMode::MigrateDatabases;
         }
+        if argument == SEED_DATABASES_ARG {
+            mode = ProcessMode::SeedDatabases;
+        }
     }
     mode
 }
@@ -333,6 +350,9 @@ fn print_help() {
            --bootstrap-databases Create/migrate every module schema without\n\
                                  composing owner assemblies, then exit\n\
            --migrate-databases   Run owner assembly database lifecycles and exit\n\
+           --seed-databases      Seed every discovered module (ledger-guarded,\n\
+                                 selected locale/profile) and exit; run after\n\
+                                 --migrate-databases\n\
            -h, --help            Print help without initializing the runtime\n\
            -V, --version         Print version without initializing the runtime",
         env!("CARGO_PKG_VERSION")
@@ -750,6 +770,24 @@ mod tests {
         assert_eq!(
             process_mode_from_args(["--config", "gateway.toml", BOOTSTRAP_DATABASES_ARG]),
             ProcessMode::BootstrapDatabases
+        );
+    }
+
+    #[test]
+    fn recognizes_explicit_database_seed_mode_and_defaults_to_serve() {
+        assert_eq!(
+            process_mode_from_args(["--config", "gateway.toml", SEED_DATABASES_ARG]),
+            ProcessMode::SeedDatabases
+        );
+        assert_eq!(
+            process_mode_from_args([SEED_DATABASES_ARG]),
+            ProcessMode::SeedDatabases
+        );
+        // Seed-on-start is opt-in: an ordinary start never selects the seed
+        // phase and therefore never writes seed data.
+        assert_eq!(
+            process_mode_from_args(["--config=gateway.toml"]),
+            ProcessMode::Serve
         );
     }
 

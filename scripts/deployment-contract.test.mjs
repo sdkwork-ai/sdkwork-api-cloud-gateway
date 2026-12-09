@@ -99,6 +99,36 @@ test('docker examples bind exactly the registered host family', () => {
   }
 });
 
+test('docker templates open the loopback-only local debug CORS allowance', () => {
+  // CORS_SPEC section 4.2 keeps loopback origins out of production-like
+  // profiles, so a browser console served by a local dev server cannot call a
+  // deployed edge cross-origin. The explicit debug allowance is the narrow
+  // exception: exact loopback origins on the enterprise-admin PC console port,
+  // declared by the packaged env templates and mapped by both compose files.
+  const debugOrigins = 'http://localhost:4173,http://127.0.0.1:4173';
+  const singleNode = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');
+  assert.match(
+    singleNode,
+    /SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: \$\{GATEWAY_CORS_LOCAL_DEBUG_ORIGINS-http:\/\/localhost:4173,http:\/\/127\.0\.0\.1:4173\}/u,
+  );
+  const bundle = readFileSync(path.join(appRoot, 'docker-compose.bundle.yml'), 'utf8');
+  assert.match(
+    bundle,
+    /SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: \$\{GATEWAY_CORS_LOCAL_DEBUG_ORIGINS:-\}/u,
+  );
+  for (const file of [
+    ...environments.map((environment) => path.join(appRoot, 'docker', 'env', `${environment}.env.example`)),
+    path.join(appRoot, 'docker', '.env.example'),
+  ]) {
+    const env = parseDotEnv(readFileSync(file, 'utf8'));
+    assert.equal(
+      env.GATEWAY_CORS_LOCAL_DEBUG_ORIGINS,
+      debugOrigins,
+      `${path.relative(appRoot, file)} must open the local debug CORS allowance`,
+    );
+  }
+});
+
 test('container deployment matrix covers both dependency modes in every environment', () => {
   const summaries = validateDeploymentMatrix(appRoot);
   assert.equal(summaries.length, environments.length * 2);
@@ -206,6 +236,11 @@ test('every container surface publishes the canonical deployment profile', () =>
   for (const file of ['docker-compose.yml', 'docker-compose.bundle.yml']) {
     const compose = readFileSync(path.join(appRoot, file), 'utf8');
     assert.match(compose, /SDKWORK_API_CLOUD_GATEWAY_DEPLOYMENT_PROFILE: \$\{GATEWAY_DEPLOYMENT_PROFILE:-standalone\}/u, file);
+    assert.match(
+      compose,
+      /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START: \$\{SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false\}/u,
+      file,
+    );
   }
   const entrypoint = readFileSync(
     path.join(appRoot, 'bin', 'container', 'entrypoint'),
@@ -220,6 +255,11 @@ test('every container surface publishes the canonical deployment profile', () =>
       'utf8',
     ));
     assert.equal(env.GATEWAY_DEPLOYMENT_PROFILE, 'standalone', environment);
+    assert.equal(
+      env.SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START,
+      'false',
+      `${environment}: seed-on-start must default off`,
+    );
   }
 });
 
@@ -388,6 +428,7 @@ test('packaged binary help and version bypass runtime initialization', () => {
 
 test('Ubuntu installer uses canonical runtime paths and preserves operator config', () => {
   const installer = readFileSync(path.join(appRoot, 'bin', 'packaging', 'install-ubuntu.sh'), 'utf8');
+  const moduleSh = readFileSync(path.join(appRoot, 'bin', 'lib', 'module.sh'), 'utf8');
   const gatewayUnit = readFileSync(
     path.join(appRoot, 'deployments', 'systemd', 'sdkwork-api-gateway.service'),
     'utf8',
@@ -403,6 +444,11 @@ test('Ubuntu installer uses canonical runtime paths and preserves operator confi
   assert.match(installer, /api-gateway\.env/u);
   assert.match(installer, /if \[ ! -e "\$config_target" \]/u);
   assert.match(installer, /--destdir/u);
+  assert.match(installer, /--seed-on-start/u);
+  assert.match(installer, /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=\$seed_on_start/u);
+  assert.match(installer, /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false/u);
+  assert.match(installer, /set_env SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START "true"/u);
+  assert.match(moduleSh, /--seed-on-start/u);
   assert.match(installer, /SDKWORK_IM_PRINCIPAL_DIRECTORY=postgres/u);
   assert.match(installer, /sdkwork-intelligence-knowledgebase-rpc-bin/u);
   assert.match(installer, /SDKWORK_DATABASE_URL_FILE=\/etc\/sdkwork\/database\/database\.url\.secret/u);
@@ -439,6 +485,10 @@ test('database lifecycle is explicit and delegated to owner assemblies', () => {
   );
 
   assert.match(compose, /SDKWORK_API_CLOUD_GATEWAY_MIGRATE_ON_START:/u);
+  assert.match(
+    compose,
+    /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START: \$\{SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false\}/u,
+  );
   assert.match(compose, /SDKWORK_DATABASE_AUTO_MIGRATE:-false/u);
   assert.match(compose, /SDKWORK_DATABASE_PROVISION:/u);
   assert.match(compose, /SDKWORK_KNOWLEDGEBASE_RPC_WAIT_HOST/u);
@@ -451,9 +501,13 @@ test('database lifecycle is explicit and delegated to owner assemblies', () => {
   assert.match(entrypoint, /sdkwork-api-cloud-gateway --provision-databases/u);
   assert.match(entrypoint, /sdkwork-api-cloud-gateway --bootstrap-databases/u);
   assert.match(entrypoint, /sdkwork-api-cloud-gateway --migrate-databases/u);
+  assert.match(entrypoint, /sdkwork-api-cloud-gateway --seed-databases/u);
+  assert.match(entrypoint, /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false/u);
   assert.match(systemd, /ExecStartPre=.* --provision-databases/u);
   assert.match(systemd, /ExecStartPre=.* --bootstrap-databases/u);
   assert.match(systemd, /ExecStartPre=.* --migrate-databases/u);
+  assert.match(systemd, /--seed-databases/u);
+  assert.match(systemd, /SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START:-false/u);
   assert.ok(
     entrypoint.indexOf('sdkwork-api-cloud-gateway --provision-databases')
       < entrypoint.indexOf('sdkwork-api-cloud-gateway --bootstrap-databases'),
@@ -471,6 +525,14 @@ test('database lifecycle is explicit and delegated to owner assemblies', () => {
   assert.ok(
     systemd.indexOf('--bootstrap-databases') < systemd.indexOf('--migrate-databases'),
     'systemd module schema bootstrap must run before owner assembly migration',
+  );
+  assert.ok(
+    entrypoint.indexOf('--migrate-databases') < entrypoint.indexOf('--seed-databases'),
+    'container seed phase must run after schema migration',
+  );
+  assert.ok(
+    systemd.indexOf('--migrate-databases') < systemd.indexOf('--seed-databases'),
+    'systemd seed phase must run after schema migration',
   );
   assert.doesNotMatch(gatewayCargo, /database-host/u);
   assert.doesNotMatch(bootstrap, /_database_host::/u);

@@ -96,6 +96,8 @@ this directory holds the deployment assets those entrypoints drive.
 #    Install/start also runs --provision-databases, --bootstrap-databases, and
 #    --migrate-databases, so a fresh host can instead supply
 #    GATEWAY_POSTGRES_ADMIN_* in the env file.
+#    Optional seed phase: SDKWORK_API_CLOUD_GATEWAY_SEED_ON_START=true runs
+#    --seed-databases after migration (default off).
 pnpm db:postgres:provision
 
 # 2. Configure secrets (docker/env/<environment>.env from *.env.example)
@@ -106,6 +108,33 @@ bin/docker-deploy.sh install --environment development
 bin/docker-deploy.sh install --environment production --yes --replicas 3
 bin/docker-deploy.sh status  --environment production
 ```
+
+## Local debugging CORS (loopback-only exception)
+
+`CORS_SPEC.md` section 4.2 keeps loopback origins out of production-like
+profiles, so a browser console served by a local dev server (for example the
+`sdkwork-enterprise-admin` PC console on `http://127.0.0.1:4173`) cannot call a
+deployed edge cross-origin. `GATEWAY_CORS_LOCAL_DEBUG_ORIGINS` is the explicit
+exception and is **loopback-only by construction**:
+
+- Every entry must be an exact `http(s)://localhost:<port>`,
+  `http(s)://127.0.0.1:<port>` or `http(s)://[::1]:<port>` origin. The gateway
+  rejects remote hosts, wildcards, credentials, paths and queries at startup, so
+  the switch can never widen the allowlist beyond the machine that asked.
+- The packaged templates enable the PC console origins
+  (`http://localhost:4173,http://127.0.0.1:4173`). Set the key empty
+  (`GATEWAY_CORS_LOCAL_DEBUG_ORIGINS=`) in `docker/env/<environment>.env` to
+  restore the strict profile: the single-node `docker-compose.yml` uses an
+  unset-only fallback, so an explicitly empty value stays empty, and the
+  install-bundle compose takes the value from the environment file (its own
+  default is empty).
+- A production-like deployment logs a startup warning while the allowance is
+  non-empty. It never modifies `GATEWAY_CORS_ALLOWED_ORIGINS`, the registered
+  console host pattern, or the admin-managed dynamic policy.
+
+The preferred local workflow remains same-origin API fan-out (the console's own
+Vite proxy); the loopback allowance exists for the cases that must speak to the
+deployed edge directly.
 
 ## Port and domain matrix
 

@@ -252,6 +252,91 @@ fn development_cors_can_be_overridden_for_lan_clients() {
 }
 
 #[test]
+fn local_debug_origins_accept_loopback_with_an_explicit_port() {
+    let config = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [service]
+        environment = "production"
+
+        [cors]
+        allowAnyOrigin = false
+        allowedOrigins = ["https://api.sdkwork.com"]
+        localDebugOrigins = ["http://127.0.0.1:4173", "http://localhost:4173", "http://[::1]:4173"]
+        "#,
+    )
+    .expect("loopback debug origins are valid in a production profile");
+
+    assert_eq!(
+        config.cors.local_debug_origins,
+        vec![
+            "http://127.0.0.1:4173".to_owned(),
+            "http://localhost:4173".to_owned(),
+            "http://[::1]:4173".to_owned(),
+        ]
+    );
+    // The debug list stays separate from the production exact allowlist.
+    assert!(!config
+        .cors
+        .allowed_origins
+        .contains(&"http://127.0.0.1:4173".to_owned()));
+
+    let mut env = HashMap::new();
+    env.insert(
+        "SDKWORK_CORS_LOCAL_DEBUG_ORIGINS".to_owned(),
+        "http://127.0.0.1:5173, http://localhost:5173".to_owned(),
+    );
+    let overridden = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [service]
+        environment = "production"
+
+        [cors]
+        allowAnyOrigin = false
+        allowedOrigins = ["https://api.sdkwork.com"]
+        "#,
+    )
+    .expect("production config")
+    .with_env_overrides(&env)
+    .expect("local debug origin override");
+    assert_eq!(
+        overridden.cors.local_debug_origins,
+        vec![
+            "http://127.0.0.1:5173".to_owned(),
+            "http://localhost:5173".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn local_debug_origins_reject_remote_hosts_and_malformed_entries() {
+    for origin in [
+        "http://10.0.0.5:4173",
+        "https://console.sdkwork.com",
+        "http://127.0.0.1",
+        "http://127.0.0.1:0",
+        "http://127.0.0.1:99999",
+        "http://localhost:4173/path",
+        "http://*.localhost:4173",
+    ] {
+        let toml = format!(
+            r#"
+            [service]
+            environment = "production"
+
+            [cors]
+            allowAnyOrigin = false
+            allowedOrigins = ["https://api.sdkwork.com"]
+            localDebugOrigins = ["{origin}"]
+            "#
+        );
+        assert!(
+            GatewayRuntimeConfig::from_toml_str(&toml).is_err(),
+            "local debug origin should be rejected: {origin}"
+        );
+    }
+}
+
+#[test]
 fn finalize_registered_client_cors_merges_desktop_and_mini_program_origins() {
     let config = GatewayRuntimeConfig::from_toml_str(
         r#"
