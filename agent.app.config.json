@@ -187,12 +187,20 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.200",
+    "currentVersion": "0.1.201",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.200"
+      "BETA": "0.1.201"
     },
     "notes": [
+      {
+        "version": "0.1.201",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.201",
+        "summary": "Adds a read-only DNS check for manual certificate orders. POST /app/v3/api/certificates/{id}/challenge/check reports whether each TXT value is visible and returns the resolver evidence, without releasing the order or asking the CA to validate — so the console can offer a repeatable 'check my DNS' action next to the one-shot issue command.",
+        "content": "The Deployments module's release step already ran the DNS self-check before handing an order to the CA, but it was only reachable as part of that release: an operator whose record had not propagated could only retry the release, which re-checks and records. The new check operation uses the same CertificatePresentationInspectorPort, answers per TXT value with the resolver reports, records nothing, and does not touch the order lease or state. Wildcard orders report both the wildcard and apex values even though they share one _acme-challenge owner, which is what the console now explains. Verification: the manual DNS-01 integration suite grows a case proving a hidden record checks as not-visible without releasing, a visible one checks as visible without releasing, and only the release command starts validation; 7/7 pass."
+      },
       {
         "version": "0.1.200",
         "channel": "BETA",
