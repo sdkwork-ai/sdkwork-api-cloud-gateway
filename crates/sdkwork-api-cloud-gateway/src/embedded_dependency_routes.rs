@@ -6,6 +6,9 @@
 //! the resulting modules through `ApiModuleRegistry`. No dependency is reached
 //! over HTTP, so the composition never loops back to this gateway's listener.
 
+#[cfg(feature = "foundation-settings")]
+use std::sync::Arc;
+
 use sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig;
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_web_bootstrap::WebModule;
@@ -920,9 +923,16 @@ pub async fn bootstrap_embedded_dependency_contributions(
 
     #[cfg(feature = "foundation-settings")]
     if workspace_surface_enabled(config, "sdkwork-settings") {
-        let module = sdkwork_api_settings_assembly::web_module()
-            .await
-            .map_err(|message| workspace_build_error(config, "sdkwork-settings", message))?;
+        let DatabasePool::Postgres(pg_pool, _) = pool;
+        let cors_authorizer = Arc::new(GatewaySettingsCorsAuthorizer(
+            crate::platform_authority::IamPlatformAuthority::new(pg_pool.clone(), config),
+        ));
+        let module = sdkwork_api_settings_assembly::web_module_with_pool_and_cors_authorizer(
+            pool.clone(),
+            cors_authorizer,
+        )
+        .await
+        .map_err(|message| workspace_build_error(config, "sdkwork-settings", message))?;
         modules.push(module);
     }
 
@@ -935,6 +945,21 @@ pub async fn bootstrap_embedded_dependency_contributions(
     }
 
     Ok(EmbeddedDependencyBootstrap { modules, runtime })
+}
+
+#[cfg(feature = "foundation-settings")]
+struct GatewaySettingsCorsAuthorizer(crate::platform_authority::IamPlatformAuthority);
+
+#[cfg(feature = "foundation-settings")]
+impl sdkwork_api_settings_assembly::PlatformCorsAuthorizer for GatewaySettingsCorsAuthorizer {
+    fn is_platform_cors_admin<'a>(
+        &'a self,
+        ctx: &'a sdkwork_web_core::WebRequestContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<bool, String>> + Send + 'a>>
+    {
+        use crate::platform_authority::PlatformAuthority;
+        self.0.is_platform_admin(ctx)
+    }
 }
 
 fn workspace_surface_enabled(config: &GatewayRuntimeConfig, workspace: &str) -> bool {

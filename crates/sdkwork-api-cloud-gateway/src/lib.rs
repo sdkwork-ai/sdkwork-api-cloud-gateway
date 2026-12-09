@@ -16,6 +16,7 @@ mod health;
 mod metrics;
 mod openapi;
 /// One platform-administrator definition for the gateway-owned console surfaces.
+#[cfg(any(feature = "foundation-appbase", feature = "foundation-settings"))]
 pub mod platform_authority;
 mod policy;
 mod runtime;

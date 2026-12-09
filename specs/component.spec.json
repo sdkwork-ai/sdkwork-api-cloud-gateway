@@ -4572,7 +4572,7 @@
       "runtimeModes": [
         "embedded"
       ],
-      "executableExport": "sdkwork_api_settings_assembly::web_module",
+      "executableExport": "sdkwork_api_settings_assembly::web_module_with_pool_and_cors_authorizer",
       "coverage": "sdkwork-settings-app-api-embedded-assembly-routes"
     },
     {
@@ -4588,7 +4588,7 @@
       "runtimeModes": [
         "embedded"
       ],
-      "executableExport": "sdkwork_api_settings_assembly::web_module",
+      "executableExport": "sdkwork_api_settings_assembly::web_module_with_pool_and_cors_authorizer",
       "coverage": "sdkwork-settings-backend-api-embedded-assembly-routes"
     },
     {

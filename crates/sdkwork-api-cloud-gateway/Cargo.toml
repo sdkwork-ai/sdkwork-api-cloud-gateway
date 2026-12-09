@@ -159,7 +159,10 @@ foundation-log = ["dep:sdkwork-api-log-assembly"]
 foundation-messaging = ["dep:sdkwork-api-messaging-assembly"]
 foundation-notes = ["dep:sdkwork-api-notes-assembly"]
 foundation-search = ["dep:sdkwork-api-search-assembly"]
-foundation-settings = ["dep:sdkwork-api-settings-assembly"]
+foundation-settings = [
+    "dep:sdkwork-api-settings-assembly",
+    "dep:sdkwork-iam-bootstrap",
+]
 foundation-plugins = ["dep:sdkwork-api-plugins-assembly"]
 # Per-user VM instances (`/app/v3/api/sandbox/sandbox_instances`) consumed by
 # the Cloud Router `VM 实例` console; served by sdkwork-sandbox's app-api face.
