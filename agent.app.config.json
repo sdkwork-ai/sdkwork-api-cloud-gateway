@@ -187,12 +187,19 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.204",
+    "currentVersion": "0.1.205",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.204"
+      "BETA": "0.1.205"
     },
     "notes": [
+      {
+        "version": "0.1.205",
+        "channel": "BETA",
+        "title": "sdkwork-api-cloud-gateway-v0.1.205",
+        "summary": "Certificate archive files are spooled to a local staging file before the Drive upload, with guaranteed cleanup.",
+        "content": "The archive uploaded certificate files straight from memory. Each file is now written to an owner-only staging file and uploaded from that path, so the object store reads it from disk rather than the worker carrying a second copy. The staging guard deletes the file on drop (success, Drive error, panic), and every archive pass sweeps files older than an hour so a killed process cannot accumulate leftovers. Only public certificate material is staged; the bundle policy refuses a private key before this code runs. This release also passes SDKWORK_DEPLOY_TRUST_ANCHOR_FILE through to the module (defaults to the image ISRG Root X1): without it a successful issuance is refused at material verification because the LE chain stops at the intermediate."
+      },
       {
         "version": "0.1.204",
         "channel": "BETA",
