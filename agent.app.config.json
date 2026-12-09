@@ -187,12 +187,19 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.202",
+    "currentVersion": "0.1.203",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.202"
+      "BETA": "0.1.203"
     },
     "notes": [
+      {
+        "version": "0.1.203",
+        "channel": "BETA",
+        "title": "sdkwork-api-cloud-gateway-v0.1.203",
+        "summary": "Rebuild of the wildcard-only planning change after restoring the settings migration headers: the 0.1.202 image computed new checksums for unchanged CORS migrations and could not boot against the production history.",
+        "content": "The 0.1.202 image was built from a working tree where the sdkwork-settings CORS migrations had lost their sdkwork:migration header comment block. The SQL bodies were byte-identical, but the migration checksum changed, so the gateway refused to start against the production history (checksum_mismatch for settings 0001 and 0002) and crash-looped. The headers are restored so the module hashes match again, and this tag carries the same wildcard-only planning change: a wildcard request plans exactly the requested identifier. 0.1.202 was never deployed; production stayed on 0.1.201 throughout."
+      },
       {
         "version": "0.1.202",
         "channel": "BETA",
@@ -238,8 +245,7 @@
           "cloudrouter: degrade to the local per-node limiter when the Redis rate-limit store fails instead of answering 429 (production emitted a false 429 while the quota bucket was at 4 rps of 40 burst)",
           "cloudrouter: enforce a risk rule's requests_per_minute on a minute window instead of the 24-hour window that divided it by 1440",
           "tool-cloudrouter: cap upstream error bodies at 64 KiB and reject streamed tool-call indexes above 64 so a hostile frame cannot size an allocation",
-          "release: 0.1.198 is built from the sdkwork-agents and sdkwork-cloudrouter workspaces carrying these fixes; 0.1.197 stays addressable for rollback"
-,
+          "release: 0.1.198 is built from the sdkwork-agents and sdkwork-cloudrouter workspaces carrying these fixes; 0.1.197 stays addressable for rollback",
           "membership: ship the angel membership program across service, routes, SDKs and portal, with qualification catalog and plan-administration migration 0009",
           "cloudrouter: add membership package plans and the token plan team console",
           "news: redesign the news mini program and mobile client surfaces",
