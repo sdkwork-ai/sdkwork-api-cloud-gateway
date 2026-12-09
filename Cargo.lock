@@ -7402,6 +7402,7 @@ dependencies = [
  "async-trait",
  "axum 0.8.9",
  "bytes",
+ "futures-util",
  "http-body-util",
  "opentelemetry 0.31.0",
  "opentelemetry-otlp 0.31.1",

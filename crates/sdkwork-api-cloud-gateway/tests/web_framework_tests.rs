@@ -109,6 +109,7 @@ fn vendor_wire_router() -> Router {
             cargo_feature: None,
             cargo_dependency: None,
             coverage: String::new(),
+            route_generation: "dependency-surface-prefix-route".to_string(),
         }],
         ..GatewayRuntimeConfig::default()
     };

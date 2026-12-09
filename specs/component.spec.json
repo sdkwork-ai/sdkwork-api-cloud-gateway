@@ -323,6 +323,20 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "app",
+      "prefix": "/app/v3/api/ai/realtime/ws",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-agent-realtime-plane",
+      "routeGeneration": "dependency-realtime-websocket-route"
+    },
+    {
+      "surface": "app",
+      "prefix": "/app/v3/api/ai/devices/realtime/ws",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-agent-realtime-plane",
+      "routeGeneration": "dependency-realtime-websocket-route"
+    },
+    {
       "surface": "backend",
       "prefix": "/backend/v3/api/ai",
       "ownership": "dependency",
@@ -3175,6 +3189,24 @@
       "executableExport": "sdkwork_api_agents_assembly::web_module_with_pool"
     },
     {
+      "serviceId": "sdkwork-agent-realtime-plane",
+      "workspace": "sdkwork-agents",
+      "apiAuthority": "sdkwork-agent-app-api",
+      "sdkFamily": "sdkwork-agent-app-sdk",
+      "apiPrefixes": [
+        "/app/v3/api/ai/realtime/ws",
+        "/app/v3/api/ai/devices/realtime/ws"
+      ],
+      "coverage": "sdkwork-agent-realtime-plane-embedded-bootstrap",
+      "runtimeModes": [
+        "embedded"
+      ],
+      "runtimeSurface": true,
+      "cargoFeature": "foundation-agents",
+      "cargoDependency": "sdkwork-api-agents-assembly",
+      "executableExport": "sdkwork_api_agents_assembly::web_module_with_pool"
+    },
+    {
       "serviceId": "sdkwork-generations-app-api",
       "workspace": "sdkwork-generations",
       "apiAuthority": "sdkwork-generations-app-api",
@@ -4606,6 +4638,7 @@
       "broad app or backend prefixes are accepted only when dependencyRoutes restrict ownership to assembly-declared route patterns",
       "sdkwork-im-app-api owns the declared /app/v3/api IM routes, sdkwork-im-backend-api owns the control-plane routes, and sdkwork-im-open-api exclusively owns /im/v3/api",
       "sdkwork-im-realtime-plane owns the /im/v3/api/realtime/ws WebSocket upgrade surface and hosts the session-gateway realtime plane per ADR-20260809-platform-gateway-realtime-hosting; link transport binds are server-side declarations, not HTTP ingress",
+      "sdkwork-agent-realtime-plane owns the /app/v3/api/ai/realtime/ws and /app/v3/api/ai/devices/realtime/ws WebSocket upgrade surfaces; the agents assembly terminates the sockets and the gateway preserves the Connection/Upgrade handshake instead of buffering it as an HTTP request body",
       "sdkwork-cloudrouter app, backend, and open authorities expose only their declared non-overlapping prefixes through one embedded assembly",
       "non-appbase dependency surfaces route by apiPrefix/{*path}",
       "workspace foundation dependency surfaces are added only when existing SDK assembly plus materialized OpenAPI paths or normalized route manifest evidence provides a stable route prefix; empty or generic-only SDK assemblies are not gateway startup dependencies",
@@ -4935,13 +4968,14 @@
       ],
       "auditCategory": "policy"
     },
-    "requestBodyLimit": {
-      "configField": "request.maxBodyBytes",
-      "policyOverrideField": "policy.rules[].maxBodyBytes",
-      "defaultBytes": 33554432,
-      "overflowStatus": 413,
-      "problemTitle": "request_body_too_large"
-    },
+  "requestBodyLimit": {
+    "configField": "request.maxBodyBytes",
+    "policyOverrideField": "policy.rules[].maxBodyBytes",
+    "defaultBytes": 33554432,
+    "overflowStatus": 413,
+    "problemTitle": "request_body_too_large",
+    "websocketUpgradeExemption": "an RFC 6455 upgrade request matched to a realtime websocket surface is dispatched without buffering or hop-by-hop header stripping; request.maxBodyBytes bounds HTTP payloads, not the upgraded stream"
+  },
     "generatedRequestIdFormat": "uuid-v4",
     "webFramework": {
       "enabledByDefault": true,

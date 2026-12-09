@@ -329,6 +329,7 @@ sdkwork-api-settings-assembly = { workspace = true, optional = true }
 sdkwork-api-plugins-assembly = { workspace = true, optional = true }
 
 [dev-dependencies]
+futures-util.workspace = true
 http-body-util.workspace = true
 sdkwork-web-core.workspace = true
 tokio.workspace = true

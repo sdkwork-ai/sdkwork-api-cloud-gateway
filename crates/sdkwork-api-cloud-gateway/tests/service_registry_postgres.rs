@@ -44,6 +44,7 @@ fn surface(workspace: &str, service_id: &str, api_prefix: &str) -> DependencyApi
         cargo_feature: None,
         cargo_dependency: None,
         coverage: "test".to_owned(),
+        route_generation: "dependency-surface-prefix-route".to_owned(),
     }
 }
 

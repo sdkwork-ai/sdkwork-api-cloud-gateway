@@ -10,6 +10,7 @@ use sdkwork_api_cloud_gateway::{
 use sdkwork_api_cloud_gateway_config::{
     DependencyApiSurfaceConfig, DependencyRuntimeMode, GatewayRuntimeConfig,
 };
+use sdkwork_api_cloud_gateway_registry::{GatewayRouteRegistry, RouteProtocol};
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::Path};
 use tower::ServiceExt;
@@ -28,6 +29,7 @@ fn surface(service_id: &str, prefix: &str) -> DependencyApiSurfaceConfig {
         cargo_feature: Some("foundation-test".to_string()),
         cargo_dependency: Some("sdkwork-api-test-assembly".to_string()),
         coverage: "embedded-assembly-routes".to_string(),
+        route_generation: "dependency-surface-prefix-route".to_string(),
     }
 }
 
@@ -108,6 +110,84 @@ fn application_manifest_declares_the_agents_backend_surface() {
         surface.cargo_dependency.as_deref(),
         Some("sdkwork-api-agents-assembly")
     );
+}
+
+#[test]
+fn application_manifest_declares_the_agents_realtime_websocket_surface() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("workspace root");
+    let manifest = GatewayRuntimeConfig::from_application_root(root).expect("load app manifest");
+    let surface = manifest
+        .dependency_surfaces
+        .iter()
+        .find(|surface| surface.api_prefix == "/app/v3/api/ai/realtime/ws")
+        .expect("agents realtime websocket surface must be declared");
+
+    assert_eq!(surface.workspace, "sdkwork-agents");
+    assert_eq!(surface.service_id, "sdkwork-agent-realtime-plane");
+    assert_eq!(surface.surface, "app");
+    assert!(surface.is_realtime_websocket_route());
+
+    // The route registry must carry the declared protocol, not infer it from
+    // the request: the gateway dispatches upgrades by descriptor.
+    let registry = GatewayRouteRegistry::from_dependency_surfaces(&manifest.dependency_surfaces);
+    let realtime = registry
+        .resolve("GET", "/app/v3/api/ai/realtime/ws")
+        .expect("the agents realtime surface resolves");
+    assert_eq!(realtime.service_id, "sdkwork-agent-realtime-plane");
+    assert_eq!(realtime.protocol, RouteProtocol::WebSocket);
+
+    let device = manifest
+        .dependency_surfaces
+        .iter()
+        .find(|surface| surface.api_prefix == "/app/v3/api/ai/devices/realtime/ws")
+        .expect("the agents device realtime surface must be declared");
+    assert!(device.is_realtime_websocket_route());
+    assert_eq!(
+        registry
+            .resolve("GET", "/app/v3/api/ai/devices/realtime/ws")
+            .expect("the device realtime surface resolves")
+            .protocol,
+        RouteProtocol::WebSocket
+    );
+
+    // The broad agents app-api surface stays a normal HTTP surface.
+    let agents = registry
+        .resolve("GET", "/app/v3/api/ai/agents")
+        .expect("the agents app-api surface resolves");
+    assert_eq!(agents.service_id, "sdkwork-agent-app-api");
+    assert_eq!(agents.protocol, RouteProtocol::Http);
+}
+
+#[test]
+fn shipped_component_spec_marks_every_realtime_websocket_surface() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("workspace root");
+    let manifest = GatewayRuntimeConfig::from_application_root(root).expect("load app manifest");
+
+    // The IM plane keeps its upgrade public because it authenticates in-band;
+    // the agents surfaces keep their own route auth (dual-token handshake for
+    // the browser/agent socket, in-band for the device socket). All three are
+    // HTTP upgrade surfaces, not request/response operations.
+    for prefix in [
+        "/im/v3/api/realtime/ws",
+        "/app/v3/api/ai/realtime/ws",
+        "/app/v3/api/ai/devices/realtime/ws",
+    ] {
+        let surface = manifest
+            .dependency_surfaces
+            .iter()
+            .find(|surface| surface.api_prefix == prefix)
+            .unwrap_or_else(|| panic!("realtime websocket surface {prefix} must be declared"));
+        assert!(
+            surface.is_realtime_websocket_route(),
+            "{prefix} must be generated as a realtime websocket route"
+        );
+    }
 }
 
 #[cfg(feature = "foundation-agents")]

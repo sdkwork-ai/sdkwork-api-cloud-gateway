@@ -10,7 +10,7 @@ use std::{
 use axum::{
     body::{to_bytes, Body},
     extract::{ConnectInfo, State},
-    http::{header, HeaderMap, HeaderValue, Request, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Method, Request, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -25,7 +25,8 @@ use sdkwork_api_cloud_gateway_observability::{
     GatewayAccessLogInput, GatewayAuditLogInput,
 };
 use sdkwork_api_cloud_gateway_registry::{
-    GatewayRouteRegistry, RouteDescriptor, RouteExecutionTarget, RouteProtocol, RouteVisibility,
+    route_protocol_for_surface, GatewayRouteRegistry, RouteDescriptor, RouteExecutionTarget,
+    RouteVisibility,
 };
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_web_bootstrap::{ApiModuleRegistry, WebModule};
@@ -407,9 +408,14 @@ async fn build_embedded_router(
     #[cfg(feature = "foundation-im-realtime")]
     {
         // The embedded IM realtime plane serves its WebSocket upgrade outside
-        // the Web Framework interceptor pipeline; the path must be public so
-        // the 101 upgrade is not rejected (mirrors the IM standalone gateway's
-        // im_service_public_path_prefixes).
+        // the Web Framework interceptor pipeline and authenticates in-band (the
+        // first `auth.init` frame), so the upgrade request carries no platform
+        // credential; the path must be public or the 101 is rejected (mirrors
+        // the IM standalone gateway's im_service_public_path_prefixes). Other
+        // realtime surfaces keep their declared route auth: the agents
+        // `/app/v3/api/ai/realtime/ws` handshake is dual-token authenticated
+        // before the upgrade, and only its device socket is declared public by
+        // the owner assembly's own route manifest.
         public_path_prefixes.push("/im/v3/api/realtime/ws".to_owned());
     }
     let open_api_prefixes = config
@@ -1328,37 +1334,49 @@ async fn route_dependency_request(
     let request_method = request.method().as_str().to_string();
     let request_path = request.uri().path().to_string();
     let request_headers = request.headers().clone();
-    let request = match enforce_request_body_limit(
-        request,
-        policy_decision.max_body_bytes(state.config.request.max_body_bytes),
-    )
-    .await
-    {
-        Ok(request) => request,
-        Err(rejection) => {
-            if let Some(scope) = policy_decision.max_body_bytes_scope() {
-                state.metrics.record_policy_rejection(
-                    state.config.service.name.as_str(),
-                    rejection.title,
-                    scope,
-                    rejection.status,
-                );
-                emit_audit_log(
-                    state.as_ref(),
-                    GatewayAuditLogEmitInput {
-                        category: "policy",
-                        action: "reject",
-                        reason: rejection.title,
-                        scope: Some(scope),
-                        status: rejection.status,
-                        method: request_method.as_str(),
-                        path: request_path.as_str(),
-                        headers: &request_headers,
-                    },
-                );
+    // A WebSocket handshake is connection-level, not message-level: the
+    // composed dependency answers it through `axum::extract::ws::WebSocketUpgrade`,
+    // which reads `Connection`, `Upgrade`, and the `Sec-WebSocket-*` headers and
+    // then takes over the upgraded stream. Buffering the (empty) handshake body
+    // would drop `Connection`/`Upgrade` as hop-by-hop (RFC 9110 §7.6.1) and
+    // rewrite its framing, so the gateway cannot perform its usual body-limit
+    // handoff for an upgrade. Dispatch it untouched; the configured body limit
+    // describes HTTP payloads, and the upgraded stream is not one.
+    let request = if is_websocket_upgrade(&request) {
+        request
+    } else {
+        match enforce_request_body_limit(
+            request,
+            policy_decision.max_body_bytes(state.config.request.max_body_bytes),
+        )
+        .await
+        {
+            Ok(request) => request,
+            Err(rejection) => {
+                if let Some(scope) = policy_decision.max_body_bytes_scope() {
+                    state.metrics.record_policy_rejection(
+                        state.config.service.name.as_str(),
+                        rejection.title,
+                        scope,
+                        rejection.status,
+                    );
+                    emit_audit_log(
+                        state.as_ref(),
+                        GatewayAuditLogEmitInput {
+                            category: "policy",
+                            action: "reject",
+                            reason: rejection.title,
+                            scope: Some(scope),
+                            status: rejection.status,
+                            method: request_method.as_str(),
+                            path: request_path.as_str(),
+                            headers: &request_headers,
+                        },
+                    );
+                }
+                let title = rejection.title;
+                return mark_failure_class(rejection.into_response(), title);
             }
-            let title = rejection.title;
-            return mark_failure_class(rejection.into_response(), title);
         }
     };
 
@@ -1455,6 +1473,37 @@ const HOP_BY_HOP_REQUEST_HEADERS: [&str; 9] = [
     "transfer-encoding",
     "upgrade",
 ];
+
+/// True when the request is a WebSocket protocol upgrade (RFC 6455 §4.1).
+///
+/// Both header values are case-insensitive token lists, not opaque strings:
+/// `Connection: keep-alive, Upgrade` and `Upgrade: WebSocket` are both valid
+/// handshakes, and a proxy may fold repeated header lines into one list. An
+/// upgrade is dispatched with its connection vocabulary intact because the
+/// composed dependency, not the gateway, terminates the WebSocket.
+fn is_websocket_upgrade(request: &Request<Body>) -> bool {
+    request.method() == Method::GET
+        && header_has_token(request.headers(), header::CONNECTION, "upgrade")
+        && header_has_token(request.headers(), header::UPGRADE, "websocket")
+}
+
+fn header_has_token(headers: &HeaderMap, name: header::HeaderName, token: &str) -> bool {
+    headers
+        .get_all(name)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|candidate| {
+            let candidate = candidate.trim();
+            // `Upgrade` allows an optional `/version` suffix; `Connection`
+            // never has one, but accepting it costs nothing and keeps the
+            // tokenizer shared.
+            candidate
+                .split('/')
+                .next()
+                .is_some_and(|protocol| protocol.trim().eq_ignore_ascii_case(token))
+        })
+}
 
 async fn enforce_request_body_limit(
     request: Request<Body>,
@@ -1603,7 +1652,7 @@ fn exact_registry_for_modules(
                     api_prefix: surface.api_prefix.clone(),
                     surface: surface.surface.clone(),
                     methods: vec![http_method_name(route.method).to_owned()],
-                    protocol: RouteProtocol::Http,
+                    protocol: route_protocol_for_surface(surface),
                     visibility: route_visibility(surface_name),
                     execution_target: RouteExecutionTarget::Dependency,
                     sdk_target: Some(surface.sdk_family.clone()),
@@ -2148,6 +2197,66 @@ mod tests {
 
         assert_eq!(rejection.status, StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(rejection.title, "request_body_too_large");
+    }
+
+    fn upgrade_request(
+        method: &str,
+        path: &str,
+        connection: Option<&str>,
+        upgrade: Option<&str>,
+    ) -> Request<Body> {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(connection) = connection {
+            builder = builder.header("connection", connection);
+        }
+        if let Some(upgrade) = upgrade {
+            builder = builder.header("upgrade", upgrade);
+        }
+        builder.body(Body::empty()).expect("upgrade request")
+    }
+
+    #[test]
+    fn websocket_upgrade_detection_accepts_case_insensitive_token_lists() {
+        for connection in ["upgrade", "keep-alive, Upgrade", "Upgrade, keep-alive"] {
+            for upgrade in ["websocket", "WebSocket", "websocket/13"] {
+                let request = upgrade_request(
+                    "GET",
+                    "/app/v3/api/ai/realtime/ws",
+                    Some(connection),
+                    Some(upgrade),
+                );
+                assert!(
+                    is_websocket_upgrade(&request),
+                    "`Connection: {connection}` / `Upgrade: {upgrade}` must be recognized"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn websocket_upgrade_detection_leaves_ordinary_http_alone() {
+        for request in [
+            // The upgrade vocabulary belongs to a GET handshake.
+            upgrade_request(
+                "POST",
+                "/app/v3/api/ai/realtime/ws",
+                Some("upgrade"),
+                Some("websocket"),
+            ),
+            // `Connection: upgrade` without the protocol is not a WebSocket.
+            upgrade_request("GET", "/app/v3/api/ai/realtime/ws", Some("upgrade"), None),
+            // An h2c upgrade is a different protocol.
+            upgrade_request(
+                "GET",
+                "/app/v3/api/ai/realtime/ws",
+                Some("upgrade"),
+                Some("h2c"),
+            ),
+            // Ordinary API traffic keeps its own connection semantics.
+            upgrade_request("GET", "/app/v3/api/ai/agents", Some("keep-alive"), None),
+        ] {
+            assert!(!is_websocket_upgrade(&request));
+        }
     }
 
     #[test]

@@ -266,6 +266,35 @@ curl -s -X POST -H 'content-type: application/json' \
   -d '{}' http://127.0.0.1:18080/iot/xiaozhi/ota
 ```
 
+### 7.3 WebSocket Upgrade Dispatch
+
+A route declared by `apiSurfaces[].routeGeneration =
+"dependency-realtime-websocket-route"` is a WebSocket upgrade surface, and the
+gateway records `RouteProtocol::WebSocket` on every route descriptor generated
+for it.
+
+The dependency handoff normally buffers a matched request body, rewrites
+`Content-Length`, and drops the hop-by-hop `Connection`/`Upgrade` headers before
+the in-process dispatch (RFC 9110 §7.6.1). A WebSocket handshake is exempt: it
+is a connection-level upgrade, the composed dependency terminates it through
+`axum::extract::ws::WebSocketUpgrade`, and the upgraded stream carries in-band
+authentication. Buffering would strip the handshake vocabulary and answer with a
+credential or upgrade rejection instead of `101 Switching Protocols`. The
+gateway therefore dispatches such a request untouched, and the configured
+request body limit does not apply to the upgraded stream.
+
+Upgrade authentication stays with the route's declared auth. The IM plane's
+`/im/v3/api/realtime/ws` is public because it authenticates in-band on the first
+`auth.init` frame, so the gateway keeps that path in the Web Framework's public
+path prefixes. The agents `/app/v3/api/ai/realtime/ws` handshake is dual-token
+authenticated before the upgrade and therefore remains inside the normal app-api
+profile; its device socket `/app/v3/api/ai/devices/realtime/ws` is declared
+public by the agents route manifest and authenticates through `auth.init`.
+
+Evidence: `tests/websocket_proxy_tests.rs` serves a fake embedded agents surface
+on `127.0.0.1:0` and performs a real handshake plus frame exchange through the
+gateway, asserting the negotiated subprotocol and forwarded end-to-end headers.
+
 ## 8. Architecture Decision Index
 
 See linked TECH shards in the document map above. Key decisions:

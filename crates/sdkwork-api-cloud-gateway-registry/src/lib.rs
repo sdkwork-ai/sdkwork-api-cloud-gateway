@@ -299,11 +299,24 @@ fn dependency_surface_route(surface: &DependencyApiSurfaceConfig) -> RouteDescri
         api_prefix: surface.api_prefix.clone(),
         surface: surface.surface.clone(),
         methods: vec!["*".to_string()],
-        protocol: RouteProtocol::Http,
+        // A realtime WebSocket surface is a protocol upgrade, not a
+        // request/response operation; the descriptor carries that so every
+        // consumer of the route inventory (dispatch, diagnostics, evidence)
+        // reads one declared protocol instead of inferring it from the path.
+        protocol: route_protocol_for_surface(surface),
         visibility: visibility_from_surface(surface.surface.as_str()),
         execution_target: RouteExecutionTarget::Dependency,
         sdk_target: Some(surface.sdk_family.clone()),
         requires_executable_dependency: surface.executable_export.is_some(),
+    }
+}
+
+/// Route protocol implied by the surface's declared `routeGeneration`.
+pub fn route_protocol_for_surface(surface: &DependencyApiSurfaceConfig) -> RouteProtocol {
+    if surface.is_realtime_websocket_route() {
+        RouteProtocol::WebSocket
+    } else {
+        RouteProtocol::Http
     }
 }
 

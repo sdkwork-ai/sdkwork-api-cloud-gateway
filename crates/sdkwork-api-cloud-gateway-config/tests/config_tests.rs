@@ -1333,3 +1333,47 @@ fn web_rate_limit_zero_disables_and_a_zero_window_is_rejected() {
     )
     .is_err());
 }
+
+#[test]
+fn component_surface_route_generation_reaches_the_runtime_surface() {
+    let config = GatewayRuntimeConfig::from_component_spec_str(
+        r#"{
+            "dependencies": [{
+                "serviceId": "sdkwork-agent-realtime-plane",
+                "workspace": "sdkwork-agents",
+                "sdkFamily": "sdkwork-agent-app-sdk",
+                "apiAuthority": "sdkwork-agent-app-api",
+                "runtimeModes": ["embedded"],
+                "executableExport": "sdkwork_api_agents_assembly::web_module_with_pool",
+                "cargoFeature": "foundation-agents",
+                "cargoDependency": "sdkwork-api-agents-assembly",
+                "coverage": "sdkwork-agent-realtime-plane-embedded-bootstrap"
+            }],
+            "apiSurfaces": [
+                {
+                    "surface": "app",
+                    "prefix": "/app/v3/api/ai",
+                    "ownership": "dependency",
+                    "dependencyServiceId": "sdkwork-agent-realtime-plane",
+                    "routeGeneration": "dependency-surface-prefix-route"
+                },
+                {
+                    "surface": "app",
+                    "prefix": "/app/v3/api/ai/realtime/ws",
+                    "ownership": "dependency",
+                    "dependencyServiceId": "sdkwork-agent-realtime-plane",
+                    "routeGeneration": "dependency-realtime-websocket-route"
+                }
+            ]
+        }"#,
+    )
+    .expect("component contract parses");
+
+    assert_eq!(config.dependency_surfaces.len(), 2);
+    assert!(!config.dependency_surfaces[0].is_realtime_websocket_route());
+    assert!(config.dependency_surfaces[1].is_realtime_websocket_route());
+    assert_eq!(
+        config.dependency_surfaces[1].route_generation,
+        "dependency-realtime-websocket-route"
+    );
+}

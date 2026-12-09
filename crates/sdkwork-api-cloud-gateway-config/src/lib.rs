@@ -259,6 +259,29 @@ pub struct DependencyApiSurfaceConfig {
     pub cargo_dependency: Option<String>,
     #[serde(default)]
     pub coverage: String,
+    /// Route generation declared by `apiSurfaces[].routeGeneration`.
+    ///
+    /// The only generation the runtime currently needs to distinguish is
+    /// [`DependencyApiSurfaceConfig::REALTIME_WEBSOCKET_ROUTE`]: a surface whose
+    /// request path is an HTTP upgrade to WebSocket rather than a
+    /// request/response API operation. The gateway records that protocol on the
+    /// route descriptor and hands the upgrade vocabulary through to the composed
+    /// dependency instead of consuming it as hop-by-hop framing.
+    #[serde(default)]
+    pub route_generation: String,
+}
+
+impl DependencyApiSurfaceConfig {
+    /// `apiSurfaces[].routeGeneration` value that marks one WebSocket upgrade
+    /// endpoint (RFC 6455 §4.1) rather than a normal HTTP operation.
+    pub const REALTIME_WEBSOCKET_ROUTE: &'static str = "dependency-realtime-websocket-route";
+
+    /// True when the surface contract declares a realtime WebSocket upgrade.
+    pub fn is_realtime_websocket_route(&self) -> bool {
+        self.route_generation
+            .trim()
+            .eq_ignore_ascii_case(Self::REALTIME_WEBSOCKET_ROUTE)
+    }
 }
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -671,6 +694,8 @@ struct SdkworkComponentApiSurface {
     prefix: String,
     ownership: String,
     dependency_service_id: Option<String>,
+    #[serde(default)]
+    route_generation: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1482,6 +1507,7 @@ impl DependencyApiSurfaceConfig {
             cargo_feature: dependency.cargo_feature,
             cargo_dependency: dependency.cargo_dependency,
             coverage,
+            route_generation: String::new(),
         }
     }
 
@@ -1506,6 +1532,7 @@ impl DependencyApiSurfaceConfig {
             cargo_feature: dependency.cargo_feature.clone(),
             cargo_dependency: dependency.cargo_dependency.clone(),
             coverage: dependency.coverage.clone().unwrap_or_default(),
+            route_generation: surface.route_generation.unwrap_or_default(),
         }
     }
 }
@@ -1524,6 +1551,7 @@ fn default_dependency_surfaces() -> Vec<DependencyApiSurfaceConfig> {
         cargo_feature: Some("foundation-appbase".to_string()),
         cargo_dependency: Some("sdkwork-api-iam-assembly".to_string()),
         coverage: "appbase-iam-routes".to_string(),
+        route_generation: "fixed-appbase-iam-dependency-routes".to_string(),
     }]
 }
 

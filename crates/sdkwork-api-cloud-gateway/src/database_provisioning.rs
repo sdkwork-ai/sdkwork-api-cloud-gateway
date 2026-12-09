@@ -1363,6 +1363,7 @@ mod tests {
             cargo_feature: None,
             cargo_dependency: None,
             coverage: String::new(),
+            route_generation: String::new(),
         }
     }
 }

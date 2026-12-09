@@ -550,6 +550,7 @@ mod tests {
             cargo_feature: None,
             cargo_dependency: None,
             coverage: "test".to_owned(),
+            route_generation: "dependency-surface-prefix-route".to_owned(),
         }
     }
 

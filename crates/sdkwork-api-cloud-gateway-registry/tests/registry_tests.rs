@@ -18,6 +18,7 @@ fn surface(service_id: &str, prefix: &str) -> DependencyApiSurfaceConfig {
         cargo_feature: Some("foundation-test".to_string()),
         cargo_dependency: Some("sdkwork-api-test-assembly".to_string()),
         coverage: "embedded-assembly-routes".to_string(),
+        route_generation: "dependency-surface-prefix-route".to_string(),
     }
 }
 
@@ -31,6 +32,31 @@ fn more_specific_embedded_surface_wins() {
         .resolve("GET", "/app/v3/api/drive/sandboxes")
         .expect("Drive route");
     assert_eq!(route.service_id, "drive");
+}
+
+#[test]
+fn realtime_websocket_surface_routes_declare_the_websocket_protocol() {
+    let mut realtime = surface("agents-realtime", "/app/v3/api/ai/realtime/ws");
+    realtime.route_generation = "dependency-realtime-websocket-route".to_owned();
+    let registry = GatewayRouteRegistry::from_dependency_surfaces(&[
+        surface("agents-app", "/app/v3/api/ai"),
+        realtime,
+    ]);
+
+    let route = registry
+        .resolve("GET", "/app/v3/api/ai/realtime/ws")
+        .expect("the declared realtime surface prefix resolves");
+    assert_eq!(route.service_id, "agents-realtime");
+    assert_eq!(route.protocol, RouteProtocol::WebSocket);
+    // The broad app-api fallback stays a normal HTTP surface; only the
+    // declared upgrade endpoint is a WebSocket.
+    assert_eq!(
+        registry
+            .resolve("GET", "/app/v3/api/ai/agents")
+            .expect("the app-api surface resolves")
+            .protocol,
+        RouteProtocol::Http
+    );
 }
 
 fn exact_route(service_id: &str, method: &str, path: &str) -> RouteDescriptor {
