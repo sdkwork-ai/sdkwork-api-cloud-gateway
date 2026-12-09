@@ -187,12 +187,20 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.201",
+    "currentVersion": "0.1.202",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.201"
+      "BETA": "0.1.202"
     },
     "notes": [
+      {
+        "version": "0.1.202",
+        "channel": "BETA",
+        "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.202",
+        "summary": "A wildcard certificate request now plans exactly the requested identifier. '*.example.com' no longer silently adds 'example.com', so a manual DNS-01 wildcard order publishes one TXT value instead of two.",
+        "content": "plan_certificate_identifiers added every wildcard's apex as a second SAN. The intent was convenience (a wildcard SAN does not cover the bare domain), but the effect was that one requested name became two identifiers, two CA authorizations, and two TXT values at the same _acme-challenge owner — which the console then had to explain, and which reads as a duplicate record. The plan is now exactly the identifiers the caller named: '*.birdcoder.com' is one identifier and one TXT record, and a certificate for 'birdcoder.com' is requested separately. A caller that explicitly names both still gets both (each needs its own verified claim). Verification: the manual DNS-01 integration suite adds a wildcard-only case asserting one identifier and one TXT owner, and the contract planner tests assert the apex is never added implicitly."
+      },
       {
         "version": "0.1.201",
         "channel": "BETA",
