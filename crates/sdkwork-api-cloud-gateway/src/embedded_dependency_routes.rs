@@ -923,7 +923,13 @@ pub async fn bootstrap_embedded_dependency_contributions(
 
     #[cfg(feature = "foundation-settings")]
     if workspace_surface_enabled(config, "sdkwork-settings") {
-        let DatabasePool::Postgres(pg_pool, _) = pool;
+        let DatabasePool::Postgres(pg_pool, _) = pool else {
+            return Err(workspace_build_error(
+                config,
+                "sdkwork-settings",
+                "the platform CORS administration surface requires a PostgreSQL pool".to_string(),
+            ));
+        };
         let cors_authorizer = Arc::new(GatewaySettingsCorsAuthorizer(
             crate::platform_authority::IamPlatformAuthority::new(pg_pool.clone(), config),
         ));

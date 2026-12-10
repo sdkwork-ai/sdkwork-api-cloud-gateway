@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.206",
+    "currentVersion": "0.1.207",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.206"
+      "BETA": "0.1.207"
     },
     "notes": [
       {
-        "version": "0.1.206",
+        "version": "0.1.207",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.207",
+        "summary": "Wires the embedded Settings surface with the process-shared PostgreSQL pool and the IAM platform authority, so the platform CORS administration endpoints are served in process, plus the refreshed settings, models and skills heads.",
+        "content": "The embedded Settings assembly was mounted with a bare web_module(), so the platform CORS administration operations had no database pool and no administrator check behind them. The gateway now composes sdkwork_api_settings_assembly::web_module_with_pool_and_cors_authorizer with the process-shared PostgreSQL pool and a GatewaySettingsCorsAuthorizer that delegates to the same IamPlatformAuthority the gateway-admin surfaces use, and specs/component.spec.json declares that executable export for both the app-api and backend-api faces. The foundation-settings feature therefore also pulls sdkwork-iam-bootstrap, because the platform authority needs the IAM bootstrap contract. Settings, models and skills move forward together: the settings module mounts its API routes on embedded hosts and stops seeding non-empty enterprise admin preference defaults, models adds the Alibaba wan2.7 image profiles with their cn/global pricing, and the skills catalog keeps cards unusable until a refresh republishes the total. No migration head changes, so the post-upgrade migrate pass converges without schema change. 0.1.206 stays addressable for rollback.",
+        "highlights": [
+          "settings: compose the embedded surface with the shared pool and a platform CORS authorizer",
+          "specs: declare the pool-and-cors-authorizer executable export for both settings faces",
+          "settings: mount app-api routes on embedded hosts and drop the seeded admin preference defaults",
+          "models: add the Alibaba wan2.7 image profiles with cn/global pricing",
+          "skills: hold catalog cards unusable until a refresh republishes the total",
+          "release: 0.1.206 retained as the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.206",
+        "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.206",
         "summary": "Ships every change accumulated after the 0.1.205 image: in-process generations and knowledgebase tool dispatch, environment-ranked CORS policy precedence, the settings CORS policy route manifest, staged certificate archive uploads with a trust anchor, and the refreshed foundation module heads.",
         "content": "This release is the first image built after 0.1.205 and carries everything that landed in the tree since. Generations and knowledgebase tool transport now dispatch in-process through the new foundation-agents-generations-embedded and foundation-agents-knowledgebase-embedded features instead of dialling the gateway's own listener, per APPLICATION_GATEWAY_SPEC section 2.3. The dynamic CORS policy is ranked by environment precedence so a loopback debug origin, a persisted platform policy and an environment allowlist resolve deterministically instead of by mount order. The settings assembly declares GET/PATCH /backend/v3/api/settings/system/cors/settings in its route manifest with a manifest-vs-OpenAPI regression test, so the /admin/cors console loads the policy and Save works instead of failing with 40401 route-not-in-manifest. Certificate archive files are spooled to an owner-only staging file before the Drive upload with a drop guard and an hourly sweep, and the module receives SDKWORK_DEPLOY_TRUST_ANCHOR_FILE so a successful issuance no longer fails material verification when the chain stops at the intermediate. A manual order that reuses a cached CA authorization is released immediately instead of parking on a TXT record that can never exist. The embedded heads are refreshed: agents adds the generations transport and the streamable HTTP MCP bridge plus the discover-capability contracts, cloudrouter persists admin-managed auth runtime settings, knowledgebase aligns the publish modal with the real capability matrix, and the SkillHub catalog bundle is regenerated. No migration head changes, so the post-upgrade --migrate-databases pass converges without schema change. The container bundle also hands the in-process knowledgebase surface SDKWORK_KNOWLEDGEBASE_REDIS_URL pointing at the per-environment Redis released by the deps singletons, because a production-like knowledgebase environment refuses to boot without a shared rate-limit store. 0.1.205 stays addressable for rollback.",
