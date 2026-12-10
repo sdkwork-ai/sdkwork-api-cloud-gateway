@@ -69,6 +69,13 @@ ARG INSTALL_ROOT=/opt/sdkwork/api-gateway
 ARG CONFIG_FILE=/etc/sdkwork/api-gateway/config.toml
 ARG VERSION=0.0.0
 ARG ARCHITECTURE=x64
+# Seed-data variant marker (scripts/build-api-cloud-gateway-container.mjs
+# --without-seeds-data): "true" (default) ships the full staged seed data and
+# skills catalog; "false" is the upgrade-only image whose build context has
+# the seed payloads stripped and boot-time seeding disabled in the staged
+# manifests. Recorded as an image label so the variant stays auditable in
+# the registry; the stripping itself happens in the build context staging.
+ARG INCLUDE_SEEDS_DATA=true
 
 # Runtime directory layout (RUNTIME_DIRECTORY_SPEC §4.5 Container Scope):
 #   config    /etc/sdkwork/api-gateway/<process>.toml   (config mount)
@@ -244,6 +251,7 @@ LABEL org.opencontainers.image.title="sdkwork-api-cloud-gateway (standalone cont
 LABEL org.opencontainers.image.version="${VERSION}"
 LABEL org.opencontainers.image.architecture="${ARCHITECTURE}"
 LABEL org.opencontainers.image.vendor="sdkwork"
+LABEL org.sdkwork.image.seeds-data="${INCLUDE_SEEDS_DATA}"
 
 USER sdkwork
 EXPOSE 3900

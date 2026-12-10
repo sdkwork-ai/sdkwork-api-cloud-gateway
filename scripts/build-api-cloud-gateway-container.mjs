@@ -178,6 +178,9 @@ Options:
   --push               Push the image and record its verified repository digest.
   --require-repo-digest  Reject a local-only image manifest during validation.
   --skip-build         Reuse an existing release binary (no cargo build).
+  --without-seeds-data Exclude database seed data files and the skills catalog
+                       (upgrade-only image for already-seeded databases; the
+                       default build includes seed data).
   --force              Re-stage the build context even when inputs are cached.
   --check              Validate the build plan without building.
   --dry-run            Print the build plan without writing files.
@@ -195,6 +198,7 @@ function parseArgs(argv = process.argv.slice(2)) {
     help: false,
     json: false,
     skipBuild: false,
+    withoutSeedsData: false,
     push: false,
     requireRepoDigest: false,
     tag: DEFAULT_IMAGE_TAG,
@@ -218,6 +222,9 @@ function parseArgs(argv = process.argv.slice(2)) {
         break;
       case '--skip-build':
         settings.skipBuild = true;
+        break;
+      case '--without-seeds-data':
+        settings.withoutSeedsData = true;
         break;
       case '--push':
         settings.push = true;
@@ -432,6 +439,13 @@ async function createBuildPlan(settings) {
     cargoTargetDir,
     releaseDir,
     skipBuild: settings.skipBuild === true,
+    // Default (and fresh-install) images carry the full seed data. The
+    // --without-seeds-data variant is an upgrade-only image: it drops the
+    // staged seeds payloads and the skills catalog, which a database that
+    // already booted a full image has committed (seed application is
+    // checksum-idempotent), and disables boot-time seeding in the staged
+    // manifests so startup never touches the missing files.
+    includeSeedsData: settings.withoutSeedsData !== true,
     push: settings.push === true,
     force: settings.force === true,
   };
@@ -514,6 +528,7 @@ function renderBuildPlan(plan) {
     `[container-image-build]   release binary: ${plan.binaryPath}`,
     `[container-image-build]   Knowledgebase RPC binary: ${plan.knowledgebaseRpcBinaryPath}`,
     `[container-image-build]   database modules: ${plan.databaseModules.length}`,
+    `[container-image-build]   seeds data: ${plan.includeSeedsData === false ? 'excluded (--without-seeds-data; upgrade-only image for pre-seeded databases)' : 'included (default)'}`,
     ...plan.databaseModules.map((module) => `[container-image-build]     ${module.workspace} (${module.moduleId})`),
   ];
 }
@@ -624,6 +639,9 @@ export function validateImageManifestRecord(manifest, expected = {}) {
   }
   if (!Number.isSafeInteger(manifest?.sizeBytes) || manifest.sizeBytes <= 0) {
     issues.push('sizeBytes must be a positive safe integer');
+  }
+  if (manifest?.seedsDataIncluded !== undefined && typeof manifest.seedsDataIncluded !== 'boolean') {
+    issues.push('seedsDataIncluded must be a boolean when present');
   }
   return issues;
 }
@@ -757,6 +775,16 @@ async function assembleBuildContext(plan) {
     }
   }
 
+  // Without-seeds-data variant: drop the staged seed payloads and disable
+  // boot-time seeding in the staged manifests. stageSkillsCatalog below
+  // applies the same switch to the mirrored SkillHub catalog.
+  if (plan.includeSeedsData === false) {
+    await stripSeedsDataFromBuildContext(
+      plan.imageBuildDir,
+      plan.databaseModules.map((module) => module.workspace),
+    );
+  }
+
   // Package SQL assets with canonical LF endings. Migration checksums are
   // content hashes, and the deployed schema history recorded the LF form; a
   // Windows checkout stages CRLF, so every packaged migration would fail the
@@ -789,6 +817,49 @@ async function assembleBuildContext(plan) {
 }
 
 /**
+ * Strip seed data from a staged build context (without-seeds-data variant).
+ *
+ * Removes each module's seed payload directory (manifest `paths.seeds`,
+ * default `seeds`) from the staged copy and rewrites the staged manifest's
+ * `lifecycle.seedOnBoot` to false. The rewrite is load-bearing: boot paths
+ * call the lifecycle `seed()` for every `seedOnBoot` module, and seed plan
+ * resolution fails closed on the now-missing seed manifest/scripts. With
+ * seeding disabled the missing files are never touched; an explicit
+ * `--seed-databases` run still fails closed, which is the correct signal
+ * that this image carries no seed data. Migrations, DDL, contracts and
+ * drift policies stay packaged untouched. An unparseable staged manifest
+ * aborts the build instead of shipping a silently broken module.
+ */
+export async function stripSeedsDataFromBuildContext(imageBuildDir, workspaces) {
+  let modulesStripped = 0;
+  let manifestsUpdated = 0;
+  for (const workspace of workspaces) {
+    const databaseRoot = path.join(imageBuildDir, 'database-modules', workspace, 'database');
+    const manifestPath = path.join(databaseRoot, 'database.manifest.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const seedsRelative = typeof manifest?.paths?.seeds === 'string' && manifest.paths.seeds.trim() !== ''
+      ? manifest.paths.seeds
+      : 'seeds';
+    await rm(path.join(databaseRoot, seedsRelative), { recursive: true, force: true });
+    modulesStripped += 1;
+    if (
+      manifest?.lifecycle
+      && typeof manifest.lifecycle === 'object'
+      && manifest.lifecycle.seedOnBoot !== false
+    ) {
+      manifest.lifecycle.seedOnBoot = false;
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+      manifestsUpdated += 1;
+    }
+  }
+  console.log(
+    `[container-image-build] without-seeds-data variant: removed seed data from ${modulesStripped} staged module(s); `
+    + `seedOnBoot=false in ${manifestsUpdated} staged manifest(s)`,
+  );
+  return { modulesStripped, manifestsUpdated };
+}
+
+/**
  * Stage the mirrored SkillHub marketplace catalog into the image.
  *
  * The catalog lands inside the packaged skills module
@@ -808,6 +879,17 @@ async function assembleBuildContext(plan) {
  * reports the missing marketplace instead of silently shipping nine seeds.
  */
 export async function stageSkillsCatalog(plan) {
+  // The without-seeds-data variant ships no marketplace mirror: the catalog
+  // is boot-loaded data like the seed files, and the entrypoint already
+  // tolerates a missing loader/catalog by keeping the database-committed
+  // rows (it only fails when SDKWORK_SKILLS_CATALOG_REQUIRE=true).
+  if (plan.includeSeedsData === false) {
+    console.log(
+      '[container-image-build] without-seeds-data variant: skills catalog not staged; '
+      + 'the marketplace keeps the rows the database already committed',
+    );
+    return;
+  }
   const moduleRoot = path.join(plan.imageBuildDir, 'database-modules', SKILLS_WORKSPACE, 'database');
   // The loader is staged next to the gateway binary, which lands in bin/.
   await mkdir(path.join(plan.imageBuildDir, 'bin'), { recursive: true });
@@ -884,6 +966,7 @@ function createInstallManifest(plan) {
     architecture: plan.package.architecture,
     format: 'container-image',
     version: plan.package.version,
+    seedsDataIncluded: plan.includeSeedsData !== false,
     binary: plan.binaryName,
     sidecars: [
       {
@@ -915,6 +998,7 @@ function createContainerMetadata(plan) {
     appId: APP_ID,
     packageId: plan.package.id,
     version: plan.package.version,
+    seedsDataIncluded: plan.includeSeedsData !== false,
     runtimeTarget: 'container',
     deploymentProfile: plan.package.deploymentProfile,
     entrypoint: '/opt/sdkwork/api-gateway/container/entrypoint',
@@ -1041,6 +1125,8 @@ async function buildImage(plan) {
     `VERSION=${plan.package.version}`,
     '--build-arg',
     `ARCHITECTURE=${plan.package.architecture}`,
+    '--build-arg',
+    `INCLUDE_SEEDS_DATA=${plan.includeSeedsData === false ? 'false' : 'true'}`,
     '-f',
     plan.imageFile,
     '-t',
@@ -1148,6 +1234,7 @@ async function writeImageManifest(plan, identity) {
     imageTag: plan.imageTag,
     repoDigest: identity.repoDigest,
     imageId: identity.imageId,
+    seedsDataIncluded: plan.includeSeedsData !== false,
     sizeBytes: identity.sizeBytes,
     sizeHuman: humanSize(identity.sizeBytes),
     buildDate: new Date().toISOString(),
