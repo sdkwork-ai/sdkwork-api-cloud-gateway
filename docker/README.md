@@ -118,11 +118,14 @@ deployed edge cross-origin. `GATEWAY_CORS_LOCAL_DEBUG_ORIGINS` is the explicit
 exception and is **loopback-only by construction**:
 
 - Every entry must be an exact `http(s)://localhost:<port>`,
-  `http(s)://127.0.0.1:<port>` or `http(s)://[::1]:<port>` origin. The gateway
-  rejects remote hosts, wildcards, credentials, paths and queries at startup, so
-  the switch can never widen the allowlist beyond the machine that asked.
-- The packaged templates enable the PC console origins
-  (`http://localhost:4173,http://127.0.0.1:4173`). Set the key empty
+  `http(s)://127.0.0.1:<port>` or `http(s)://[::1]:<port>` origin, or the
+  loopback port wildcard `http(s)://localhost:*` (same for `127.0.0.1` and
+  `[::1]`) that admits every port on the same machine. The gateway rejects
+  remote hosts, credentials, paths and queries at startup, so the switch can
+  never widen the allowlist beyond the machine that asked.
+- The packaged templates **temporarily** enable the whole loopback port range
+  (`http://localhost:*,https://localhost:*,http://127.0.0.1:*,https://127.0.0.1:*,http://[::1]:*,https://[::1]:*`)
+  so a local dev server never has to re-declare its port. Set the key empty
   (`GATEWAY_CORS_LOCAL_DEBUG_ORIGINS=`) in `docker/env/<environment>.env` to
   restore the strict profile: the single-node `docker-compose.yml` uses an
   unset-only fallback, so an explicitly empty value stays empty, and the

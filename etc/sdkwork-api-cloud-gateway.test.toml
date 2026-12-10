@@ -25,6 +25,11 @@ mqttBridgeEnabled = false
 [cors]
 allowAnyOrigin = false
 allowedOrigins = ["http://localhost:3911", "http://127.0.0.1:3911"]
+# TEMPORARY local relaxation (revert: delete this list): admit every loopback
+# browser origin — localhost / 127.0.0.1 / [::1], http or https, any port — so a
+# local dev console can call this edge cross-origin without re-declaring the
+# port. Remote hosts stay rejected.
+localDebugOrigins = ["http://localhost:*", "https://localhost:*", "http://127.0.0.1:*", "https://127.0.0.1:*", "http://[::1]:*", "https://[::1]:*"]
 
 [cors.registeredConsoleHosts]
 labels = ["account", "admin", "agent", "agents", "agents-admin", "agents-app", "agents-open", "agentstudio", "agentstudio-admin", "agentstudio-app", "aiot", "aiot-admin", "aiot-app", "api", "appbase", "appstore", "assets", "audio", "audio-api", "birdcoder2", "browser", "canvas", "cloudrouter", "cms", "code", "codebox", "community", "company", "console", "course", "customer-service", "deploy", "deploy-admin", "deploy-app", "dezhou", "discovery", "discovery-admin", "doc", "documents", "documents-admin", "documents-open", "doudizhu", "drama", "drive", "drive-internal", "events", "feeds", "forum", "gameengine", "games", "generations", "github", "github-workflow", "harness", "iam", "im", "image", "inventory", "invoice", "kernel", "knowledge", "knowledgebase", "knowledgebase-admin", "llm", "llm-admin", "llm-app", "llm-open", "local-router", "mahjong", "mail", "mcp", "mem", "membership", "memory", "memory-admin", "memory-app", "memory-open", "merchandise", "messaging", "modelkit", "models", "music", "news", "notary", "notary-admin", "notes", "order", "partner", "payment", "portal", "promotion", "prompts", "router", "router-admin", "router-open", "rtc", "search", "server", "server-admin", "server-app", "settings", "shop", "skills", "terminal", "tts", "video", "video-cut", "voice", "web-internal", "web-provider-events", "xiangqi"]

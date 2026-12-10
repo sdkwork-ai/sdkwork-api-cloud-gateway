@@ -337,6 +337,94 @@ fn local_debug_origins_reject_remote_hosts_and_malformed_entries() {
 }
 
 #[test]
+fn local_debug_origins_accept_the_loopback_port_wildcard() {
+    let config = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [service]
+        environment = "production"
+
+        [cors]
+        allowAnyOrigin = false
+        allowedOrigins = ["https://api.sdkwork.com"]
+        localDebugOrigins = [
+            "http://localhost:*",
+            "https://localhost:*",
+            "http://127.0.0.1:*",
+            "https://127.0.0.1:*",
+            "http://[::1]:*",
+            "https://[::1]:*",
+        ]
+        "#,
+    )
+    .expect("loopback port wildcards are valid in a production profile");
+
+    assert_eq!(config.cors.local_debug_origins.len(), 6);
+    // The wildcard stays a loopback exception: it never enters the production
+    // exact allowlist that the posture check owns.
+    assert!(!config
+        .cors
+        .allowed_origins
+        .iter()
+        .any(|origin| origin.contains('*')));
+
+    let mut env = HashMap::new();
+    env.insert(
+        "SDKWORK_CORS_LOCAL_DEBUG_ORIGINS".to_owned(),
+        "http://localhost:*, http://127.0.0.1:*".to_owned(),
+    );
+    let overridden = GatewayRuntimeConfig::from_toml_str(
+        r#"
+        [service]
+        environment = "development"
+
+        [cors]
+        allowAnyOrigin = false
+        allowedOrigins = ["http://127.0.0.1:3900"]
+        "#,
+    )
+    .expect("development config")
+    .with_env_overrides(&env)
+    .expect("loopback wildcard environment override");
+    assert_eq!(
+        overridden.cors.local_debug_origins,
+        vec![
+            "http://localhost:*".to_owned(),
+            "http://127.0.0.1:*".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn local_debug_origins_reject_non_loopback_port_wildcards() {
+    for origin in [
+        "http://localhost.example:*",
+        "http://10.0.0.5:*",
+        "https://console.sdkwork.com:*",
+        "http://*.localhost:*",
+        "http://localhost:*:5173",
+        "http://user@localhost:*",
+        "http://localhost:*/path",
+        "http://localhost:**",
+    ] {
+        let toml = format!(
+            r#"
+            [service]
+            environment = "production"
+
+            [cors]
+            allowAnyOrigin = false
+            allowedOrigins = ["https://api.sdkwork.com"]
+            localDebugOrigins = ["{origin}"]
+            "#
+        );
+        assert!(
+            GatewayRuntimeConfig::from_toml_str(&toml).is_err(),
+            "non-loopback port wildcard should be rejected: {origin}"
+        );
+    }
+}
+
+#[test]
 fn finalize_registered_client_cors_merges_desktop_and_mini_program_origins() {
     let config = GatewayRuntimeConfig::from_toml_str(
         r#"

@@ -103,13 +103,15 @@ test('docker templates open the loopback-only local debug CORS allowance', () =>
   // CORS_SPEC section 4.2 keeps loopback origins out of production-like
   // profiles, so a browser console served by a local dev server cannot call a
   // deployed edge cross-origin. The explicit debug allowance is the narrow
-  // exception: exact loopback origins on the enterprise-admin PC console port,
-  // declared by the packaged env templates and mapped by both compose files.
-  const debugOrigins = 'http://localhost:4173,http://127.0.0.1:4173';
+  // exception: every loopback port (localhost / 127.0.0.1 / [::1], http or
+  // https), declared by the packaged env templates and mapped by both compose
+  // files.
+  const debugOrigins =
+    'http://localhost:*,https://localhost:*,http://127.0.0.1:*,https://127.0.0.1:*,http://[::1]:*,https://[::1]:*';
   const singleNode = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');
   assert.match(
     singleNode,
-    /SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: \$\{GATEWAY_CORS_LOCAL_DEBUG_ORIGINS-http:\/\/localhost:4173,http:\/\/127\.0\.0\.1:4173\}/u,
+    /SDKWORK_CORS_LOCAL_DEBUG_ORIGINS: \$\{GATEWAY_CORS_LOCAL_DEBUG_ORIGINS-http:\/\/localhost:\*,https:\/\/localhost:\*,http:\/\/127\.0\.0\.1:\*,https:\/\/127\.0\.0\.1:\*,http:\/\/\[::1\]:\*,https:\/\/\[::1\]:\*\}/u,
   );
   const bundle = readFileSync(path.join(appRoot, 'docker-compose.bundle.yml'), 'utf8');
   assert.match(

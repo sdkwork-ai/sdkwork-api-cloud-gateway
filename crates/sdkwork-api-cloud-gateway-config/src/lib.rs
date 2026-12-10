@@ -306,9 +306,17 @@ pub struct CorsConfig {
     /// deployed edge cross-origin. This key is the explicit, narrowly bounded
     /// exception: every entry MUST be an exact `http(s)://localhost:<port>`,
     /// `http(s)://127.0.0.1:<port>` or `http(s)://[::1]:<port>` origin with an
-    /// explicit numeric port. Remote hosts, wildcards, credentials, paths and
-    /// queries are rejected, so the switch can never widen the policy beyond the
-    /// machine that requested it. Empty (the default) keeps the strict profile.
+    /// explicit numeric port, or the loopback port wildcard form
+    /// `http(s)://localhost:*` (same for `127.0.0.1` and `[::1]`) which admits
+    /// every port on the requesting machine. Remote hosts, credentials, paths
+    /// and queries are rejected, so the switch can never widen the policy beyond
+    /// the machine that requested it. Empty (the default) keeps the strict
+    /// profile.
+    ///
+    /// The wildcard form exists for one operator decision: a browser dev server
+    /// that binds an arbitrary ephemeral port must be able to reach the edge
+    /// without re-declaring the origin every time the port changes. It is a
+    /// loopback-only relaxation and remains a posture choice, not a default.
     #[serde(default)]
     pub local_debug_origins: Vec<String>,
     /// Registered console host pattern
@@ -1901,14 +1909,25 @@ fn validate_exact_allowed_origin(key: &str, origin: &str) -> Result<(), GatewayC
 /// edge, so it must never name a remote host. Accepted forms are the exact
 /// loopback origins `http://localhost:<port>`, `http://127.0.0.1:<port>` and
 /// `http://[::1]:<port>` (and their `https` variants) with an explicit numeric
-/// port in `1..=65535`. The shared exact-origin rule already rejects wildcards,
-/// credentials, paths, queries and fragments.
+/// port in `1..=65535`, plus the loopback port wildcard `http://localhost:*`
+/// (and the other loopback hosts/schemes) that admits every port on the same
+/// machine. Credentials, paths, queries and fragments stay rejected, and the
+/// wildcard is confined to the loopback host segment, so no entry can widen the
+/// policy to a remote origin.
 fn validate_local_debug_origin(key: &str, origin: &str) -> Result<(), GatewayConfigError> {
-    validate_exact_http_origin(key, origin)?;
-    let authority = origin
+    let trimmed = origin.trim();
+    let Some(authority) = trimmed
         .strip_prefix("https://")
-        .or_else(|| origin.strip_prefix("http://"))
-        .unwrap_or_default();
+        .or_else(|| trimmed.strip_prefix("http://"))
+    else {
+        return Err(invalid_value(key, "must use the http or https scheme"));
+    };
+    if authority.is_empty() || authority.contains(['/', '?', '#', '@']) || trimmed != origin {
+        return Err(invalid_value(
+            key,
+            "must be an exact origin without credentials, path, query, or fragment",
+        ));
+    }
     let Some((host, port)) = authority.rsplit_once(':') else {
         return Err(invalid_value(
             key,
@@ -1920,6 +1939,11 @@ fn validate_local_debug_origin(key: &str, origin: &str) -> Result<(), GatewayCon
             key,
             "must be a loopback host (localhost, 127.0.0.1 or [::1]); declare remote origins in cors.allowedOrigins",
         ));
+    }
+    // Loopback port wildcard: every port on this machine, still confined to the
+    // loopback host segment validated above.
+    if port == "*" {
+        return Ok(());
     }
     let Ok(port) = port.parse::<u16>() else {
         return Err(invalid_value(

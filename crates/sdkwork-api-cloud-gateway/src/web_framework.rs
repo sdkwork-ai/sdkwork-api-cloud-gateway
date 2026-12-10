@@ -312,6 +312,54 @@ mod tests {
     }
 
     #[test]
+    fn gateway_cors_policy_loopback_wildcard_admits_every_local_port() {
+        let config = GatewayRuntimeConfig {
+            service: GatewayServiceConfig {
+                name: "sdkwork-api-cloud-gateway".to_owned(),
+                environment: "production".to_owned(),
+            },
+            cors: CorsConfig {
+                allow_any_origin: false,
+                allowed_origins: vec!["https://api.sdkwork.com".to_owned()],
+                local_debug_origins: vec![
+                    "http://localhost:*".to_owned(),
+                    "https://localhost:*".to_owned(),
+                    "http://127.0.0.1:*".to_owned(),
+                    "http://[::1]:*".to_owned(),
+                ],
+                ..CorsConfig::default()
+            },
+            ..GatewayRuntimeConfig::default()
+        };
+        let policy = gateway_cors_policy(&config);
+
+        for origin in [
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "https://localhost:8443",
+            "http://127.0.0.1:8080",
+            "http://[::1]:4173",
+        ] {
+            assert!(
+                policy.validate_origin_value(origin).is_ok(),
+                "loopback origin {origin} must be admitted"
+            );
+        }
+
+        // The wildcard never widens the policy past the loopback host.
+        for origin in [
+            "http://localhost.example:5173",
+            "http://10.0.0.5:5173",
+            "http://localhost:5173/path",
+        ] {
+            assert!(
+                policy.validate_origin_value(origin).is_err(),
+                "non-loopback origin {origin} must stay rejected"
+            );
+        }
+    }
+
+    #[test]
     fn config_file_carries_the_complete_cors_contract() {
         let config = GatewayRuntimeConfig {
             service: GatewayServiceConfig {
