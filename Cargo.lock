@@ -3246,6 +3246,7 @@ dependencies = [
  "sdkwork-im-contract-agent",
  "sdkwork-im-contract-notification",
  "sdkwork-im-database-pool",
+ "sdkwork-im-keyset-cursor",
  "sdkwork-im-runtime-id",
  "sdkwork-utils-rust",
  "serde",
@@ -13962,6 +13963,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "dotenvy",
+ "sdkwork-contract-service",
  "sdkwork-database-id",
  "sdkwork-database-spi",
  "sdkwork-database-sqlx",

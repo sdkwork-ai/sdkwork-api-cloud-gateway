@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.209",
+    "currentVersion": "0.1.210",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.209"
+      "BETA": "0.1.210"
     },
     "notes": [
       {
-        "version": "0.1.209",
+        "version": "0.1.210",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.210",
+        "summary": "Deploys the 0.1.209 IAM-backend rate-limit fix from fully refreshed sibling heads (iam, agents, im, order, promotion, birdcoder2). 0.1.208 and 0.1.209 were committed but never built into an image; production still runs 0.1.207, which stays the rollback target.",
+        "content": "The 0.1.208 CORS advisory-lock fix and the 0.1.209 removal of the strict per-IP bucket on /backend/v3/api/iam were committed without an image build, so production kept serving 0.1.207. This release builds forward as 0.1.210 from a full sdkwork-space pull in which every one of the gateway's 66 path dependencies sits exactly at origin/main: sdkwork-iam advances to 40f2b42a (implicit logins sign straight into the sole eligible organization, login continuations are no longer burned on issuance failures, and the login-context switcher lands), sdkwork-agents advances to 73f8487 (agent usage export API with refreshed generated SDK, app-api device authority aligned with the remote plugin contract, tool approval grants recorded), sdkwork-im advances to 36e5e73d (signed scope-bound keyset cursors replacing per-request COUNT, bounded session-gateway websocket writes), and sdkwork-order, sdkwork-promotion and sdkwork-birdcoder2 advance to their current heads. The pull changed the dependency graph, so Cargo.lock is regenerated in the same change (new sdkwork-im-keyset-cursor and sdkwork-contract-service edges) instead of failing the --locked container build plan. The strict credential bucket stays only on /app/v3/api/auth exactly as 0.1.209 fixed it. Verification before packaging: cargo metadata and fmt clean, cargo test --workspace green (19 suites, 202 passed), Node script suites 129/129, and the schema/contract gates (API operation patterns, response envelope, pagination, source config, Rust naming and manifest standards, API assembly closure at 4268 routes, app manifest, pnpm scripts) all passed. The image is staged fresh without timestamp preservation from CARGO_TARGET_DIR=/home/sdkwork/cargo-target, verified on the local development environment, then upgraded in place on production; 0.1.207 remains addressable for rollback.",
+        "highlights": [
+          "traffic: ship the 0.1.209 fix that removes the 20-token per-IP bucket from /backend/v3/api/iam so IAM console saves stop answering 429",
+          "deps: fast-forward all 66 gateway path dependencies to origin/main - iam 40f2b42a, agents 73f8487, im 36e5e73d, order 3661043, promotion 1f936aa, birdcoder2 1c910103dd",
+          "agents: carry the agent usage export API and the app-api device authority alignment into the embedded assembly without manifest drift",
+          "lockfile: regenerate Cargo.lock for the refreshed graph (sdkwork-im-keyset-cursor, sdkwork-contract-service) so the --locked container build plan passes",
+          "verification: cargo test --workspace (202 passed), Node suites (129/129) and the schema/contract gates green before packaging; local development environment upgraded and probed before the production rollout",
+          "release: 0.1.210 is a new immutable tag; the deployed 0.1.207 image stays addressable as the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.209",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.209",
         "summary": "Stops the edge from rejecting ordinary admin saves with 429: the strict per-IP token bucket on /backend/v3/api/iam is removed, so an IAM console mount burst can no longer drain the budget that the operator's next write needs.",
         "content": "Opening https://platform.birdcoder.com/admin/iam/oauth/official-accounts issued 21 distinct list calls to /backend/v3/api/iam/oauth/* within one mount burst, and the next write from the same browser was answered 429 rate_limit_exceeded (code 42901, detail gateway rate limit `iam-backend-ip` was exceeded) on routes such as GET /backend/v3/api/iam/oauth/claim_mappings and PATCH /backend/v3/api/iam/oauth/resource_accounts/{id}. The cause was a traffic rule, not the caller: `iam-backend-ip` gave the whole /backend/v3/api/iam prefix a 20-token per-IP bucket refilling at 10 rps, keyed on the client address. Capacity 20 sits below the console's own 21-call mount burst, so the burst - or the save that follows it, or a second admin behind the same NAT - consumed the bucket and was rejected before any handler ran. That prefix is the authenticated admin API: sdkwork-iam exposes no login or password handler under it (its only body-credential operations are one-shot tenant and installation bootstrap commands), so the strict bucket bought no brute-force protection while it did reject legitimate UI fan-out. The production profile now keeps the strict 20-token per-IP bucket only on /app/v3/api/auth, where a caller actually guesses a password, and lets /backend/v3/api/iam be bounded by global-ip-default (200 burst, 100 rps per IP), the concurrency-iam in-flight ceiling and the per-tenant|credential|path web-framework stage. A traffic test loads the production profile and asserts that 32 concurrent requests from one address are admitted while a 400-request scripted burst is still rejected, and a config test keeps docker/config/config.toml (the host-mounted override carrier) resolving to the same effective configuration as etc/sdkwork-api-cloud-gateway.production.toml after it had drifted by three sections and a leftover bind under [database]. No API, schema or migration change is involved.",
