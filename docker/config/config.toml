@@ -38,7 +38,12 @@ bind = "0.0.0.0:3900"
 # (role/database/schema/grants/extensions) and then `--migrate-databases`
 # before service startup. Runtime auto-migration remains disabled.
 autoMigrate = false
-bind = "0.0.0.0:3900"
+
+# AIoT device edge listeners stay off: this is the HTTP gateway, and the
+# `foundation-aiot-realtime` feature is not enabled in the container image.
+[aiotRealtime]
+enabled = false
+mqttBridgeEnabled = false
 
 [cors]
 allowAnyOrigin = false
@@ -59,8 +64,26 @@ schemes = ["https"]
 baseDomains = ["sdkwork.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
 schemes = ["http", "https"]
 
+# Admin-managed CORS policy (CORS_SPEC section 5.2): the platform edge scans
+# `framework_cors_policy` for this tenant/environment and hot-swaps the
+# in-memory policy, so operators add exact origins or `https://**.example.com`
+# wildcards from the admin console without a code change or redeploy. Every
+# process/replica scans independently, so a multi-process deployment converges
+# without a restart.
+[cors.dynamic]
+enabled = true
+refreshIntervalSeconds = 10
+tenantId = "0"
+
 [request]
 maxBodyBytes = 33554432
+# Per-request wall-clock budget. Must stay above the platform Web Framework's
+# 30s production default and above the Cloud Router relay budget (300s), because
+# the buffered OpenAI-compatible `open-api` relay answers long chat completions
+# in one response; a shorter budget aborts them with 408 / 40801. Keep it below
+# the edge proxy read timeout (3600s). Overridable with
+# SDKWORK_API_CLOUD_GATEWAY_REQUEST_TIMEOUT_SECS.
+timeoutSeconds = 900
 
 [observability]
 accessLogEnabled = true
@@ -126,9 +149,14 @@ rateLimits = [
   # Buyer cart writes: add/update/delete mutate buyer-owned rows, so a scripted
   # client gets a strict per-IP budget instead of the wide default.
   { id = "cart-write-ip", matchPathPrefix = "/app/v3/api/cart", key = "client-ip", capacity = 60, refillPerSecond = 30, rejectStatus = 429 },
-  # Credential routes: brute-force protection, strict per-IP budget.
+  # Credential routes: brute-force protection, strict per-IP budget. This is the
+  # only strict bucket: `/app/v3/api/auth` is where a caller guesses a password,
+  # and its handlers are cheap enough to reject at the edge.
   { id = "auth-credential-ip", matchPathPrefix = "/app/v3/api/auth", key = "client-ip", capacity = 20, refillPerSecond = 10, rejectStatus = 429 },
-  { id = "iam-backend-ip", matchPathPrefix = "/backend/v3/api/iam", key = "client-ip", capacity = 20, refillPerSecond = 10, rejectStatus = 429 },
+  # `/backend/v3/api/iam` deliberately carries NO per-IP rule of its own: it is
+  # the authenticated admin API, so a strict bucket buys no brute-force
+  # protection while it rejects the IAM console's own 21-call mount burst (and
+  # then the operator's save). See etc/sdkwork-api-cloud-gateway.production.toml.
   # Lifecycle probes from load balancers and orchestrators: wide budget.
   { id = "lifecycle-healthz", matchPathPrefix = "/healthz", key = "client-ip", capacity = 1000, refillPerSecond = 500, rejectStatus = 429 },
   { id = "lifecycle-livez", matchPathPrefix = "/livez", key = "client-ip", capacity = 1000, refillPerSecond = 500, rejectStatus = 429 },

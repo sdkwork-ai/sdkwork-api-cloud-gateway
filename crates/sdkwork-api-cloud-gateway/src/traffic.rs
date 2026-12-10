@@ -705,4 +705,76 @@ mod tests {
             });
         drop(permit);
     }
+
+    fn production_traffic_config() -> GatewayTrafficConfig {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root");
+        sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig::from_path(
+            root.join("etc/sdkwork-api-cloud-gateway.production.toml"),
+        )
+        .expect("production runtime profile parses and validates")
+        .traffic
+    }
+
+    /// The production profile must admit the IAM admin console's own mount
+    /// burst. Regression for the 2026-12-10 incident: a `iam-backend-ip` rule
+    /// gave `/backend/v3/api/iam` a 20-token per-IP bucket keyed on the client
+    /// address, the console opens 21 distinct list routes in one mount burst,
+    /// and the operator's next call — including the save itself — was answered
+    /// with `429 / 42901 rate_limit_exceeded`.
+    #[tokio::test]
+    async fn production_profile_admits_the_iam_admin_console_mount_burst() {
+        let config = production_traffic_config();
+        let state = GatewayTrafficState::from_config(&[], None, "test".to_string());
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, HeaderValue::from_static("api.birdcoder.com"));
+        let peer: IpAddr = "120.244.234.189".parse().expect("client peer");
+        let path = "/backend/v3/api/iam/oauth/claim_mappings";
+        let service_id = Some("sdkwork-iam-backend-api");
+
+        // A single mount burst from one client address, all in flight at once.
+        let mut permits = Vec::new();
+        for index in 0..32 {
+            let permit = state
+                .acquire(&config, path, service_id, &headers, Some(peer))
+                .await
+                .unwrap_or_else(|rejection| {
+                    panic!(
+                        "console fan-out request {} was rejected: {}",
+                        index + 1,
+                        rejection.detail
+                    )
+                });
+            permits.push(permit);
+        }
+        drop(permits);
+
+        // The surface stays bounded: removing the strict bucket must not turn
+        // an authenticated admin API into an unbounded one.
+        let mut allowed = 0;
+        let mut rejection = None;
+        for _ in 0..400 {
+            match state
+                .acquire(&config, path, service_id, &headers, Some(peer))
+                .await
+            {
+                Ok(permit) => {
+                    allowed += 1;
+                    drop(permit);
+                }
+                Err(rejected) => {
+                    rejection = Some(rejected);
+                    break;
+                }
+            }
+        }
+        let rejection = rejection.expect("a scripted burst is still bounded per IP");
+        assert_eq!(rejection.title, "rate_limit_exceeded");
+        assert!(
+            allowed <= 240,
+            "the per-IP budget on the IAM admin surface stays in the low hundreds, got {allowed}"
+        );
+    }
 }

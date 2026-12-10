@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.208",
+    "currentVersion": "0.1.209",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.208"
+      "BETA": "0.1.209"
     },
     "notes": [
       {
-        "version": "0.1.208",
+        "version": "0.1.209",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.209",
+        "summary": "Stops the edge from rejecting ordinary admin saves with 429: the strict per-IP token bucket on /backend/v3/api/iam is removed, so an IAM console mount burst can no longer drain the budget that the operator's next write needs.",
+        "content": "Opening https://platform.birdcoder.com/admin/iam/oauth/official-accounts issued 21 distinct list calls to /backend/v3/api/iam/oauth/* within one mount burst, and the next write from the same browser was answered 429 rate_limit_exceeded (code 42901, detail gateway rate limit `iam-backend-ip` was exceeded) on routes such as GET /backend/v3/api/iam/oauth/claim_mappings and PATCH /backend/v3/api/iam/oauth/resource_accounts/{id}. The cause was a traffic rule, not the caller: `iam-backend-ip` gave the whole /backend/v3/api/iam prefix a 20-token per-IP bucket refilling at 10 rps, keyed on the client address. Capacity 20 sits below the console's own 21-call mount burst, so the burst - or the save that follows it, or a second admin behind the same NAT - consumed the bucket and was rejected before any handler ran. That prefix is the authenticated admin API: sdkwork-iam exposes no login or password handler under it (its only body-credential operations are one-shot tenant and installation bootstrap commands), so the strict bucket bought no brute-force protection while it did reject legitimate UI fan-out. The production profile now keeps the strict 20-token per-IP bucket only on /app/v3/api/auth, where a caller actually guesses a password, and lets /backend/v3/api/iam be bounded by global-ip-default (200 burst, 100 rps per IP), the concurrency-iam in-flight ceiling and the per-tenant|credential|path web-framework stage. A traffic test loads the production profile and asserts that 32 concurrent requests from one address are admitted while a 400-request scripted burst is still rejected, and a config test keeps docker/config/config.toml (the host-mounted override carrier) resolving to the same effective configuration as etc/sdkwork-api-cloud-gateway.production.toml after it had drifted by three sections and a leftover bind under [database]. No API, schema or migration change is involved.",
+        "highlights": [
+          "traffic: remove the 20-token per-IP bucket from /backend/v3/api/iam, an authenticated admin surface that the IAM console fans out 21 calls into",
+          "traffic: keep the strict per-IP credential bucket on /app/v3/api/auth only, and bound the admin surface with the default per-IP budget, the concurrency ceiling and the web-framework stage",
+          "config: reconcile docker/config/config.toml with the baked production profile ([aiotRealtime], [cors.dynamic], request timeoutSeconds, stray bind) and gate the parity in a test",
+          "verification: traffic regression test (32-request mount burst admitted, scripted burst still rejected) plus the full config crate suite pass"
+        ]
+      },
+      {
+        "version": "0.1.208",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.208",
         "summary": "Fixes the platform CORS policy save: PATCH /backend/v3/api/settings/system/cors/settings answered 50001 because the advisory-lock key cast a 64-bit hash to integer. The save now takes the bigint advisory lock, and every settings 5xx logs the underlying service error.",
         "content": "The admin console at /admin/cors loaded the policy (GET returned 200) but every Save failed with 50001 An internal error occurred. The write path serializes concurrent saves of one (tenant, environment) row with a transaction-scoped advisory lock; it called pg_advisory_xact_lock(hashtextextended($1,0)::integer, hashtextextended($2,0)::integer). hashtextextended returns a 64-bit value, and the two-argument advisory-lock form takes integer keys, so the downcast raised integer out of range (for tenant 0 the hash is 2234665679637250028) before the upsert ran, on every save that carries expectedVersion, which the console always sends. The table was therefore never written. The lock now uses the one-argument bigint form with a domain-prefixed scoped name, so the full hash is preserved and the key cannot collide with advisory locks taken elsewhere in the same database. Because the edge masks 5xx details on the wire, map_service_error in sdkwork-settings also logs the underlying ServiceError and the caller trace id for Database and Internal failures, so the next incident is diagnosable from the gateway log instead of only from its masked 50001. A non-ignored regression test pins the lock statement to the 64-bit form, and the live save smoke test (create, version bump, stale-version conflict, change notification) passes against PostgreSQL. This release also carries the temporary loopback CORS relaxation: localDebugOrigins admits localhost, 127.0.0.1 and [::1] on any port, http or https, so a local console can call the deployed edge; remote hosts stay rejected. No migration or schema change is involved.",

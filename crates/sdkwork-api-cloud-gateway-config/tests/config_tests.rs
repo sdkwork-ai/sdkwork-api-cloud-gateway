@@ -1232,6 +1232,62 @@ fn production_profile_ships_enforceable_operational_rules() {
     );
 }
 
+/// `docker/config/config.toml` is the host-mounted override carrier documented
+/// in `Dockerfile`: an operator who mounts it replaces the config baked into the
+/// image. The two carriers therefore have to describe the same deployment, and
+/// historically they drifted (the override was missing `[cors.dynamic]`,
+/// `[aiotRealtime]` and `timeoutSeconds`, and still carried a leftover `bind`
+/// under `[database]`). Comparing the parsed profiles keeps the carrier honest
+/// without forbidding a different comment header.
+#[test]
+fn host_mounted_container_override_matches_the_baked_production_profile() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace root");
+    let baked =
+        GatewayRuntimeConfig::from_path(root.join("etc/sdkwork-api-cloud-gateway.production.toml"))
+            .expect("baked production profile parses and validates");
+    let override_carrier = GatewayRuntimeConfig::from_path(root.join("docker/config/config.toml"))
+        .expect("host-mounted override carrier parses and validates");
+
+    assert_eq!(
+        override_carrier, baked,
+        "docker/config/config.toml must resolve to the same effective configuration as \
+         etc/sdkwork-api-cloud-gateway.production.toml"
+    );
+}
+
+/// A per-IP token bucket is a shared budget: it is keyed on the caller's
+/// address, not on the credential, so every operator behind one NAT shares it
+/// and a single console page mount spends it. The strict bucket stays on the
+/// credential surface only; `/backend/v3/api/iam` is the authenticated admin
+/// API and must not carry one.
+#[test]
+fn only_the_credential_surface_carries_a_strict_per_ip_bucket() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace root");
+    let config =
+        GatewayRuntimeConfig::from_path(root.join("etc/sdkwork-api-cloud-gateway.production.toml"))
+            .expect("production runtime profile parses and validates");
+
+    let strict_prefixes: Vec<&str> = config
+        .traffic
+        .rate_limits
+        .iter()
+        .filter(|rule| rule.key == "client-ip" && rule.capacity.unwrap_or(u64::MAX) < 40)
+        .filter_map(|rule| rule.match_path_prefix.as_deref())
+        .collect();
+    assert_eq!(
+        strict_prefixes,
+        vec!["/app/v3/api/auth"],
+        "the 20-request bucket belongs to the credential surface; the IAM admin \
+         console issues 21 list calls in one mount burst and 429s its own save"
+    );
+}
+
 #[test]
 fn otel_export_config_parses_and_defaults_to_disabled() {
     let config = GatewayRuntimeConfig::default();
