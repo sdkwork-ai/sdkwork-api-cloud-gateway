@@ -923,7 +923,19 @@ pub async fn bootstrap_embedded_dependency_contributions(
 
     #[cfg(feature = "foundation-settings")]
     if workspace_surface_enabled(config, "sdkwork-settings") {
-        let DatabasePool::Postgres(pg_pool, _) = pool;
+        // The settings surface stores its CORS policy and preferences in
+        // PostgreSQL only (DATABASE_SPEC: authoritative-server persistence is
+        // PostgreSQL). `DatabasePool` carries a compile-time `Sqlite` variant
+        // whenever any crate in the build graph enables
+        // `sdkwork-database-sqlx/sqlite`, so this binding must handle that
+        // variant explicitly instead of assuming a single-variant enum.
+        let DatabasePool::Postgres(pg_pool, _) = pool else {
+            return Err(workspace_build_error(
+                config,
+                "sdkwork-settings",
+                "the embedded sdkwork-settings surface requires a PostgreSQL pool".to_owned(),
+            ));
+        };
         let cors_authorizer = Arc::new(GatewaySettingsCorsAuthorizer(
             crate::platform_authority::IamPlatformAuthority::new(pg_pool.clone(), config),
         ));
