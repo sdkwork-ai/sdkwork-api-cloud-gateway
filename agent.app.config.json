@@ -187,18 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.211",
+    "currentVersion": "0.1.212",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.211"
+      "BETA": "0.1.212"
     },
     "notes": [
       {
-        "version": "0.1.211",
+        "version": "0.1.212",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.212",
+        "summary": "Rebuilds 0.1.211 forward after local verification caught two further contract drifts from the same-day cloudrouter rework: nullable allOf schemas rejected at OpenAPI composition, and a backend route manifest/OpenAPI inventory mismatch. Both are reconciled in sdkwork-cloudrouter (0be22d5a5) and the gateway surface declaration drops its stale IAM invite prefixes. 0.1.210 and 0.1.211 never served traffic; production stays on 0.1.207 until this image upgrades it.",
+        "content": "The local development-environment upgrade is the integration gate for this release train, and it caught three successive drifts, all introduced by sdkwork-cloudrouter commit 1adcb7a6c on 2026-12-10 and all repaired at their source. First, the generated cloudrouter app-api base manifest re-declared the IAM invite operations the mounted IAM manifest owns, panicking composition (fixed by c9c2e39e5, carried in 0.1.211). Second, the backend OpenAPI declares billingSchedule as a nullable allOf composition with no direct type, which the assembly normalizer rejected before composition; the normalizer now wraps composition schemas as anyOf [<composition>, {type: null}] with a regression test. Third, the backend route manifest lagged its OpenAPI by seven operations: the account-group-tags CRUD and credential-reactivate operations have live handlers and join the manifest, while the phantom CORS settings operations (no implementation in cloudrouter by design, per 8076a7250) are removed from both cloudrouter OpenAPI documents with their orphan schemas. The gateway component contract drops the now-stale sdkwork-cloudrouter-app-api invite/invites surface prefixes, which the IAM app-api surface (/app/v3/api/iam/{*path}) owns. Verification: cloudrouter assembly suite 19/19, both cloudrouter routes suites green (33 + 67), gateway API closure 4263 routes, cargo test --workspace and the schema/contract gates green, and the local development-environment upgrade health gate before the in-place production upgrade. 0.1.207 remains the rollback target.",
+        "highlights": [
+          "fix(cloudrouter): wrap nullable composition schemas (allOf/oneOf/anyOf) as anyOf with a null variant instead of rejecting them at composition (0be22d5a5)",
+          "fix(cloudrouter): add account-group-tags CRUD and credential reactivate to the backend route manifest; remove the unimplemented CORS settings operations from the backend OpenAPI",
+          "specs: drop the stale cloudrouter-app-api IAM invite/invites prefixes from the gateway component contract; IAM owns those routes",
+          "verification: cloudrouter assembly 19/19, routes suites green, gateway closure 4263 routes, local development upgrade health gate before production",
+          "release: 0.1.210 and 0.1.211 retired before serving; 0.1.212 is the immutable tag, 0.1.207 stays the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.211",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.211",
-        "summary": "Rebuilds 0.1.210 forward after the local verification environment caught a boot-time route collision: cloudrouter's generated base manifest re-declared the IAM invite routes that the mounted IAM app-api manifest owns, so the composed app surface panicked and crash-looped. The duplicate declarations are removed in sdkwork-cloudrouter (c9c2e39e5); 0.1.210 never served traffic and production stays on 0.1.207 until this image upgrades it.",
+        "summary": "Retired before deployment: local verification then caught the nullable-allOf and manifest/OpenAPI inventory drifts repaired in 0.1.212. Rebuilds 0.1.210 forward after the local verification environment caught a boot-time route collision: cloudrouter's generated base manifest re-declared the IAM invite routes that the mounted IAM app-api manifest owns, so the composed app surface panicked and crash-looped. The duplicate declarations are removed in sdkwork-cloudrouter (c9c2e39e5); 0.1.210 never served traffic and production stays on 0.1.207 until this image upgrades it.",
         "content": "0.1.210 was built from the fully refreshed sibling heads and packaged, but the mandatory local development-environment upgrade failed its health gate: the gateway runtime panicked during cloudrouter app-api manifest composition with 'composed route collision for GET /app/v3/api/iam/invite/policy: sdkwork-iam (invite.policy.retrieve) conflicts with sdkwork-cloudrouter (invite.policy.retrieve)'. sdkwork-cloudrouter commit 1adcb7a6c (2026-12-10) had regenerated its base HTTP route manifest from the router-service OpenAPI and re-declared the three IAM invite operations (invite.policy.retrieve, invites.claim.create, invites.validate.create) that e3bdae19c had already delegated to the IAM app-api owner; cloudrouter's composition mounts the IAM manifest, so both declarations collide. The fix removes the three duplicate entries from the cloudrouter base manifest (c9c2e39e5, pushed), after which the sdkwork-routes-cloudrouter-app-api suite passes 33/33 including the composition test that pins invite/policy and invites/validate as anonymous-reachable through the IAM mount. Everything else 0.1.210 carried is unchanged: the 0.1.209 IAM-backend rate-limit fix (the strict per-IP bucket removed from /backend/v3/api/iam), the refreshed iam (40f2b42a), agents (73f8487), im (36e5e73d), order, promotion and birdcoder2 heads, and the regenerated Cargo.lock. 0.1.210 is retired before deployment following the 0.1.196/0.1.202 precedent, so no deployed tag is ever rebuilt; 0.1.211 is a new immutable tag built from the fixed tree, verified on the local development environment, then upgraded in place on production. 0.1.207 remains the rollback target.",
         "highlights": [
           "fix(cloudrouter): remove the duplicate IAM invite route declarations from the generated base manifest so composition mounts them once, from the IAM owner (c9c2e39e5)",
