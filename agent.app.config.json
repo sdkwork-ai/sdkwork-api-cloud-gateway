@@ -222,6 +222,22 @@
         ]
       },
       {
+        "version": "0.1.207",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.207",
+        "summary": "Wires the embedded Settings surface with the process-shared PostgreSQL pool and the IAM platform authority, so the platform CORS administration endpoints are served in process, plus the refreshed settings, models and skills heads.",
+        "content": "The embedded Settings assembly was mounted with a bare web_module(), so the platform CORS administration operations had no database pool and no administrator check behind them. The gateway now composes sdkwork_api_settings_assembly::web_module_with_pool_and_cors_authorizer with the process-shared PostgreSQL pool and a GatewaySettingsCorsAuthorizer that delegates to the same IamPlatformAuthority the gateway-admin surfaces use, and specs/component.spec.json declares that executable export for both the app-api and backend-api faces. The foundation-settings feature therefore also pulls sdkwork-iam-bootstrap, because the platform authority needs the IAM bootstrap contract. Settings, models and skills move forward together: the settings module mounts its API routes on embedded hosts and stops seeding non-empty enterprise admin preference defaults, models adds the Alibaba wan2.7 image profiles with their cn/global pricing, and the skills catalog keeps cards unusable until a refresh republishes the total. No migration head changes, so the post-upgrade migrate pass converges without schema change. 0.1.206 stays addressable for rollback.",
+        "highlights": [
+          "settings: compose the embedded surface with the shared pool and a platform CORS authorizer",
+          "specs: declare the pool-and-cors-authorizer executable export for both settings faces",
+          "settings: mount app-api routes on embedded hosts and drop the seeded admin preference defaults",
+          "models: add the Alibaba wan2.7 image profiles with cn/global pricing",
+          "skills: hold catalog cards unusable until a refresh republishes the total",
+          "release: 0.1.206 retained as the rollback target"
+        ]
+      },
+      {
         "version": "0.1.206",
         "channel": "BETA",
         "current": false,
