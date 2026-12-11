@@ -187,18 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.213",
+    "currentVersion": "0.1.214",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.213"
+      "BETA": "0.1.214"
     },
     "notes": [
       {
-        "version": "0.1.213",
+        "version": "0.1.214",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.214",
+        "summary": "Rebuilds the retired 0.1.213 forward after the local development-environment gate caught a boot-time route collision (agents.bulkStatus.update declared twice). Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
+        "content": "0.1.213 was built from the fully refreshed sibling heads and packaged, but the mandatory local development-environment upgrade failed its health gate: the gateway crash-looped during embedded-router composition with 'sdkwork-agents route collision for POST /backend/v3/api/ai/agents/bulk_status between agents.bulkStatus.update and agents.bulkStatus.update' (RestartCount 12, never healthy in 900s). sdkwork-agents 9daca15 had added the existing bulk_status operation to the authored backend OpenAPI (tenant-wide mode), so the generated BACKEND_ROUTES/COMBINED_ROUTES carried it, while the hand-declared ADMIN_ROUTES entry remained — each agents manifest declared the operation twice. The fix removes the hand-declared entry (sdkwork-agents 3711bc1, pushed; http-shared suites green); plugins/mcp/skills bulk operations were audited and declare once. 0.1.213 is retired before deployment following the 0.1.210/0.1.211 precedent, so no deployed tag is ever rebuilt; 0.1.214 is a new immutable tag built from the fixed tree with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target, verified on the local development environment, then upgraded in place on production. Everything else 0.1.213 carried is unchanged: the refreshed sibling heads, the 0.4.7 -> 0.4.20 Cargo.lock refresh (gateway and knowledgebase), the messaging PostgreSQL-pool let...else fix (sdkwork-messaging 0bf43a2), the freshly built skills catalog, gateway API closure 4281 routes, and cargo test --workspace green. 0.1.212 remains the rollback target.",
+        "highlights": [
+          "fix(agents): drop the duplicate hand-declared agents.bulkStatus.update manifest entry now carried by the OpenAPI-generated routes (3711bc1)",
+          "release: 0.1.213 retired before serving after the local gate caught the collision; 0.1.214 is the immutable tag, 0.1.212 stays the rollback target",
+          "verification: schema/contract gates, gateway closure 4281 routes, cargo test --workspace green, local development upgrade health gate before production"
+        ]
+      },
+      {
+        "version": "0.1.213",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.213",
-        "summary": "Rebuilds 0.1.212 forward on the fully refreshed sibling heads (cloudrouter, iam, appbase, im, agents, order, plugins, mcp, messaging, skills, specs): cursor-paginated notifications, tenant-wide bulk enable/disable, per-application login verification lifecycle, and organization-scoped IAM policies. Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
+        "summary": "Retired before deployment after the local verification environment caught a route collision: the hand-declared agents.bulkStatus.update manifest entry duplicated the OpenAPI-generated one (fixed in sdkwork-agents 3711bc1). Rebuilds 0.1.212 forward on the fully refreshed sibling heads (cloudrouter, iam, appbase, im, agents, order, plugins, mcp, messaging, skills, specs): cursor-paginated notifications, tenant-wide bulk enable/disable, per-application login verification lifecycle, and organization-scoped IAM policies. Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
         "content": "Every sdkwork-space sibling was pulled to its latest main (112 repositories, 13 updated) and the gateway was rebuilt from those heads with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target. The quick gates caught two drifts, both repaired at their source before packaging: the gateway config test still expected the cloudrouter IAM invite/invites prefixes that the 0.1.212 component contract retired in favour of the IAM app-api surface, so the expectation now matches the contract; and Cargo.lock was stale against the refreshed sibling manifests (the 0.4.7 -> 0.4.20 family refresh), regenerated and committed before the locked release build. Verification: check:standards and the schema/contract gates green, gateway API closure 4281 routes, cargo test --workspace and the script suites green, then the local development-environment upgrade health gate before the in-place production upgrade. The image carries the freshly built skills marketplace catalog (254975 rows).",
         "highlights": [
           "feat(cloudrouter): downloads on the shared appbase menu, tenant-wide bulk enable/disable for collections, runtime invocation cursor contract (86f6c38a1)",
