@@ -950,8 +950,6 @@ fn im_and_cloudrouter_use_their_api_assemblies() {
     let expected_cloudrouter_prefixes = HashSet::from([
         "/app/v3/api/ai",
         "/app/v3/api/iam/api_keys",
-        "/app/v3/api/iam/invite",
-        "/app/v3/api/iam/invites",
         "/app/v3/api/iam/users/settings",
         "/app/v3/api/notification",
         "/app/v3/api/partner_join",

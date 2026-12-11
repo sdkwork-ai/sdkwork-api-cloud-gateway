@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.212",
+    "currentVersion": "0.1.213",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.212"
+      "BETA": "0.1.213"
     },
     "notes": [
       {
-        "version": "0.1.212",
+        "version": "0.1.213",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.213",
+        "summary": "Rebuilds 0.1.212 forward on the fully refreshed sibling heads (cloudrouter, iam, appbase, im, agents, order, plugins, mcp, messaging, skills, specs): cursor-paginated notifications, tenant-wide bulk enable/disable, per-application login verification lifecycle, and organization-scoped IAM policies. Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
+        "content": "Every sdkwork-space sibling was pulled to its latest main (112 repositories, 13 updated) and the gateway was rebuilt from those heads with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target. The quick gates caught two drifts, both repaired at their source before packaging: the gateway config test still expected the cloudrouter IAM invite/invites prefixes that the 0.1.212 component contract retired in favour of the IAM app-api surface, so the expectation now matches the contract; and Cargo.lock was stale against the refreshed sibling manifests (the 0.4.7 -> 0.4.20 family refresh), regenerated and committed before the locked release build. Verification: check:standards and the schema/contract gates green, gateway API closure 4281 routes, cargo test --workspace and the script suites green, then the local development-environment upgrade health gate before the in-place production upgrade. The image carries the freshly built skills marketplace catalog (254975 rows).",
+        "highlights": [
+          "feat(cloudrouter): downloads on the shared appbase menu, tenant-wide bulk enable/disable for collections, runtime invocation cursor contract (86f6c38a1)",
+          "feat(iam): per-application login verification lifecycle with record-first SMS/email issuance, role menu policy, organization-scoped roles and tenant binding (c50b59d1)",
+          "feat(agents/appbase): prod online dev surface with turn department snapshot (98daedf); notification inbox cursor paging (58aeb7b)",
+          "fix(im/order/messaging): session-gateway watch ticks on the blocking pool, search_path and lock timeout at connection startup, dispatch scheduler errors propagated instead of panicking, record-first provider verification dispatch",
+          "fix(gateway): align the cloudrouter prefix expectation with the 0.1.212 contract (IAM owns invite/invites) and refresh Cargo.lock to the latest sibling heads",
+          "verification: schema/contract gates, gateway closure 4281 routes, cargo test --workspace green, local development upgrade health gate before production; 0.1.212 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.212",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.212",
         "summary": "Rebuilds 0.1.211 forward after local verification caught two further contract drifts from the same-day cloudrouter rework: nullable allOf schemas rejected at OpenAPI composition, and a backend route manifest/OpenAPI inventory mismatch. Both are reconciled in sdkwork-cloudrouter (0be22d5a5) and the gateway surface declaration drops its stale IAM invite prefixes. 0.1.210 and 0.1.211 never served traffic; production stays on 0.1.207 until this image upgrades it.",
         "content": "The local development-environment upgrade is the integration gate for this release train, and it caught three successive drifts, all introduced by sdkwork-cloudrouter commit 1adcb7a6c on 2026-12-10 and all repaired at their source. First, the generated cloudrouter app-api base manifest re-declared the IAM invite operations the mounted IAM manifest owns, panicking composition (fixed by c9c2e39e5, carried in 0.1.211). Second, the backend OpenAPI declares billingSchedule as a nullable allOf composition with no direct type, which the assembly normalizer rejected before composition; the normalizer now wraps composition schemas as anyOf [<composition>, {type: null}] with a regression test. Third, the backend route manifest lagged its OpenAPI by seven operations: the account-group-tags CRUD and credential-reactivate operations have live handlers and join the manifest, while the phantom CORS settings operations (no implementation in cloudrouter by design, per 8076a7250) are removed from both cloudrouter OpenAPI documents with their orphan schemas. The gateway component contract drops the now-stale sdkwork-cloudrouter-app-api invite/invites surface prefixes, which the IAM app-api surface (/app/v3/api/iam/{*path}) owns. Verification: cloudrouter assembly suite 19/19, both cloudrouter routes suites green (33 + 67), gateway API closure 4263 routes, cargo test --workspace and the schema/contract gates green, and the local development-environment upgrade health gate before the in-place production upgrade. 0.1.207 remains the rollback target.",

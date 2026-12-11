@@ -7543,7 +7543,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-api-cloudrouter-assembly"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8220,6 +8220,7 @@ dependencies = [
  "sdkwork-database-id",
  "sdkwork-database-sqlx",
  "sdkwork-messaging-database-host",
+ "sdkwork-routes-messaging-app-api",
  "sdkwork-routes-messaging-backend-api",
  "sdkwork-web-bootstrap",
  "sdkwork-web-core",
@@ -9176,7 +9177,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-admin-analytics-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
  "sdkwork-database-sqlx",
@@ -9188,7 +9189,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-admin-dashboard-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
  "sdkwork-database-sqlx",
@@ -9201,7 +9202,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-admin-data-center-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "chrono",
  "sdkwork-cloudrouter-router-service",
@@ -9211,7 +9212,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-admin-monitor-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
  "sdkwork-database-sqlx",
@@ -9221,7 +9222,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-config"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-provider-adapter-contract",
  "sdkwork-cloudrouter-provider-adapter-registry",
@@ -9234,7 +9235,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-contract"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "serde",
  "serde_json",
@@ -9242,7 +9243,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-database-host"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "dotenvy",
  "hex",
@@ -9257,7 +9258,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-edge-runtime"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9337,7 +9338,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-health"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-config",
  "serde",
@@ -9345,7 +9346,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-http"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "async-trait",
  "axum 0.8.9",
@@ -9380,7 +9381,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-license"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -9391,7 +9392,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-mock-vendor"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "serde",
  "serde_json",
@@ -9399,7 +9400,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-observability"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "opentelemetry 0.30.0",
  "opentelemetry-otlp 0.30.0",
@@ -9417,7 +9418,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-open-recharge-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
  "sdkwork-cloudrouter-upstream-recharge",
@@ -9430,7 +9431,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-paas-plugin"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "serde",
  "serde_json",
@@ -9438,7 +9439,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-provider-adapter"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-provider-adapter-contract",
  "serde",
@@ -9447,7 +9448,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-provider-adapter-contract"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "serde",
  "serde_json",
@@ -9455,7 +9456,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-provider-adapter-http"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "bytes",
@@ -9475,7 +9476,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-provider-adapter-registry"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-provider-adapter-contract",
  "serde",
@@ -9484,7 +9485,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-router-service"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -9549,7 +9550,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-security"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -9567,7 +9568,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-settlements-dashboard-repository-sqlx"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "sdkwork-cloudrouter-router-service",
  "sdkwork-database-sqlx",
@@ -9579,7 +9580,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-cloudrouter-upstream-recharge"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "async-trait",
  "reqwest 0.12.28",
@@ -11390,6 +11391,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "sdkwork-utils-rust",
+ "serde_json",
  "thiserror 2.0.20",
 ]
 
@@ -11505,6 +11507,7 @@ dependencies = [
  "reqwest 0.13.1",
  "ring",
  "rsa",
+ "rustls 0.23.43",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
@@ -11522,6 +11525,7 @@ dependencies = [
  "tracing",
  "urlencoding",
  "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -14322,7 +14326,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-agent-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -14440,7 +14444,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-audio-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -14639,7 +14643,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-app-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -14698,7 +14702,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-backend-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -14758,7 +14762,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-drive-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -14766,7 +14770,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-knowledgebase-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -14774,7 +14778,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-llm-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -14782,7 +14786,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-cloudrouter-memory-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -15552,7 +15556,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-iaas-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -15826,7 +15830,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-image-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -16599,12 +16603,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-routes-messaging-app-api"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "chrono",
+ "sdkwork-iam-web-adapter",
+ "sdkwork-utils-rust",
+ "sdkwork-web-core",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "sdkwork-routes-messaging-backend-api"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum 0.8.9",
  "chrono",
+ "reqwest 0.13.1",
  "sdkwork-database-id",
  "sdkwork-iam-web-adapter",
  "sdkwork-messaging-delivery-service",
@@ -16901,7 +16921,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-paas-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -16996,7 +17016,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-payment-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
@@ -17576,7 +17596,7 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-routes-video-open-api"
-version = "0.4.7"
+version = "0.4.20"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-cloudrouter-http",
