@@ -187,18 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.214",
+    "currentVersion": "0.1.215",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.214"
+      "BETA": "0.1.215"
     },
     "notes": [
       {
-        "version": "0.1.214",
+        "version": "0.1.215",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.215",
+        "summary": "Rebuilds the retired 0.1.214 forward after the local development-environment gate caught undeclared sdkwork-messaging app-api routes. Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
+        "content": "0.1.214 fixed the agents.bulkStatus.update collision and the local gate advanced to the next drift in the same sibling train: composition failed with '2 route(s) are not declared by a matching dependency API surface' for POST /app/v3/api/messaging/verification_codes and /verify. sdkwork-messaging 469d461 added a dedicated app-api route crate (record-first verification-code issuance), but the gateway component contract declared only the backend prefix for sdkwork-messaging. The contract now declares the sdkwork-messaging-app-api surface (/app/v3/api/messaging) in both apiSurfaces and dependencies; a per-workspace audit of every refreshed sibling's manifests against the declared prefixes shows no further undeclared routes, and gateway API closure moves 4281 -> 4289 routes (the eight messaging app operations). 0.1.214 is retired before deployment following the 0.1.210/0.1.211/0.1.213 precedent, so no deployed tag is ever rebuilt; 0.1.215 is a new immutable tag built from the fixed tree with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target, verified on the local development environment, then upgraded in place on production. 0.1.212 remains the rollback target.",
+        "highlights": [
+          "specs: declare the sdkwork-messaging-app-api surface (/app/v3/api/messaging) in apiSurfaces and dependencies",
+          "release: 0.1.214 retired before serving after the local gate caught the messaging drift; 0.1.215 is the immutable tag, 0.1.212 stays the rollback target",
+          "verification: per-workspace declared-prefix audit clean for all refreshed siblings, gateway closure 4289 routes, local development upgrade health gate before production"
+        ]
+      },
+      {
+        "version": "0.1.214",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.214",
-        "summary": "Rebuilds the retired 0.1.213 forward after the local development-environment gate caught a boot-time route collision (agents.bulkStatus.update declared twice). Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
+        "summary": "Retired before deployment after the local verification environment caught the next contract drift in the same train: sdkwork-messaging's new app-api verification-code routes were not declared by any gateway dependency surface. Rebuilds the retired 0.1.213 forward after the local development-environment gate caught a boot-time route collision (agents.bulkStatus.update declared twice). Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
         "content": "0.1.213 was built from the fully refreshed sibling heads and packaged, but the mandatory local development-environment upgrade failed its health gate: the gateway crash-looped during embedded-router composition with 'sdkwork-agents route collision for POST /backend/v3/api/ai/agents/bulk_status between agents.bulkStatus.update and agents.bulkStatus.update' (RestartCount 12, never healthy in 900s). sdkwork-agents 9daca15 had added the existing bulk_status operation to the authored backend OpenAPI (tenant-wide mode), so the generated BACKEND_ROUTES/COMBINED_ROUTES carried it, while the hand-declared ADMIN_ROUTES entry remained — each agents manifest declared the operation twice. The fix removes the hand-declared entry (sdkwork-agents 3711bc1, pushed; http-shared suites green); plugins/mcp/skills bulk operations were audited and declare once. 0.1.213 is retired before deployment following the 0.1.210/0.1.211 precedent, so no deployed tag is ever rebuilt; 0.1.214 is a new immutable tag built from the fixed tree with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target, verified on the local development environment, then upgraded in place on production. Everything else 0.1.213 carried is unchanged: the refreshed sibling heads, the 0.4.7 -> 0.4.20 Cargo.lock refresh (gateway and knowledgebase), the messaging PostgreSQL-pool let...else fix (sdkwork-messaging 0bf43a2), the freshly built skills catalog, gateway API closure 4281 routes, and cargo test --workspace green. 0.1.212 remains the rollback target.",
         "highlights": [
           "fix(agents): drop the duplicate hand-declared agents.bulkStatus.update manifest entry now carried by the OpenAPI-generated routes (3711bc1)",

@@ -2356,6 +2356,13 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "app",
+      "prefix": "/app/v3/api/messaging",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-messaging-app-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "backend",
       "prefix": "/backend/v3/api/messaging",
       "ownership": "dependency",
@@ -4462,6 +4469,22 @@
       ],
       "executableExport": "sdkwork_api_log_assembly::web_module_with_pool",
       "coverage": "sdkwork-log-backend-api-embedded-assembly-routes"
+    },
+    {
+      "serviceId": "sdkwork-messaging-app-api",
+      "workspace": "sdkwork-messaging",
+      "apiAuthority": "sdkwork-messaging-app-api",
+      "sdkFamily": "sdkwork-messaging-app-sdk",
+      "apiPrefixes": [
+        "/app/v3/api/messaging"
+      ],
+      "cargoFeature": "foundation-messaging",
+      "cargoDependency": "sdkwork-api-messaging-assembly",
+      "runtimeModes": [
+        "embedded"
+      ],
+      "executableExport": "sdkwork_api_messaging_assembly::web_module",
+      "coverage": "sdkwork-messaging-app-api-embedded-assembly-routes"
     },
     {
       "serviceId": "sdkwork-messaging-backend-api",
