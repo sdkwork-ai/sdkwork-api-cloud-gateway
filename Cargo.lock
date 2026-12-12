@@ -10429,6 +10429,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-deploy-cdn-port"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "reqwest 0.13.1",
+ "sdkwork-deploy-cloud-account-port",
+ "sdkwork-deploy-contract",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "sdkwork-deploy-certificate-archive-port"
 version = "0.1.0"
 dependencies = [
@@ -11378,6 +11393,7 @@ dependencies = [
  "sdkwork-database-id",
  "sdkwork-iam-context-service",
  "sdkwork-iam-module-registry",
+ "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
@@ -12035,6 +12051,7 @@ dependencies = [
  "reqwest 0.13.1",
  "sdkwork-database-id",
  "sdkwork-deploy-archive",
+ "sdkwork-deploy-cdn-port",
  "sdkwork-deploy-certificate-archive-port",
  "sdkwork-deploy-certificate-material",
  "sdkwork-deploy-cloud-account-port",
@@ -15097,6 +15114,7 @@ dependencies = [
  "sdkwork-deploy-feed",
  "sdkwork-iam-web-adapter",
  "sdkwork-routes-deploy-common",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
  "serde",
@@ -16127,6 +16145,7 @@ dependencies = [
  "sdkwork-iam-web-adapter",
  "sdkwork-llm-contract",
  "sdkwork-routes-llm-common",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
  "serde",
@@ -16414,6 +16433,7 @@ dependencies = [
  "sdkwork-intelligence-mcp-service",
  "sdkwork-mcp-contract",
  "sdkwork-routes-mcp-shared",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-bootstrap",
  "sdkwork-web-core",
@@ -16526,6 +16546,7 @@ dependencies = [
  "sdkwork-intelligence-memory-service",
  "sdkwork-memory-contract",
  "sdkwork-routes-memory-support",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
  "serde",
