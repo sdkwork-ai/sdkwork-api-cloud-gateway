@@ -7040,6 +7040,7 @@ name = "sdkwork-aiot-app-context"
 version = "0.1.0"
 dependencies = [
  "sdkwork-aiot-contract",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
 ]
 
@@ -8424,6 +8425,7 @@ dependencies = [
  "sdkwork-routes-prompts-app-api",
  "sdkwork-routes-prompts-backend-api",
  "sdkwork-routes-prompts-open-api",
+ "sdkwork-utils-rust",
  "sdkwork-web-bootstrap",
  "sdkwork-web-core",
  "tokio",
@@ -8547,6 +8549,7 @@ dependencies = [
  "sdkwork-routes-skills-app-api",
  "sdkwork-routes-skills-backend-api",
  "sdkwork-skills-database-host",
+ "sdkwork-utils-rust",
  "sdkwork-web-bootstrap",
  "sdkwork-web-contract",
  "sdkwork-web-core",
@@ -9607,6 +9610,7 @@ version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-content-cms-service",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
  "serde",
  "serde_json",
@@ -11145,6 +11149,7 @@ dependencies = [
  "base64 0.22.1",
  "sdkwork-communication-forum-service",
  "sdkwork-forum-service-host",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
  "serde",
  "serde_json",
@@ -13162,6 +13167,7 @@ dependencies = [
  "axum 0.8.9",
  "base64 0.22.1",
  "hmac 0.12.1",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
  "sha2 0.10.9",
 ]
@@ -17883,6 +17889,7 @@ dependencies = [
  "axum 0.8.9",
  "base64 0.22.1",
  "hmac 0.12.1",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
  "sha2 0.10.9",
 ]
@@ -18643,6 +18650,7 @@ dependencies = [
  "async-trait",
  "axum 0.8.9",
  "sdkwork-iam-web-adapter",
+ "sdkwork-utils-rust",
  "sdkwork-web-bootstrap",
  "sdkwork-web-core",
  "sdkwork-webserver-contract",
