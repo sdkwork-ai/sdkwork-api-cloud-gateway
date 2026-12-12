@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.217",
+    "currentVersion": "0.1.218",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.217"
+      "BETA": "0.1.218"
     },
     "notes": [
       {
-        "version": "0.1.217",
+        "version": "0.1.218",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.218",
+        "summary": "Fixes GET /backend/v3/api/settings/enterprise_admin/preferences answering HTTP 500 (problem 50001) on production 0.1.217: stg_enterprise_admin_preference was folded into the settings baseline (sdkwork-settings 152d49e) with no incremental migration, so databases initialized from the earlier baseline never created it. New settings migration 0004 (sdkwork-settings 9081534) creates the table idempotently at boot; 0.1.217 remains the rollback target.",
+        "content": "Production trace f59e859b-173f-4de0-8d41-20378db3a031 (GET /backend/v3/api/settings/enterprise_admin/preferences, operation preferences.retrieve) failed in the gateway log with 'database error: error returned from database: relation \"stg_enterprise_admin_preference\" does not exist' from sdkwork_settings::backend_api. The production database carries exactly five of the six baseline tables (stg_user_preference, stg_tenant_config, stg_system_setting, stg_config_revision, stg_cors_policy) and its settings history stops at 0003 (cors_policy_repair, applied 2026-12-08). Root cause: 152d49e added the enterprise admin preference table (and its read/write handlers) to the consolidated baseline file only, with no migration under database/migrations/postgres/; the baseline strategy records every shipped migration as applied when the baseline is applied, so terminals initialized before that commit never execute a statement creating the table, while fresh installs work — the same failure shape 0003_cors_policy_repair was written for. The fix lands in the owning repository (sdkwork-settings 9081534): migration 0004_enterprise_admin_preference (up/down plus metadata entry) creates the table exactly as the baseline defines it with CREATE TABLE IF NOT EXISTS, so it is a no-op on correctly provisioned databases and the repair on affected ones; the baseline file itself is untouched, so no checksum gate is disturbed. A static pin test keeps the baseline and 0004 definitions aligned, and a live PostgreSQL regression test reproduces the missing-relation error first, then proves retrieve (virtual defaults, version 1), update (version 2) and re-read succeed after 0004; up/down/up idempotency was verified against a scratch PostgreSQL. The boot --migrate-databases pass applies settings 0004 on the in-place production upgrade; the change is additive, so rolling back to 0.1.217 would keep the created table. 0.1.218 is a new immutable tag; 0.1.217 remains the rollback target.",
+        "highlights": [
+          "fix(settings): add migration 0004 creating stg_enterprise_admin_preference idempotently for databases whose baseline predates the table (sdkwork-settings 9081534); preferences.retrieve/update no longer fail with relation-does-not-exist",
+          "test(settings): static baseline/migration definition pin plus a live PostgreSQL regression test (missing table -> 0004 -> retrieve defaults v1 -> update v2 -> re-read)",
+          "release: 0.1.218 is a new immutable tag; 0.1.217 remains the rollback target and the applied 0004 table persists across a rollback"
+        ]
+      },
+      {
+        "version": "0.1.217",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.217",
         "summary": "Carries the latest sdkwork-space sibling heads (iam 1f0157ac enterprise-login organization gate, models b1047e7e ranking coalescing perf) on top of production 0.1.216; no schema or migration change. 0.1.216 remains the rollback target.",
         "content": "All 112 sdkwork-space sibling repositories were fetched and fast-forwarded to origin/main (7 updated: sdkwork-iam, sdkwork-models, sdkwork-cloudrouter, sdkwork-appbase, sdkwork-enterprise-admin, sdkwork-documents, sdkwork-birdcoder2). The runtime changes are iam 1f0157ac (password/session logins targeting an organization scope now require an active membership; login scope carried into session contracts) and models b1047e7e (single-flight coalescing and a wider bounded cache for ranking reads). The cloudrouter, appbase, enterprise-admin and documents changes are frontend/PC-only, and birdcoder2's 750-commit upstream sync touches no Rust crate or Cargo manifest, so the gateway binary changes only through iam and models. No database migration or seed change is included. Verification before packaging: schema/contract gates green (gateway API closure 4289 routes), cargo test --workspace green (202 passed), Node script suites 135/135, then the local development-environment upgrade health gate before the in-place production upgrade. 0.1.217 is a new immutable tag built from a fresh staging directory with CARGO_TARGET_DIR=/home/sdkwork/cargo-target; 0.1.216 remains the rollback target.",
