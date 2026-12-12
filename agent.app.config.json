@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.215",
+    "currentVersion": "0.1.216",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.215"
+      "BETA": "0.1.216"
     },
     "notes": [
       {
-        "version": "0.1.215",
+        "version": "0.1.216",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.216",
+        "summary": "Fixes GET /backend/v3/api/mcp/servers answering HTTP 500 (problem 50001) on production 0.1.215: the embedded sdkwork-mcp admin server page statement referenced $7/$8/$9 while its binds numbered 1-7, so PostgreSQL rejected every call. Renumbered to consecutive $5/$6/$7 upstream (sdkwork-mcp bbd078e) with a live-PostgreSQL regression test; repository errors are now logged at the HTTP boundary instead of being swallowed by the masked problem envelope. 0.1.215 remains the rollback target.",
+        "content": "Production trace a58d7ecf-93ab-4772-9b73-3192df36fc0e (GET /backend/v3/api/mcp/servers, operation mcpAdmin.listServers) failed in about 2 ms while the sibling mcp/categories and mcp/visibility_policy calls on the same page answered 200, and no inner error reached the gateway log. Reproduction against the production-shaped schema proved the cause: SERVER_PAGE_SQL skipped $5/$6 (lifecycle narrowing at $7, window at $8/$9) while list_servers_page binds seven values, so PostgreSQL answered 'bind message supplies 7 parameters, but prepared statement requires 9' on every admin listing. The fix lands in the owning repository (sdkwork-mcp bbd078e): consecutive renumbering, static-test pins updated, a live regression test (baseline + catalog seed in a scratch schema, every filter combination plus the past-the-end total fallback) that fails before and passes after, and tracing::error logging of repository failures where McpServiceError becomes ApiProblem. No schema or data change: production already carries mcp migrations 0001-0008 and the catalog seeds through the boot lifecycle (init -> migrate -> seed -> drift gate); sibling catalog, category and visibility reads were unaffected because their statements number parameters consecutively. 0.1.216 is a new immutable tag; 0.1.215 remains the rollback target.",
+        "highlights": [
+          "fix(mcp): renumber SERVER_PAGE_SQL parameters $7/$8/$9 -> $5/$6/$7 to match the seven binds (sdkwork-mcp bbd078e); GET /backend/v3/api/mcp/servers no longer fails its bind message",
+          "test(mcp): live PostgreSQL regression test for the admin server page (baseline + 002 catalog seed, keyword/lifecycle binds, past-the-end fallback) plus tracing::error for repository failures at the HTTP boundary",
+          "release: 0.1.215 stays deployed until this image upgrades production in place and remains the rollback target; no migration or seed change (mcp 0001-0008 already applied)"
+        ]
+      },
+      {
+        "version": "0.1.215",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.215",
         "summary": "Rebuilds the retired 0.1.214 forward after the local development-environment gate caught undeclared sdkwork-messaging app-api routes. Production stays on 0.1.212 until this image upgrades it in place; 0.1.212 remains the rollback target.",
         "content": "0.1.214 fixed the agents.bulkStatus.update collision and the local gate advanced to the next drift in the same sibling train: composition failed with '2 route(s) are not declared by a matching dependency API surface' for POST /app/v3/api/messaging/verification_codes and /verify. sdkwork-messaging 469d461 added a dedicated app-api route crate (record-first verification-code issuance), but the gateway component contract declared only the backend prefix for sdkwork-messaging. The contract now declares the sdkwork-messaging-app-api surface (/app/v3/api/messaging) in both apiSurfaces and dependencies; a per-workspace audit of every refreshed sibling's manifests against the declared prefixes shows no further undeclared routes, and gateway API closure moves 4281 -> 4289 routes (the eight messaging app operations). 0.1.214 is retired before deployment following the 0.1.210/0.1.211/0.1.213 precedent, so no deployed tag is ever rebuilt; 0.1.215 is a new immutable tag built from the fixed tree with a fresh staging directory and CARGO_TARGET_DIR=/home/sdkwork/cargo-target, verified on the local development environment, then upgraded in place on production. 0.1.212 remains the rollback target.",
