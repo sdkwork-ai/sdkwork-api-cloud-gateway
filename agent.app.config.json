@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.216",
+    "currentVersion": "0.1.217",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.216"
+      "BETA": "0.1.217"
     },
     "notes": [
       {
-        "version": "0.1.216",
+        "version": "0.1.217",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.217",
+        "summary": "Carries the latest sdkwork-space sibling heads (iam 1f0157ac enterprise-login organization gate, models b1047e7e ranking coalescing perf) on top of production 0.1.216; no schema or migration change. 0.1.216 remains the rollback target.",
+        "content": "All 112 sdkwork-space sibling repositories were fetched and fast-forwarded to origin/main (7 updated: sdkwork-iam, sdkwork-models, sdkwork-cloudrouter, sdkwork-appbase, sdkwork-enterprise-admin, sdkwork-documents, sdkwork-birdcoder2). The runtime changes are iam 1f0157ac (password/session logins targeting an organization scope now require an active membership; login scope carried into session contracts) and models b1047e7e (single-flight coalescing and a wider bounded cache for ranking reads). The cloudrouter, appbase, enterprise-admin and documents changes are frontend/PC-only, and birdcoder2's 750-commit upstream sync touches no Rust crate or Cargo manifest, so the gateway binary changes only through iam and models. No database migration or seed change is included. Verification before packaging: schema/contract gates green (gateway API closure 4289 routes), cargo test --workspace green (202 passed), Node script suites 135/135, then the local development-environment upgrade health gate before the in-place production upgrade. 0.1.217 is a new immutable tag built from a fresh staging directory with CARGO_TARGET_DIR=/home/sdkwork/cargo-target; 0.1.216 remains the rollback target.",
+        "highlights": [
+          "feat(iam): enterprise logins gated on active organization membership, login scope carried into session contracts (sdkwork-iam 1f0157ac)",
+          "perf(models): single-flight coalescing and a larger bounded cache for concurrent ranking reads (sdkwork-models b1047e7e)",
+          "deps: all 112 sdkwork-space siblings fast-forwarded to origin/main (7 updated, incl. sdkwork-birdcoder2 upstream sync with no Rust/Cargo change)",
+          "verification: schema/contract gates, gateway closure 4289 routes, cargo test --workspace (202 passed) and Node suites (135/135) green; local development health gate before production",
+          "release: 0.1.216 stays deployed until this image upgrades production in place and remains the rollback target; no migration or seed change"
+        ]
+      },
+      {
+        "version": "0.1.216",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.216",
         "summary": "Fixes GET /backend/v3/api/mcp/servers answering HTTP 500 (problem 50001) on production 0.1.215: the embedded sdkwork-mcp admin server page statement referenced $7/$8/$9 while its binds numbered 1-7, so PostgreSQL rejected every call. Renumbered to consecutive $5/$6/$7 upstream (sdkwork-mcp bbd078e) with a live-PostgreSQL regression test; repository errors are now logged at the HTTP boundary instead of being swallowed by the masked problem envelope. 0.1.215 remains the rollback target.",
         "content": "Production trace a58d7ecf-93ab-4772-9b73-3192df36fc0e (GET /backend/v3/api/mcp/servers, operation mcpAdmin.listServers) failed in about 2 ms while the sibling mcp/categories and mcp/visibility_policy calls on the same page answered 200, and no inner error reached the gateway log. Reproduction against the production-shaped schema proved the cause: SERVER_PAGE_SQL skipped $5/$6 (lifecycle narrowing at $7, window at $8/$9) while list_servers_page binds seven values, so PostgreSQL answered 'bind message supplies 7 parameters, but prepared statement requires 9' on every admin listing. The fix lands in the owning repository (sdkwork-mcp bbd078e): consecutive renumbering, static-test pins updated, a live regression test (baseline + catalog seed in a scratch schema, every filter combination plus the past-the-end total fallback) that fails before and passes after, and tracing::error logging of repository failures where McpServiceError becomes ApiProblem. No schema or data change: production already carries mcp migrations 0001-0008 and the catalog seeds through the boot lifecycle (init -> migrate -> seed -> drift gate); sibling catalog, category and visibility reads were unaffected because their statements number parameters consecutively. 0.1.216 is a new immutable tag; 0.1.215 remains the rollback target.",
