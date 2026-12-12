@@ -431,6 +431,10 @@ pub struct GatewayObservabilityConfig {
     /// OpenTelemetry OTLP export for spans.
     #[serde(default)]
     pub otel: GatewayOtelConfig,
+    /// Dedicated `ERROR`-level log file, so a complete failure trail can be
+    /// inspected without replaying the whole stdout stream.
+    #[serde(default)]
+    pub error_log: GatewayErrorLogConfig,
 }
 
 /// OpenTelemetry OTLP export configuration.
@@ -446,6 +450,26 @@ pub struct GatewayOtelConfig {
     /// Override for the OpenTelemetry service name.
     #[serde(default)]
     pub service_name: Option<String>,
+}
+
+/// Dedicated `ERROR`-level file sink configuration.
+///
+/// stdout/stderr remains the primary log stream (`RUNTIME_DIRECTORY_SPEC.md`
+/// §12); this sink mirrors every `ERROR` event into `<directory>/<fileName>` so
+/// operators can read one complete failure trail.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayErrorLogConfig {
+    /// Install the dedicated error log sink.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Explicit log directory. When unset, the platform log directory for
+    /// `api-gateway` is used, and `SDKWORK_API_GATEWAY_LOG_DIR` overrides it.
+    #[serde(default)]
+    pub directory: Option<String>,
+    /// File name inside the directory; must be a plain file name.
+    #[serde(default = "default_error_log_file_name")]
+    pub file_name: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -977,6 +1001,19 @@ impl GatewayRuntimeConfig {
             self.observability.tracing_enabled =
                 parse_bool_env("SDKWORK_API_CLOUD_GATEWAY_TRACING_ENABLED", enabled)?;
         }
+        if let Some(enabled) = env.get("SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_ENABLED") {
+            self.observability.error_log.enabled =
+                parse_bool_env("SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_ENABLED", enabled)?;
+        }
+        if let Some(directory) = env.get("SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_DIR") {
+            let directory = directory.trim();
+            if !directory.is_empty() {
+                self.observability.error_log.directory = Some(directory.to_owned());
+            }
+        }
+        if let Some(file_name) = env.get("SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_FILE_NAME") {
+            self.observability.error_log.file_name = file_name.clone();
+        }
         if let Some(enabled) = env.get("SDKWORK_API_CLOUD_GATEWAY_SECURITY_HEADERS_ENABLED") {
             self.security.secure_headers_enabled = parse_bool_env(
                 "SDKWORK_API_CLOUD_GATEWAY_SECURITY_HEADERS_ENABLED",
@@ -1140,6 +1177,13 @@ impl GatewayRuntimeConfig {
             "observability.auditLogSampleRateBasisPoints",
             self.observability.audit_log_sample_rate_basis_points,
         )?;
+        validate_error_log_file_name(
+            "observability.errorLog.fileName",
+            self.observability.error_log.file_name.as_str(),
+        )?;
+        if let Some(directory) = &self.observability.error_log.directory {
+            validate_non_empty("observability.errorLog.directory", directory.as_str())?;
+        }
         validate_positive_usize("request.maxBodyBytes", self.request.max_body_bytes)?;
         validate_request_timeout_secs("request.timeoutSeconds", self.request.timeout_secs)?;
 
@@ -1450,6 +1494,17 @@ impl Default for GatewayObservabilityConfig {
             tracing_enabled: false,
             redact_headers: default_redact_headers(),
             otel: GatewayOtelConfig::default(),
+            error_log: GatewayErrorLogConfig::default(),
+        }
+    }
+}
+
+impl Default for GatewayErrorLogConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            directory: None,
+            file_name: default_error_log_file_name(),
         }
     }
 }
@@ -1639,6 +1694,10 @@ fn default_log_sample_rate_basis_points() -> u32 {
     10_000
 }
 
+fn default_error_log_file_name() -> String {
+    "error.log".to_owned()
+}
+
 fn default_redact_headers() -> Vec<String> {
     [
         "authorization",
@@ -1818,6 +1877,20 @@ fn validate_non_empty(key: &str, value: &str) -> Result<(), GatewayConfigError> 
     }
 
     Err(invalid_value(key, "must be non-empty"))
+}
+
+fn validate_error_log_file_name(key: &str, value: &str) -> Result<(), GatewayConfigError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err(invalid_value(key, "must not be empty"));
+    }
+    if trimmed == "." || trimmed == ".." || trimmed.contains('/') || trimmed.contains('\\') {
+        return Err(invalid_value(
+            key,
+            "must be a plain file name without path separators",
+        ));
+    }
+    Ok(())
 }
 
 fn is_production_like_environment(environment: &str) -> bool {

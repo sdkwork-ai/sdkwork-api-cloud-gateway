@@ -1604,3 +1604,76 @@ fn component_surface_route_generation_reaches_the_runtime_surface() {
         "dependency-realtime-websocket-route"
     );
 }
+
+#[test]
+fn error_log_defaults_to_enabled_error_log() {
+    let config = GatewayRuntimeConfig::default();
+    assert!(config.observability.error_log.enabled);
+    assert!(config.observability.error_log.directory.is_none());
+    assert_eq!(config.observability.error_log.file_name, "error.log");
+}
+
+#[test]
+fn error_log_env_overrides_enabled_directory_and_file_name() {
+    let mut env = HashMap::new();
+    env.insert(
+        "SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_ENABLED".to_owned(),
+        "false".to_owned(),
+    );
+    env.insert(
+        "SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_DIR".to_owned(),
+        "/var/log/sdkwork/api-gateway".to_owned(),
+    );
+    env.insert(
+        "SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_FILE_NAME".to_owned(),
+        "gateway-errors.log".to_owned(),
+    );
+
+    let config = GatewayRuntimeConfig::default()
+        .with_env_overrides(&env)
+        .expect("error log overrides apply");
+
+    assert!(!config.observability.error_log.enabled);
+    assert_eq!(
+        config.observability.error_log.directory.as_deref(),
+        Some("/var/log/sdkwork/api-gateway")
+    );
+    assert_eq!(
+        config.observability.error_log.file_name,
+        "gateway-errors.log"
+    );
+}
+
+#[test]
+fn error_log_rejects_path_in_file_name() {
+    let mut env = HashMap::new();
+    env.insert(
+        "SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_FILE_NAME".to_owned(),
+        "../escape.log".to_owned(),
+    );
+
+    assert!(GatewayRuntimeConfig::default()
+        .with_env_overrides(&env)
+        .is_err());
+}
+
+#[test]
+fn error_log_section_parses_from_runtime_toml() {
+    let toml = r#"
+        [observability]
+        accessLogEnabled = false
+
+        [observability.errorLog]
+        enabled = true
+        directory = "/var/log/sdkwork/api-gateway"
+        fileName = "error.log"
+    "#;
+    let config = GatewayRuntimeConfig::from_toml_str(toml).expect("runtime toml parses");
+
+    assert!(config.observability.error_log.enabled);
+    assert_eq!(
+        config.observability.error_log.directory.as_deref(),
+        Some("/var/log/sdkwork/api-gateway")
+    );
+    assert_eq!(config.observability.error_log.file_name, "error.log");
+}

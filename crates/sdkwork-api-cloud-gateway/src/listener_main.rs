@@ -369,14 +369,86 @@ fn install_process_crypto_provider() -> anyhow::Result<()> {
         .map_err(|_| anyhow!("failed to install the process-level Rustls crypto provider"))
 }
 
+/// Directory segment of the gateway's canonical runtime layout
+/// (`RUNTIME_DIRECTORY_SPEC.md` §4.5): `/var/log/sdkwork/api-gateway`.
+const ERROR_LOG_APPLICATION_CODE: &str = "api-gateway";
+
+/// Boxed dedicated `ERROR` file layer installed before the console layers.
+type GatewayErrorLogLayer =
+    Box<dyn tracing_subscriber::Layer<tracing_subscriber::Registry> + Send + Sync>;
+
+/// Builds the dedicated `ERROR` file sink.
+///
+/// stdout/stderr remains the primary stream and keeps every configured level.
+/// This sink mirrors only `ERROR` records into `<directory>/<fileName>` so the
+/// complete failure trail is readable from a single file
+/// (`RUNTIME_DIRECTORY_SPEC.md` §12). A sink that cannot be installed is never
+/// fatal: the gateway keeps running with console logging.
+fn prepare_error_log(
+    config: &GatewayRuntimeConfig,
+) -> Option<(GatewayErrorLogLayer, std::path::PathBuf)> {
+    let error_log = &config.observability.error_log;
+    if !error_log.enabled {
+        return None;
+    }
+    let mut log_config = sdkwork_web_bootstrap::ErrorLogConfig::new(ERROR_LOG_APPLICATION_CODE);
+    log_config.file_name = error_log.file_name.clone();
+    log_config.directory = error_log.directory.as_deref().map(std::path::PathBuf::from);
+    if log_config.directory.is_none() {
+        if let Some(directory) = env::var("SDKWORK_API_CLOUD_GATEWAY_LOG_DIR")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+        {
+            log_config.directory = Some(std::path::PathBuf::from(directory));
+        }
+    }
+    let directory = match sdkwork_web_bootstrap::resolve_error_log_directory(&log_config) {
+        Ok(directory) => directory,
+        Err(error) => {
+            eprintln!("sdkwork-api-cloud-gateway: dedicated error log unavailable: {error}");
+            return None;
+        }
+    };
+    match sdkwork_web_bootstrap::build_error_log_layer::<tracing_subscriber::Registry>(&log_config)
+    {
+        Ok(Some(layer)) => Some((layer, directory)),
+        Ok(None) => None,
+        Err(error) => {
+            eprintln!("sdkwork-api-cloud-gateway: dedicated error log unavailable: {error}");
+            None
+        }
+    }
+}
+
 /// Install the tracing subscriber, optionally exporting request spans to the
-/// configured OpenTelemetry OTLP endpoint.
+/// configured OpenTelemetry OTLP endpoint, and mirror `ERROR` records into the
+/// dedicated error log file.
 fn init_tracing(config: &GatewayRuntimeConfig) -> anyhow::Result<()> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("sdkwork_api_cloud_gateway=info,tower_http=info"));
 
+    let error_log = prepare_error_log(config);
+    let error_log_path = error_log
+        .as_ref()
+        .map(|(_, directory)| directory.join(&config.observability.error_log.file_name));
+    let error_log_layer = error_log.map(|(layer, _)| layer);
+
     if !config.observability.otel.enabled {
-        fmt().with_env_filter(filter).init();
+        match error_log_layer {
+            Some(layer) => {
+                tracing_subscriber::registry()
+                    .with(layer)
+                    .with(Filtered::new(fmt::layer(), filter))
+                    .init();
+            }
+            None => {
+                fmt().with_env_filter(filter).init();
+            }
+        }
+        if let Some(path) = error_log_path {
+            info!(path = %path.display(), "dedicated error log enabled");
+        }
         return Ok(());
     }
 
@@ -399,12 +471,30 @@ fn init_tracing(config: &GatewayRuntimeConfig) -> anyhow::Result<()> {
     let provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
         .build();
-    let tracer = provider.tracer(service_name.clone());
-    let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
-    tracing_subscriber::registry()
-        .with(Filtered::new(fmt::layer(), filter))
-        .with(otel_layer)
-        .init();
+    match error_log_layer {
+        Some(layer) => {
+            tracing_subscriber::registry()
+                .with(layer)
+                .with(Filtered::new(fmt::layer(), filter))
+                .with(
+                    tracing_opentelemetry::layer()
+                        .with_tracer(provider.tracer(service_name.clone())),
+                )
+                .init();
+        }
+        None => {
+            tracing_subscriber::registry()
+                .with(Filtered::new(fmt::layer(), filter))
+                .with(
+                    tracing_opentelemetry::layer()
+                        .with_tracer(provider.tracer(service_name.clone())),
+                )
+                .init();
+        }
+    }
+    if let Some(path) = error_log_path {
+        info!(path = %path.display(), "dedicated error log enabled");
+    }
     info!(
         endpoint = %config.observability.otel.endpoint,
         service_name = %service_name,
@@ -509,6 +599,49 @@ fn bind_port(bind: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disabled_error_log_installs_no_layer() {
+        let mut config = GatewayRuntimeConfig::default();
+        config.observability.error_log.enabled = false;
+        assert!(prepare_error_log(&config).is_none());
+    }
+
+    #[test]
+    fn error_log_sink_uses_the_configured_directory() {
+        let directory = std::env::temp_dir().join(format!(
+            "sdkwork-gateway-error-log-test-{}",
+            std::process::id()
+        ));
+        let mut config = GatewayRuntimeConfig::default();
+        config.observability.error_log.directory = Some(directory.to_string_lossy().into_owned());
+
+        let (_, resolved) = prepare_error_log(&config).expect("error log layer is prepared");
+        assert_eq!(resolved, directory);
+        assert!(directory.is_dir(), "error log directory is created");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn init_tracing_mirrors_errors_into_the_dedicated_file() {
+        let directory = std::env::temp_dir().join(format!(
+            "sdkwork-gateway-init-error-log-test-{}",
+            std::process::id()
+        ));
+        let mut config = GatewayRuntimeConfig::default();
+        config.observability.error_log.directory = Some(directory.to_string_lossy().into_owned());
+
+        init_tracing(&config).expect("tracing initialises");
+        tracing::error!(probe = "gateway-error-log-test", "gateway error log probe");
+
+        let contents = std::fs::read_to_string(directory.join("error.log"))
+            .expect("dedicated error.log is written");
+        assert!(
+            contents.contains("gateway error log probe"),
+            "contents: {contents}"
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
 
     /// Serializes env-mutating tests: `std::env` is process-global, so
     /// parallel tests would race on the same variables.

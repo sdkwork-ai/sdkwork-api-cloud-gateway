@@ -63,6 +63,12 @@ metricsPath = "/metrics"
 tracingEnabled = false
 redactHeaders = ["authorization", "access-token", "cookie", "x-api-key", "set-cookie"]
 
+# Dedicated ERROR-level log file (RUNTIME_DIRECTORY_SPEC §12); the console
+# stream keeps every configured level.
+[observability.errorLog]
+enabled = true
+fileName = "error.log"
+
 [diagnostics]
 enabled = false
 path = "/internal/gateway/diagnostics"

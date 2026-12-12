@@ -1,7 +1,7 @@
 # Log Runbook (sdkwork-api-cloud-gateway)
 
 Log policy (OPERATIONS_SPEC.md §2): `json-file` driver, `max-size 50m`,
-`max-file 3`; services write to stdout/stderr only. Read logs through
+`max-file 3`; services write their primary stream to stdout/stderr. Read logs through
 `docker compose logs` — never open `/var/lib/docker/containers/...` directly.
 
 ## 1. Reading logs (bounded by default, never hangs)
@@ -14,6 +14,31 @@ bin/docker-deploy.sh logs --environment demo --instance 2
 bin/docker-deploy.sh logs --environment demo --service sdkwork-api-cloud-gateway
 bin/docker-deploy.sh logs --environment demo --follow              # opt-in streaming
 ```
+
+## 1.1 Dedicated error file (error.log)
+
+The process also mirrors every `ERROR` event into a dedicated file; stdout keeps the
+complete level stream. Read this file for a full failure trail instead of scanning
+access logs:
+
+| Runtime | Default path |
+|---|---|
+| Container (`api-gateway` runtime user) | `/var/log/sdkwork/api-gateway/error.log` |
+| Linux service (release) | `/var/log/sdkwork/api-gateway/error.log` |
+| Local development (debug) | `~/.sdkwork/api-gateway/dev/logs/error.log` |
+
+Override chain (highest first): TOML `[observability.errorLog]` `directory`,
+`SDKWORK_API_GATEWAY_LOG_DIR`, `SDKWORK_LOG_DIR`. Disable with `enabled = false` or
+`SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_ENABLED=false`.
+
+```bash
+docker exec <container> tail -n 200 /var/log/sdkwork/api-gateway/error.log
+docker cp <container>:/var/log/sdkwork/api-gateway/error.log ./incident/
+```
+
+The file contains `ERROR` only, redacted with the same field policy as the console.
+Recreating the container discards it; point
+`SDKWORK_API_CLOUD_GATEWAY_ERROR_LOG_DIR` at a mounted volume for retention.
 
 ## 2. Exporting logs (incident attachment)
 

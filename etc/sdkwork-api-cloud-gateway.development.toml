@@ -72,6 +72,16 @@ metricsPath = "/metrics"
 tracingEnabled = false
 redactHeaders = ["authorization", "access-token", "cookie", "x-api-key", "set-cookie"]
 
+# Dedicated ERROR-level log file: stdout keeps the complete stream, while this
+# sink mirrors failures into one inspectable file (RUNTIME_DIRECTORY_SPEC §12).
+# `directory` is omitted so the platform log root is used:
+#   service scope  /var/log/sdkwork/api-gateway
+#   development    ~/.sdkwork/api-gateway/dev/logs
+# Override with SDKWORK_API_GATEWAY_LOG_DIR (or SDKWORK_LOG_DIR per deployment).
+[observability.errorLog]
+enabled = true
+fileName = "error.log"
+
 [diagnostics]
 enabled = true
 path = "/internal/gateway/diagnostics"

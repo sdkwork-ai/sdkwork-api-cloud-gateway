@@ -93,6 +93,15 @@ metricsPath = "/metrics"
 tracingEnabled = true
 redactHeaders = ["authorization", "access-token", "cookie", "x-api-key", "set-cookie"]
 
+# Dedicated ERROR-level log file (RUNTIME_DIRECTORY_SPEC §12). `directory` is
+# omitted so the release-build platform default applies, and the container image
+# already creates and owns /var/log/sdkwork/api-gateway. stdout keeps the full
+# stream for `docker logs`; this file holds the complete failure trail and can be
+# read with `docker exec <container> tail -f /var/log/sdkwork/api-gateway/error.log`.
+[observability.errorLog]
+enabled = true
+fileName = "error.log"
+
 # OpenTelemetry OTLP span export. Enable once a collector endpoint exists:
 #   [observability.otel]
 #   enabled = true
