@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.223",
+    "currentVersion": "0.1.224",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.223"
+      "BETA": "0.1.224"
     },
     "notes": [
       {
-        "version": "0.1.223",
+        "version": "0.1.224",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.224",
+        "summary": "Seat-subscription commercialization pass on top of 0.1.223: IAM self-service enterprise seat subscription (subscribe activates immediately, complete with catalog, scoped counts, and reconcile fixes), membership team-seat lifecycle alignment (bound renew/upgrade resolution, duplicate-purchase guard, real 7-day grace period, canonical organization identity), order seat-quantity bounds enforced before payment, and the WorkBuddy-aligned enterprise seat console. 0.1.223 remains the rollback target.",
+        "content": "Landed in owning repositories before packaging: sdkwork-iam 8f6a50ad (enterpriseOrders.subscribe + enterpriseApplications.list, scopedActiveSeatCount, IAM seat reconcile triggers 0074/0075 folded into baseline, fixture truthfulness), sdkwork-membership ca793b5 (team renew/upgrade by organization subject, renew quantity semantics, grace_until=t+7d sweep, migration 0013 organization canonicalization, unified current-subscription ordering), sdkwork-order 32a155e (price_unit/seat_min/seat_max pre-payment validation, intent fingerprint without per-attempt request number, dispatch grab contention retry, isolated-schema test harness, repository suite 108/108), sdkwork-enterprise-admin 2f9696f (seat console per WorkBuddy layout with subscribe-from-unsubscribed flow, backend-mirrored permission gating, persistent error banners). Verification: IAM lib 438 + route-standard 18/18 + live seat PG 8/8; membership live seat suites 20/20; order repository 108/108 in isolated schema; enterprise-admin iam package 84/85 (pre-existing rolesWorkspace failure); gateway API operation/envelope gates pass. Full record: docs/reports/2026-12-13-seat-subscription-alignment.md (gateway 9c589fc).",
+        "highlights": [
+          "feat(iam): self-service enterprise seat subscription activates on order (sdkwork-iam 8f6a50ad)",
+          "fix(membership): team renew/upgrade resolves bound organization subscription; 7-day grace period; migration 0013 (sdkwork-membership ca793b5)",
+          "fix(order): seat quantity bounds enforced pre-payment; concurrent intent dedupe restored (sdkwork-order 32a155e)",
+          "feat(enterprise-admin): WorkBuddy-aligned seat console with subscribe-from-unsubscribed flow (sdkwork-enterprise-admin 2f9696f)",
+          "release: 0.1.224 immutable tag; 0.1.223 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.223",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.223",
         "summary": "First deployment of the organization-scope alignment on the latest sdkwork-space sibling heads (34 updated): production still runs 0.1.217, which predates the alignment, so enterprise ORGANIZATION-scope sessions answer 40001 'organization_id must be int64 string' on every /backend/v3/api/ai/* call. 0.1.222 was built locally but retired before deployment when the local development health gate failed at boot on the iam locale seed; the fix landed upstream (sdkwork-iam 41907e39) and this release takes the immutable 0.1.223 tag. 0.1.217 remains the rollback target.",
         "content": "Build-gate fixes carried by this tag, each landed in its owning repository before packaging: sdkwork-web-framework d4555d8 creates the OpenTelemetry layer per tracing-subscriber branch in sdkwork-web-bootstrap (the shared layer value could not satisfy Layer<_> for both branches, E0277/E0599 under the container otel feature); sdkwork-knowledgebase bc705e4 refreshes its Cargo.lock (+tracing-appender/crossbeam-channel/symlink) so the locked knowledgebase-rpc compile passes; sdkwork-iam 41907e39 dedupes permission declarations by code in the catalog locale-seed generator and regenerates 005_iam_permission_labels.sql (976 -> 938 rows, labels unchanged, seed-manifest checksum recomputed), fixing the boot failure 'ON CONFLICT DO UPDATE command cannot affect row a second time' that 0.1.222 hit in the local development health gate. Everything else is unchanged from the retired 0.1.222 tag: the full organization-scope alignment, settings migration 0004, notification legacy page-only acceptance, expert catalog organization-plus-lane-0 reads, gateway 2e80d64 logging/tracing unification, and all 112 siblings at origin/main (birdcoder2 dirty plugin pointers skipped). Verification: cargo test --workspace green, schema/contract gates green (4293 routes), iam seed executed live against PostgreSQL, local development health gate, then in-place production upgrade behind the existing nginx edge. 0.1.223 is a new immutable tag; 0.1.217 remains the rollback target.",
