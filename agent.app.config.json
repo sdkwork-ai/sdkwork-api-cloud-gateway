@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.224",
+    "currentVersion": "0.1.225",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.224"
+      "BETA": "0.1.225"
     },
     "notes": [
       {
-        "version": "0.1.224",
+        "version": "0.1.225",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.225",
+        "summary": "Latest-siblings rebuild on top of deployed 0.1.224: sdkwork-space pull 2026-12-13 (second pass) fast-forwarded 5 submodules (agents 9cae6ea..c0fed41, appstore 1a8495e..d9ef47b, cloudrouter 982fc830e..91911a439, documents 0f2a84e..915afd9, membership 5f4a900..ba26787); all other siblings already at origin/main from the 0.1.224 pull (birdcoder2/birdcoder2-portal/cloud-portal/daxuedazi skipped: dirty or detached, as before). 0.1.224 remains the rollback target.",
+        "content": "Carries the deployed 0.1.224 seat-subscription pass unchanged plus the five sibling updates above, each landed in its owning repository before packaging. Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace, Node script suites. Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host. Nginx edge verified for api.birdcoder.com, api.sdkwork.com (direct :3913), api.birdcoder.cn and api.sdkwork.cn. 0.1.225 is a new immutable tag; 0.1.224 remains the rollback target.",
+        "highlights": [
+          "deps: agents/appstore/cloudrouter/documents/membership advanced to origin/main (second 2026-12-13 pull); birdcoder2, birdcoder2-portal, cloud-portal, daxuedazi skipped (dirty/detached)",
+          "release: 0.1.225 immutable tag built on the latest tree; 0.1.224 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.224",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.224",
         "summary": "Seat-subscription commercialization pass on top of 0.1.223, rebuilt fresh on the latest sdkwork-space sibling heads (108 submodules updated 2026-12-13): IAM self-service enterprise seat subscription (subscribe activates immediately, complete with catalog, scoped counts, and reconcile fixes), membership team-seat lifecycle alignment (bound renew/upgrade resolution, duplicate-purchase guard, real 7-day grace period, canonical organization identity), order seat-quantity bounds enforced before payment, and the WorkBuddy-aligned enterprise seat console. 0.1.223 remains the rollback target. Seat-subscription commercialization pass on top of 0.1.223: IAM self-service enterprise seat subscription (subscribe activates immediately, complete with catalog, scoped counts, and reconcile fixes), membership team-seat lifecycle alignment (bound renew/upgrade resolution, duplicate-purchase guard, real 7-day grace period, canonical organization identity), order seat-quantity bounds enforced before payment, and the WorkBuddy-aligned enterprise seat console. 0.1.223 remains the rollback target.",
         "content": "Landed in owning repositories before packaging: sdkwork-iam 8f6a50ad (enterpriseOrders.subscribe + enterpriseApplications.list, scopedActiveSeatCount, IAM seat reconcile triggers 0074/0075 folded into baseline, fixture truthfulness), sdkwork-membership ca793b5 (team renew/upgrade by organization subject, renew quantity semantics, grace_until=t+7d sweep, migration 0013 organization canonicalization, unified current-subscription ordering), sdkwork-order 32a155e (price_unit/seat_min/seat_max pre-payment validation, intent fingerprint without per-attempt request number, dispatch grab contention retry, isolated-schema test harness, repository suite 108/108), sdkwork-enterprise-admin 2f9696f (seat console per WorkBuddy layout with subscribe-from-unsubscribed flow, backend-mirrored permission gating, persistent error banners). Verification: IAM lib 438 + route-standard 18/18 + live seat PG 8/8; membership live seat suites 20/20; order repository 108/108 in isolated schema; enterprise-admin iam package 84/85 (pre-existing rolesWorkspace failure); gateway API operation/envelope gates pass. Full record: docs/reports/2026-12-13-seat-subscription-alignment.md (gateway 9c589fc). Rebuilt on the latest sdkwork-space sibling heads (2026-12-13 pull: 108 submodules fast-forwarded to origin/main; sdkwork-catalog stale index.lock cleared and updated; sdkwork-cloudrouter Cargo.lock refresh carried via stash/pop and now clean at origin/main; sdkwork-birdcoder2 skipped with dirty plugin pointers only, as in prior releases). Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked clean, check:standards green, gateway API closure 4295 routes, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace green (209 tests, 0 failed), Node script suites 135/135. Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host behind the existing nginx edge (api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, api.sdkwork.cn). ",
