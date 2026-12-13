@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.225",
+    "currentVersion": "0.1.226",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.225"
+      "BETA": "0.1.226"
     },
     "notes": [
       {
-        "version": "0.1.225",
+        "version": "0.1.226",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.226",
+        "summary": "Fresh rebuild of the deployed 0.1.225 tree after a third 2026-12-13 sdkwork-space pull found 0 new commits in gateway build-input siblings (all at origin/main; birdcoder2/daxuedazi skipped on dirty plugin pointers, birdcoder2-portal/cloud-portal detached at origin, cloudrouter pnpm-lock dirty only). Packaged again from a fresh staging directory so the deployed image provably matches the current tree. 0.1.225 remains the rollback target.",
+        "content": "Everything from 0.1.225 carried unchanged. Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace, Node script suites. Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host. Nginx edge verified for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn (LE) and api.sdkwork.cn (self-signed SAN pair). 0.1.226 is a new immutable tag; 0.1.225 remains the rollback target.",
+        "highlights": [
+          "deps: third 2026-12-13 pull — 0 updates in build-input siblings (all at origin/main); birdcoder2/daxuedazi dirty plugin pointers and detached portals skipped as before",
+          "release: 0.1.226 immutable tag, fresh staging rebuild of the current tree; 0.1.225 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.225",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.225",
         "summary": "Latest-siblings rebuild on top of deployed 0.1.224: sdkwork-space pull 2026-12-13 (second pass) fast-forwarded 5 submodules (agents 9cae6ea..c0fed41, appstore 1a8495e..d9ef47b, cloudrouter 982fc830e..91911a439, documents 0f2a84e..915afd9, membership 5f4a900..ba26787); all other siblings already at origin/main from the 0.1.224 pull (birdcoder2/birdcoder2-portal/cloud-portal/daxuedazi skipped: dirty or detached, as before). 0.1.224 remains the rollback target.",
         "content": "Carries the deployed 0.1.224 seat-subscription pass unchanged plus the five sibling updates above, each landed in its owning repository before packaging. Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace, Node script suites. Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host. Nginx edge verified for api.birdcoder.com, api.sdkwork.com (direct :3913), api.birdcoder.cn and api.sdkwork.cn. 0.1.225 is a new immutable tag; 0.1.224 remains the rollback target.",
