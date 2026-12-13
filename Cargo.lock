@@ -9640,6 +9640,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "sdkwork-collections-items-service",
+ "sdkwork-database-id",
  "sdkwork-database-sqlx",
  "serde",
  "sqlx",
@@ -9669,6 +9670,7 @@ dependencies = [
  "sdkwork-account-service",
  "sdkwork-commerce-partner-service",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -9698,6 +9700,7 @@ dependencies = [
  "chrono",
  "sdkwork-commerce-promotion-service",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -12464,6 +12467,7 @@ name = "sdkwork-inventory-repository-sqlx"
 version = "0.1.0"
 dependencies = [
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-inventory-service",
  "serde",
  "serde_json",
@@ -12507,6 +12511,7 @@ name = "sdkwork-invoice-repository-sqlx"
 version = "0.1.0"
 dependencies = [
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-invoice-service",
  "serde",
  "serde_json",
@@ -13312,6 +13317,7 @@ dependencies = [
  "chrono",
  "sdkwork-contract-service",
  "sdkwork-database-config",
+ "sdkwork-database-id",
  "sdkwork-database-sqlx",
  "sdkwork-iam-directory-repository-sqlx",
  "sdkwork-utils-rust",
@@ -13961,6 +13967,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-order-integration-partner",
  "sdkwork-order-service",
  "sdkwork-payment-repository-sqlx",
@@ -14099,6 +14106,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-payment-providers",
  "sdkwork-payment-service",
  "sdkwork-utils-rust",
@@ -16510,6 +16518,7 @@ version = "0.1.0"
 dependencies = [
  "axum 0.8.9",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-iam-web-adapter",
  "sdkwork-membership-repository-sqlx",
  "sdkwork-membership-service",
@@ -18191,6 +18200,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "sdkwork-contract-service",
+ "sdkwork-database-id",
  "sdkwork-database-sqlx",
  "sdkwork-shop-service",
  "serde",
