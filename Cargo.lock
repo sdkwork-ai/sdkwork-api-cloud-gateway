@@ -13888,6 +13888,7 @@ dependencies = [
  "sdkwork-database-sqlx",
  "sdkwork-membership-repository-sqlx",
  "sdkwork-order-service",
+ "sdkwork-utils-rust",
  "sqlx",
 ]
 
@@ -13901,6 +13902,7 @@ dependencies = [
  "sdkwork-contract-service",
  "sdkwork-database-sqlx",
  "sdkwork-order-service",
+ "sdkwork-utils-rust",
  "sqlx",
  "tracing",
 ]
@@ -17377,7 +17379,9 @@ dependencies = [
  "sdkwork-search-provider-spi",
  "sdkwork-search-query-service",
  "sdkwork-search-recommendation-service",
+ "sdkwork-utils-rust",
  "sdkwork-web-contract",
+ "sdkwork-web-core",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -17394,7 +17398,9 @@ dependencies = [
  "sdkwork-search-provider-spi",
  "sdkwork-search-query-service",
  "sdkwork-search-recommendation-service",
+ "sdkwork-utils-rust",
  "sdkwork-web-contract",
+ "sdkwork-web-core",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
