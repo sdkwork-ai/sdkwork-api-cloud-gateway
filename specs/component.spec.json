@@ -141,6 +141,11 @@
       "file": "APP_MANIFEST_SPEC.md",
       "path": "../sdkwork-specs/APP_MANIFEST_SPEC.md",
       "purpose": "SDKWork App Standard v3 identity and release declaration."
+    },
+    {
+      "file": "CERTIFICATE_SPEC.md",
+      "path": "../sdkwork-specs/CERTIFICATE_SPEC.md",
+      "purpose": "Certificate inventory, wildcard coverage key, issuance, renewal, and TLS serving rules."
     }
   ],
   "contracts": {
@@ -4975,14 +4980,14 @@
       ],
       "auditCategory": "policy"
     },
-  "requestBodyLimit": {
-    "configField": "request.maxBodyBytes",
-    "policyOverrideField": "policy.rules[].maxBodyBytes",
-    "defaultBytes": 33554432,
-    "overflowStatus": 413,
-    "problemTitle": "request_body_too_large",
-    "websocketUpgradeExemption": "an RFC 6455 upgrade request matched to a realtime websocket surface is dispatched without buffering or hop-by-hop header stripping; request.maxBodyBytes bounds HTTP payloads, not the upgraded stream"
-  },
+    "requestBodyLimit": {
+      "configField": "request.maxBodyBytes",
+      "policyOverrideField": "policy.rules[].maxBodyBytes",
+      "defaultBytes": 33554432,
+      "overflowStatus": 413,
+      "problemTitle": "request_body_too_large",
+      "websocketUpgradeExemption": "an RFC 6455 upgrade request matched to a realtime websocket surface is dispatched without buffering or hop-by-hop header stripping; request.maxBodyBytes bounds HTTP payloads, not the upgraded stream"
+    },
     "generatedRequestIdFormat": "uuid-v4",
     "webFramework": {
       "enabledByDefault": true,

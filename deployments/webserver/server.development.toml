@@ -14,8 +14,8 @@ serverName = ["api-dev.sdkwork.com", "api-dev.birdcoder.com", "api-dev.dtupay.co
 include = ["snippets/gateway-locations.nonproduction.conf"]
 
 [http.server.tls]
-certFile = "/etc/sdkwork/certs/letsencrypt/api-dev.birdcoder.com/fullchain.pem"
-certKeyFile = "/etc/sdkwork/certs/letsencrypt/api-dev.birdcoder.com/privkey.pem"
-chainFile = "/etc/sdkwork/certs/letsencrypt/api-dev.birdcoder.com/chain.pem"
+certFile = "/etc/sdkwork/certs/api-dev.birdcoder.com/fullchain.pem"
+certKeyFile = "/etc/sdkwork/certs/api-dev.birdcoder.com/privkey.pem"
+chainFile = "/etc/sdkwork/certs/api-dev.birdcoder.com/chain.pem"
 protocols = ["TLSv1.2", "TLSv1.3"]
 
