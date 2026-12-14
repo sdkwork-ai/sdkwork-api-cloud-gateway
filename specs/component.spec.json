@@ -1368,6 +1368,13 @@
     },
     {
       "surface": "backend",
+      "prefix": "/backend/v3/api/applications",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-appstore-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "backend",
       "prefix": "/backend/v3/api/listings",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-appstore-backend-api",
@@ -2723,6 +2730,7 @@
       "apiPrefixes": [
         "/backend/v3/api/moderation",
         "/backend/v3/api/appstore/catalog",
+        "/backend/v3/api/applications",
         "/backend/v3/api/listings",
         "/backend/v3/api/publishers",
         "/backend/v3/api/market_channels",
