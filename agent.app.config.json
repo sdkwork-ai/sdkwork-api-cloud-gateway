@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.235",
+    "currentVersion": "0.1.236",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.235"
+      "BETA": "0.1.236"
     },
     "notes": [
       {
-        "version": "0.1.235",
+        "version": "0.1.236",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.236",
+        "summary": "Fresh rebuild on the 2026-12-15 sdkwork-space pull (110 repositories at origin/main, 0 updated; sdkwork-birdcoder2 and sdkwork-daxuedazi skipped on dirty frontend plugin pointers, sdkwork-birdcoder2-portal and sdkwork-music skipped diverged — no force merges, none are gateway build inputs) carrying the aidaxuesheng.com registry alignment: the base is now registered consistently in specs APP_RUNTIME_TOPOLOGY_NAMING section 9.3 (1eb99f6), sdkwork-web-framework SDKWORK_REGISTERED_SERVICE_BASE_DOMAINS (7650ce6) and the gateway mirrors (a66976b), so the OEM family is trusted through the CORS_SPEC section 5.1 registered sub-domain rule instead of section 5.2 wildcard entries that the specs CORS scanner rejects for registered bases. 0.1.235 remains the rollback target on api.aidaxuesheng.com.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cors): aidaxuesheng.com aligned on the registered registry across specs (1eb99f6), sdkwork-web-framework (7650ce6) and gateway carriers (a66976b); apex plus every sub-domain trusted via the section 5.1 sub-domain rule, wildcard family removed from exact allow-lists; check:cors-standard now passes with 0 issues",
+          "chore(lock): Cargo.lock regenerated for the container feature set (appstore sdkwork-utils-rust edges); gateway API closure 4301 routes",
+          "deploy(api.aidaxuesheng.com): to be recorded after the local independent-environment verification and the in-place production upgrade behind the existing nginx edge"
+        ]
+      },
+      {
+        "version": "0.1.235",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.235",
         "summary": "Fresh rebuild on the 2026-12-14 sdkwork-space pull after 0.1.234 (106 pulled; sdkwork-rtc afc02c0, sdkwork-missory 74f9291, sdkwork-whatseek bacafc8, sdkwork-zhiya c9fa52f advanced with the browser 17-base brand-family configuration; sdkwork-agents/specs/enterprise-admin/birdcoder2/daxuedazi skipped on dirty trees only and already at origin/main except the frontend-only daxuedazi, sdkwork-birdcoder2-portal/music/news diverged and skipped without force merges — every gateway build-input repository verified at origin/main). Carries 0.1.234 otherwise unchanged. 0.1.234 remains the rollback target on api.aidaxuesheng.com.",
         "content": "Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, cargo fmt --check, API operation patterns + response envelope, check:standards, gateway API closure (4298 routes), topology, process-shared pool, model-catalog assets, CORS carriers (24), container deployment matrix (10 combos), container build check, workflow validate, cargo test --workspace (209 passed, 0 failed), Node suites (138/138). Image packaged fresh (fresh staging directory dist/container-image-build wiped first, copies without preserved timestamps, docker build --no-cache per packager) into the install bundle, proven locally in the independent development environment, then copied to api.aidaxuesheng.com (43.142.122.230), upgraded in place behind the existing nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913, the sdkwork-specs wildcard certificate at /etc/sdkwork/certs/aidaxuesheng.com (Let's Encrypt *.aidaxuesheng.com + apex, valid to 2027-03-14) reused by every aidaxuesheng.com vhost — no self-signed certificate is used; see the deployment report). Backups on the host stay docker-bundle/config only (no database), newest 5. Image id sha256:84577e05a460a2c67e55b8f8419524133a5fd6f1e7d9640f1eb139900b0e79fb; bundle image.tar.gz sha256 22e3ed25b8b7c101e1a230aef823d1a165860ddb3af87137fd3f447d99aa688a. 0.1.235 is a new immutable tag; 0.1.234 is the rollback target on this host. Full record: docs/reports/2026-12-14-api-aidaxuesheng-0.1.235-deployment.md.",
