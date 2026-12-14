@@ -37,6 +37,7 @@ import {
   isManagedConsoleOrigin,
   isPatternCoveredOrigin,
   isRegisteredClientOrigin,
+  oemCustomerManagedBaseDomains,
   SUBDOMAIN_TRUSTED_BASE_DOMAINS,
   SUBDOMAIN_TRUSTED_SCHEMES,
   WEB_CONSOLE_CLIENT_ROLES,
@@ -265,4 +266,22 @@ test('deployment-managed origin families derive from the deployment declaration'
     assert.deepEqual(deploymentManagedBaseDomains(environment), [], environment);
     assert.deepEqual(canonicalDeploymentManagedOrigins(environment), [], environment);
   }
+});
+
+test('only customer-managed OEM bindings widen the deployment-managed families', () => {
+  // OEM_DEPLOYMENT_SPEC.md section 2.3: a `family` binding names a registered
+  // product base domain and never widens the trust boundary; only a
+  // `customer-managed` binding declares a domain outside the framework registry.
+  const bindings = [
+    { brand: { primaryDomain: 'birdcoder.com' } },
+    { brand: { primaryDomain: 'sdkwork.com', domainClass: 'family' } },
+    {
+      brand: { primaryDomain: 'acme.dev', domainClass: 'customer-managed' },
+      environments: { production: { publicHosts: ['acme.dev'] } },
+    },
+    { brand: { primaryDomain: 'other.io', domainClass: 'customer-managed' } },
+  ];
+  assert.deepEqual(oemCustomerManagedBaseDomains(bindings), ['acme.dev', 'other.io']);
+  assert.deepEqual(oemCustomerManagedBaseDomains([]), []);
+  assert.deepEqual(oemCustomerManagedBaseDomains(undefined), []);
 });

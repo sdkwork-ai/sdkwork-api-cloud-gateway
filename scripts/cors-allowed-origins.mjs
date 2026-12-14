@@ -416,18 +416,41 @@ function readOemBindings() {
 }
 
 /**
+ * Customer-managed OEM binding domains, read from parsed bindings
+ * (`OEM_DEPLOYMENT_SPEC.md` §2.3). A `family` binding names a registered base
+ * domain and never contributes a deployment-managed family.
+ */
+export function oemCustomerManagedBaseDomains(bindings) {
+  const bases = new Set();
+  for (const binding of bindings ?? []) {
+    // A `family` binding names a framework-registered product base domain; it is
+    // ordered by etc/brand-domains.json and never widens the trust boundary.
+    // Only a `customer-managed` binding declares a domain outside the registry.
+    if (String(binding?.brand?.domainClass ?? 'family').trim() !== 'customer-managed') continue;
+    const values = [binding?.brand?.primaryDomain];
+    for (const lifecycle of Object.values(binding?.environments ?? {})) {
+      for (const host of lifecycle?.publicHosts ?? []) values.push(host);
+    }
+    for (const value of values) {
+      const base = registrableBaseDomain(authorityOf(value));
+      if (base && !BASE_DOMAINS.includes(base)) bases.add(base);
+    }
+  }
+  return [...bases].sort();
+}
+
+/**
  * Browser origin families this deployment owns outside the registered product
  * registry — an OEM/white-label brand, a customer alias, or a campaign host
  * (`OEM_DEPLOYMENT_SPEC.md` §2.1, `APP_RUNTIME_TOPOLOGY_NAMING.md` §9.3).
  *
  * The authority is the deployment's own declaration, never a source constant:
  * the deployment index (`etc/sdkwork.deployment.config.json`) declares every
- * public host the installation serves, and every selected OEM binding
- * (`etc/oem/<key>/oem.json`) declares its `brand.primaryDomain` plus lifecycle
- * `publicHosts`/API/Deploy/IAM origins. A base domain outside the registered
- * family becomes a deployment-managed family, so onboarding a new OEM domain is
- * one declaration followed by the carrier derivation — no code change
- * (`CORS_SPEC.md` §5.2).
+ * public host the installation serves, and every selected `customer-managed`
+ * OEM binding (`etc/oem/<key>/oem.json`) declares its `brand.primaryDomain` plus
+ * lifecycle `publicHosts`. A base domain outside the registered family becomes
+ * a deployment-managed family, so onboarding a new OEM domain is one declaration
+ * followed by the carrier derivation — no code change (`CORS_SPEC.md` §5.2).
  */
 export function deploymentManagedBaseDomains(environment) {
   requireEnvironment(environment);
@@ -436,19 +459,11 @@ export function deploymentManagedBaseDomains(environment) {
   const entry = declaration?.environments?.[environment] ?? {};
   const hosts = [...(entry.publicHosts ?? [])];
   for (const url of String(entry.cloudApiBaseUrl ?? '').split(';')) hosts.push(url);
-  for (const binding of readOemBindings()) {
-    hosts.push(binding?.brand?.primaryDomain);
-    for (const lifecycle of Object.values(binding?.environments ?? {})) {
-      for (const host of lifecycle?.publicHosts ?? []) hosts.push(host);
-      for (const url of [lifecycle?.apiBaseUrl, lifecycle?.deployBaseUrl, lifecycle?.iamBaseUrl]) {
-        hosts.push(url);
-      }
-    }
-  }
   for (const value of hosts) {
     const base = registrableBaseDomain(authorityOf(value));
     if (base && !BASE_DOMAINS.includes(base)) bases.add(base);
   }
+  for (const base of oemCustomerManagedBaseDomains(readOemBindings())) bases.add(base);
   return [...bases].sort();
 }
 
