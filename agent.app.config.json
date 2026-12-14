@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.234",
+    "currentVersion": "0.1.235",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.234"
+      "BETA": "0.1.235"
     },
     "notes": [
       {
-        "version": "0.1.234",
+        "version": "0.1.235",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.235",
+        "summary": "Fresh rebuild on the 2026-12-14 sdkwork-space pull after 0.1.234 (106 pulled; sdkwork-rtc afc02c0, sdkwork-missory 74f9291, sdkwork-whatseek bacafc8, sdkwork-zhiya c9fa52f advanced with the browser 17-base brand-family configuration; sdkwork-agents/specs/enterprise-admin/birdcoder2/daxuedazi skipped on dirty trees only and already at origin/main except the frontend-only daxuedazi, sdkwork-birdcoder2-portal/music/news diverged and skipped without force merges — every gateway build-input repository verified at origin/main). Carries 0.1.234 otherwise unchanged. 0.1.234 remains the rollback target on api.aidaxuesheng.com.",
+        "content": "Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, cargo fmt --check, API operation patterns + response envelope, check:standards, gateway API closure (4298 routes), topology, process-shared pool, model-catalog assets, CORS carriers (24), container deployment matrix (10 combos), container build check, workflow validate, cargo test --workspace (209 passed, 0 failed), Node suites (138/138). Image packaged fresh (fresh staging directory dist/container-image-build wiped first, copies without preserved timestamps, docker build --no-cache per packager) into the install bundle, proven locally in the independent development environment, then copied to api.aidaxuesheng.com (43.142.122.230), upgraded in place behind the existing nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913, the sdkwork-specs wildcard certificate at /etc/sdkwork/certs/aidaxuesheng.com (Let's Encrypt *.aidaxuesheng.com + apex, valid to 2027-03-14) reused by every aidaxuesheng.com vhost — no self-signed certificate is used; see the deployment report). Backups on the host stay docker-bundle/config only (no database), newest 5. 0.1.235 is a new immutable tag; 0.1.234 is the rollback target on this host. Full record: docs/reports/2026-12-14-api-aidaxuesheng-0.1.235-deployment.md.",
+        "highlights": [
+          "deps: 2026-12-14 pull after 0.1.234 — rtc/missory/whatseek/zhiya browser 17-base brand-family configs advanced; all gateway build inputs at origin/main; dirty/diverged frontends skipped without force merges",
+          "release: 0.1.235 immutable tag built from a fresh staging directory without preserved timestamps with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): in-place production upgrade behind the existing nginx edge; 0.1.234 retained as rollback target"
+        ]
+      },
+      {
+        "version": "0.1.234",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.234",
         "summary": "Fresh rebuild on the 2026-12-14 sdkwork-space pull (89 submodules fast-forwarded to origin/main incl. gateway 31d07fa->97ab0ca: CORS OEM-family refactor 8fb9cff/f50bad4 and react 19.3.1 pinning; 20 already current; sdkwork-birdcoder2/sdkwork-daxuedazi skipped dirty, sdkwork-birdcoder2-portal/sdkwork-music/sdkwork-news skipped diverged — no force merges). Carries the gateway apiSurface closure fix for sdkwork-appstore 86bc7935 (backend GET/PUT /backend/v3/api/applications/{appId}/download_profile added to specs/component.spec.json apiSurfaces + apiPrefixes). 0.1.233 remains the rollback target on api.aidaxuesheng.com.",
         "content": "Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure (4298 routes after the appstore download_profile surface), topology, process-shared pool, model-catalog assets, CORS carriers (24), container deployment matrix, container build check, cargo fmt --check, cargo test --workspace (209 passed, 0 failed), Node suites (138/138). Image packaged fresh (fresh staging directory, copies without preserved timestamps, docker build --no-cache per packager) into the install bundle, proven locally in an independent environment, then copied to api.aidaxuesheng.com (43.142.122.230), repackaged/loaded there and upgraded in place behind the existing nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913, the sdkwork-specs wildcard certificate at /etc/sdkwork/certs/aidaxuesheng.com (Let's Encrypt *.aidaxuesheng.com + apex, valid to 2027-03-14) reused by every aidaxuesheng.com vhost — no self-signed certificate is used; see the deployment report). Backups on the host stay docker-bundle/config only (no database), newest 5. 0.1.234 is a new immutable tag; 0.1.233 is the rollback target on this host. Full record: docs/reports/2026-12-14-api-aidaxuesheng-0.1.234-deployment.md.",
