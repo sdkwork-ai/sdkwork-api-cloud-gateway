@@ -200,15 +200,17 @@ test('environment suffix and scheme tables match the deployment registry', () =>
 });
 
 test('base domain registry mirrors the platform base-domain family', () => {
-  assert.equal(BASE_DOMAINS.length, 16);
+  assert.equal(BASE_DOMAINS.length, 17);
   assert.equal(new Set(BASE_DOMAINS).size, BASE_DOMAINS.length);
   assert.ok(BASE_DOMAINS.includes('sdkwork.com'));
+  assert.ok(BASE_DOMAINS.includes('aidaxuesheng.com'));
   assert.ok(BASE_DOMAINS.includes('86offer.cn'));
 });
 
 test('the sub-domain rule is opt-in, registered and environment-independent', () => {
   assert.deepEqual([...SUBDOMAIN_TRUSTED_BASE_DOMAINS], [
     'sdkwork.com',
+    'aidaxuesheng.com',
     'birdcoder.com',
     'sdkwork.cn',
     'birdcoder.cn',
@@ -247,12 +249,16 @@ test('deployment-managed origin families derive from the deployment declaration'
     productionHosts.includes('api.aidaxuesheng.com'),
     'the production campaign host must stay declared',
   );
-  assert.deepEqual(deploymentManagedBaseDomains('production'), ['aidaxuesheng.com']);
-  assert.deepEqual(canonicalDeploymentManagedOrigins('production'), [
-    'https://aidaxuesheng.com',
-    'https://*.aidaxuesheng.com',
-    'https://**.aidaxuesheng.com',
-  ]);
+  // `aidaxuesheng.com` entered the registered product registry
+  // (APP_RUNTIME_TOPOLOGY_NAMING section 9.3), so its apex plus every
+  // sub-domain is trusted through the section 5.1 registered sub-domain rule
+  // (SUBDOMAIN_TRUSTED_BASE_DOMAINS), not a section 5.2 wildcard family in the
+  // exact allow-list: the specs CORS scanner rejects host wildcards on
+  // registered base domains by design.
+  assert.ok(BASE_DOMAINS.includes('aidaxuesheng.com'));
+  assert.ok(SUBDOMAIN_TRUSTED_BASE_DOMAINS.includes('aidaxuesheng.com'));
+  assert.deepEqual(deploymentManagedBaseDomains('production'), []);
+  assert.deepEqual(canonicalDeploymentManagedOrigins('production'), []);
 
   // The family never overlaps the registered product registry: those bases are
   // governed by the console pattern / registered sub-domain rule instead.

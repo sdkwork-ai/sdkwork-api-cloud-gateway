@@ -48,15 +48,14 @@ mqttBridgeEnabled = false
 [cors]
 allowAnyOrigin = false
 # The loopback seeds keep a local operator console able to reach the deployed
-# edge. The three host entries are the deployment-managed origin family of
-# CORS_SPEC.md section 5.2: `aidaxuesheng.com` is a public host this deployment
-# declares (etc/sdkwork.deployment.config.json production `publicHosts`, the
-# api.aidaxuesheng.com campaign host) and lives outside the registered product
-# base-domain registry, so the apex plus the one-label and multi-label host
-# wildcards trust its whole browser family. The family is derived, never
-# hard-coded here: onboarding another OEM domain is one declared host plus
-# `node scripts/derive-cors-allowed-origins.mjs --apply`.
-allowedOrigins = ["http://localhost:3913", "http://127.0.0.1:3913", "https://aidaxuesheng.com", "https://*.aidaxuesheng.com", "https://**.aidaxuesheng.com"]
+# edge. The `aidaxuesheng.com` browser family (apex plus every sub-domain) is
+# trusted by the section 5.1 registered sub-domain rule below: the base is in
+# the registered product registry (APP_RUNTIME_TOPOLOGY_NAMING section 9.3),
+# so no wildcard entries belong in this exact allow-list (CORS_SPEC.md
+# section 5.2 reserves those for out-of-registry deployment-managed domains).
+# `node scripts/derive-cors-allowed-origins.mjs --apply` keeps both lists
+# canonical.
+allowedOrigins = ["http://localhost:3913", "http://127.0.0.1:3913"]
 # TEMPORARY local relaxation (revert: delete this list): admit every loopback
 # browser origin — localhost / 127.0.0.1 / [::1], http or https, any port — so a
 # local dev console can call this edge cross-origin without re-declaring the
@@ -70,7 +69,7 @@ environmentSuffix = ""
 schemes = ["https"]
 
 [cors.registeredSubdomainHosts]
-baseDomains = ["sdkwork.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
+baseDomains = ["sdkwork.com", "aidaxuesheng.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
 schemes = ["http", "https"]
 
 # Admin-managed CORS policy (CORS_SPEC.md section 2, layer 3): the platform edge

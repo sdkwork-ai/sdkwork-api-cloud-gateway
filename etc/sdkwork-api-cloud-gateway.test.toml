@@ -37,7 +37,7 @@ environmentSuffix = "-test"
 schemes = ["http", "https"]
 
 [cors.registeredSubdomainHosts]
-baseDomains = ["sdkwork.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
+baseDomains = ["sdkwork.com", "aidaxuesheng.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
 schemes = ["http", "https"]
 
 # Admin-managed CORS policy (CORS_SPEC section 5.2): the platform edge scans

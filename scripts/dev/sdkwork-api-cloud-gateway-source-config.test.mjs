@@ -46,13 +46,12 @@ test('source configuration declares the complete deployment profile matrix', () 
       const profile = resolveGatewaySourceProfile({ appRoot, deploymentProfile, environment });
       assert.equal(profile.profileId, `${deploymentProfile}.${environment}`);
       // Registered public base-domain family (ENVIRONMENT_SPEC §5.1.0.1):
-      // api[-<suffix>].<base-domain> for all 16 registered base domains
-      // (sdkwork / birdcoder / dtupay / noaper / skubc / zowalk / offer86 /
-      // 86offer, each in .com + .cn). Production additionally serves the
-      // campaign host api.aidaxuesheng.com (ae9edb2), which has no
-      // dev/test/staging/demo variants.
-      const familySize = 16;
-      const expectedSize = environment === 'production' ? familySize + 1 : familySize;
+      // api[-<suffix>].<base-domain> for all 17 registered base domains
+      // (sdkwork / aidaxuesheng / birdcoder / dtupay / noaper / skubc /
+      // zowalk / offer86 / 86offer + .cn variants); production serves the
+      // same family including api.aidaxuesheng.com.
+      const familySize = 17;
+      const expectedSize = familySize;
       assert.equal(profile.environmentConfig.publicHosts.length, expectedSize);
       if (environment === 'production') {
         assert.ok(

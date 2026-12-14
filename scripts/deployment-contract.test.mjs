@@ -25,7 +25,7 @@ const profiles = ['standalone', 'cloud'];
 // Registered public base-domain family (ENVIRONMENT_SPEC §5.1.0.1). Keep
 // aligned with bin/lib/deploy-environments.sh SDKWORK_DEPLOY_DOMAINS.
 const baseDomains = [
-  'sdkwork.com', 'birdcoder.com', 'dtupay.com', 'noaper.com',
+  'sdkwork.com', 'aidaxuesheng.com', 'birdcoder.com', 'dtupay.com', 'noaper.com',
   'sdkwork.cn', 'birdcoder.cn', 'dtupay.cn', 'noaper.cn',
   'skubc.com', 'skubc.cn',
   'zowalk.com', 'zowalk.cn',
@@ -40,12 +40,10 @@ const suffixes = {
   production: '',
 };
 
-// Campaign production host served by the gateway (ae9edb2): it lives outside
-// the registered base-domain family (ENVIRONMENT_SPEC §5.1.0.1) — no
-// dev/test/staging/demo variants exist for it, it leads the registry's
-// production publicHosts list, and it is host-specific configuration applied
-// on the aidaxuesheng deployment rather than a docker template or cloud
-// topology value.
+// The production campaign host `api.aidaxuesheng.com` leads the deployment
+// index's production publicHosts list (declared ordering), even though the
+// base now sits second in registry order; every other environment follows
+// registry order exactly.
 const campaignProductionHosts = ['api.aidaxuesheng.com'];
 
 function expectedHosts(environment) {
@@ -55,7 +53,7 @@ function expectedHosts(environment) {
 
 function expectedRegistryHosts(environment) {
   return environment === 'production'
-    ? [...campaignProductionHosts, ...expectedHosts(environment)]
+    ? [...campaignProductionHosts, ...expectedHosts(environment).filter((host) => !campaignProductionHosts.includes(host))]
     : expectedHosts(environment);
 }
 
@@ -135,33 +133,39 @@ test('docker templates open the loopback-only local debug CORS allowance', () =>
   }
 });
 
-test('production carriers trust the deployment-managed origin family', () => {
-  // CORS_SPEC.md section 5.2: an OEM/white-label or customer-managed domain is
-  // derived from the deployment's own public-host declaration, materialized as
-  // the apex plus the host wildcards, and required by the deployment gate. The
-  // production campaign host (`api.aidaxuesheng.com`) is the current instance.
+test('production carriers trust the aidaxuesheng family via the registered sub-domain rule', () => {
+  // `aidaxuesheng.com` is in the registered product registry
+  // (APP_RUNTIME_TOPOLOGY_NAMING section 9.3; CORS_SPEC.md section 5.1): the
+  // apex plus every sub-domain is trusted by the whole-sub-domain rule carried
+  // in GATEWAY_CORS_SUBDOMAIN_BASE_DOMAINS, while the exact allow-list stays
+  // seed-only (host wildcards on registered bases are scanner defects).
   const productionEnv = parseDotEnv(readFileSync(
     path.join(appRoot, 'docker', 'env', 'production.env.example'),
     'utf8',
   ));
-  const expected = [
-    ...canonicalSeedOrigins('production'),
-    ...canonicalDeploymentManagedOrigins('production'),
-  ].join(',');
-  assert.equal(productionEnv.GATEWAY_CORS_ALLOWED_ORIGINS, expected);
+  assert.equal(
+    productionEnv.GATEWAY_CORS_ALLOWED_ORIGINS,
+    canonicalSeedOrigins('production').join(','),
+  );
+  assert.ok(
+    productionEnv.GATEWAY_CORS_SUBDOMAIN_BASE_DOMAINS.split(',').includes('aidaxuesheng.com'),
+    'production carriers must trust the aidaxuesheng.com apex and every sub-domain',
+  );
+  assert.deepEqual(canonicalDeploymentManagedOrigins('production'), []);
 
-  // Dropping the family is drift: the deployment declares the host, so the edge
-  // must admit browsers on that domain family.
+  // Dropping the base from the sub-domain rule is drift the deployment gate
+  // must reject.
   const drifted = {
     ...productionEnv,
-    GATEWAY_CORS_ALLOWED_ORIGINS: canonicalSeedOrigins('production').join(','),
+    GATEWAY_CORS_SUBDOMAIN_BASE_DOMAINS: productionEnv.GATEWAY_CORS_SUBDOMAIN_BASE_DOMAINS
+      .split(',')
+      .filter((domain) => domain !== 'aidaxuesheng.com')
+      .join(','),
   };
   assert.throws(
     () => validateDeploymentEnvironment(resolveExampleEnvironment(drifted, 'embedded'), 'embedded'),
-    /deployment-managed origin/u,
+    /GATEWAY_CORS_SUBDOMAIN_BASE_DOMAINS is missing/u,
   );
-  // No other lifecycle declares an out-of-registry public host, so its carriers
-  // stay seed-only.
   for (const environment of environments.filter((name) => name !== 'production')) {
     assert.deepEqual(canonicalDeploymentManagedOrigins(environment), [], environment);
   }
