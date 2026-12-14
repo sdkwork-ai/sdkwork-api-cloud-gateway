@@ -14,6 +14,10 @@ import {
   validateDeploymentEnvironment,
   validateDeploymentMatrix,
 } from './validate-docker-deployment.mjs';
+import {
+  canonicalDeploymentManagedOrigins,
+  canonicalSeedOrigins,
+} from './cors-allowed-origins.mjs';
 
 const appRoot = path.resolve('.');
 const environments = ENVIRONMENTS;
@@ -128,6 +132,38 @@ test('docker templates open the loopback-only local debug CORS allowance', () =>
       debugOrigins,
       `${path.relative(appRoot, file)} must open the local debug CORS allowance`,
     );
+  }
+});
+
+test('production carriers trust the deployment-managed origin family', () => {
+  // CORS_SPEC.md section 5.2: an OEM/white-label or customer-managed domain is
+  // derived from the deployment's own public-host declaration, materialized as
+  // the apex plus the host wildcards, and required by the deployment gate. The
+  // production campaign host (`api.aidaxuesheng.com`) is the current instance.
+  const productionEnv = parseDotEnv(readFileSync(
+    path.join(appRoot, 'docker', 'env', 'production.env.example'),
+    'utf8',
+  ));
+  const expected = [
+    ...canonicalSeedOrigins('production'),
+    ...canonicalDeploymentManagedOrigins('production'),
+  ].join(',');
+  assert.equal(productionEnv.GATEWAY_CORS_ALLOWED_ORIGINS, expected);
+
+  // Dropping the family is drift: the deployment declares the host, so the edge
+  // must admit browsers on that domain family.
+  const drifted = {
+    ...productionEnv,
+    GATEWAY_CORS_ALLOWED_ORIGINS: canonicalSeedOrigins('production').join(','),
+  };
+  assert.throws(
+    () => validateDeploymentEnvironment(resolveExampleEnvironment(drifted, 'embedded'), 'embedded'),
+    /deployment-managed origin/u,
+  );
+  // No other lifecycle declares an out-of-registry public host, so its carriers
+  // stay seed-only.
+  for (const environment of environments.filter((name) => name !== 'production')) {
+    assert.deepEqual(canonicalDeploymentManagedOrigins(environment), [], environment);
   }
 });
 

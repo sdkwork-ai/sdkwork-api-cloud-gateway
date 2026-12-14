@@ -122,6 +122,52 @@ field is absent.
     (production included);
   - a new `cors_dynamic` module provides the admin-managed overlay.
 
+## Deployment-managed origin families (OEM / customer-managed domains)
+
+An OEM or white-label installation — and any deployment that serves a
+customer-managed alias, such as the `api.aidaxuesheng.com` campaign host — runs
+browsers on a base domain outside the registered product registry. The console
+pattern (`CORS_SPEC.md` §5) and the registered sub-domain rule (§5.1) cannot
+express such a domain, and its hosts cannot be enumerated because the family is
+operator data.
+
+`CORS_SPEC.md` §5.2 makes the deployment's own declaration the authority:
+
+| Declaration | Supplies |
+| --- | --- |
+| `etc/sdkwork.deployment.config.json` `environments.<environment>.publicHosts` and `cloudApiBaseUrl` | the public hosts the installation serves for that lifecycle |
+| `etc/oem/<key>/oem.json` `brand.primaryDomain`, `environments.<environment>.publicHosts`, `apiBaseUrl`, `deployBaseUrl`, `iamBaseUrl` | the selected OEM customer's domain family (`OEM_DEPLOYMENT_SPEC.md` §3) |
+
+Every base domain of those declared hosts that is outside
+`SDKWORK_REGISTERED_SERVICE_BASE_DOMAINS` becomes a deployment-managed family,
+materialized as the apex plus the `https://*.<base>` (one label) and
+`https://**.<base>` (one or more labels) host wildcards — a host wildcard never
+matches the apex, which is why the apex is listed explicitly. Plain-HTTP
+counterparts are added outside production only.
+
+The derivation lives in `scripts/cors-allowed-origins.mjs`
+(`deploymentManagedBaseDomains`, `canonicalDeploymentManagedOrigins`) and
+`scripts/derive-cors-allowed-origins.mjs --apply` writes the result into every
+gateway carrier. Both CORS layers evaluate it: the edge policy reads the expanded
+origins from `[cors].allowedOrigins`, and the embedded pipeline reads the same
+entry list from `SDKWORK_CORS_ALLOWED_ORIGINS` (compose maps the host-side
+`GATEWAY_CORS_ALLOWED_ORIGINS` onto it).
+
+### Onboarding another OEM domain
+
+1. Declare the domain as a public host: add `api.<domain>` (and the console
+   hosts) to the deployment index `publicHosts`/`cloudApiBaseUrl`, or add the OEM
+   binding `etc/oem/<key>/oem.json` with its `brand.primaryDomain`.
+2. Run `node scripts/derive-cors-allowed-origins.mjs --apply`; it rewrites the
+   TOML `[cors].allowedOrigins` and `docker/env/<environment>.env` carriers.
+3. Redeploy. No source change and no new framework constant is involved.
+
+The gates keep the declaration and the carriers in step:
+`scripts/validate-docker-deployment.mjs` fails when a declared family is missing
+from a carrier, and `pnpm check:cors-standard` refuses a host wildcard whose base
+domain the deployment does not declare — so the rule can never widen CORS to an
+unrelated third-party domain.
+
 ## Admin-managed (backend-configured) CORS
 
 The platform edge reads the existing framework table and hot-swaps its

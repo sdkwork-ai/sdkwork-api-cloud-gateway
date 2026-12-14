@@ -29,7 +29,13 @@
  *   - scripts/cors-allowed-origins.test.mjs    (unit tests)
  */
 
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { ENVIRONMENT_HOST_PORTS } from './deployment-environments.mjs';
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Registered public base-domain family (ENVIRONMENT_SPEC §5.1.0.1). The edge
@@ -364,6 +370,106 @@ export function canonicalSeedOrigins(environment) {
   requireEnvironment(environment);
   const port = ENVIRONMENT_HOST_PORTS[environment];
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
+}
+
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
+  } catch {
+    return null;
+  }
+}
+
+/** Hosts of a URL or bare authority value, or `null` when it carries none. */
+function authorityOf(value) {
+  const raw = String(value ?? '').trim();
+  if (raw.length === 0) return null;
+  const withoutScheme = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '');
+  const authority = withoutScheme.split('/')[0].replace(/:\d+$/u, '').toLowerCase();
+  return /^[a-z0-9.-]+$/u.test(authority) && authority.includes('.') ? authority : null;
+}
+
+/**
+ * Registrable base domain of a declared public host.
+ *
+ * Every base domain this module reasons about is a registrable two-label domain
+ * (`sdkwork.com`, `acme.dev`); a deeper host belongs to the family of its last
+ * two labels.
+ */
+function registrableBaseDomain(host) {
+  const labels = String(host ?? '').toLowerCase().split('.');
+  if (labels.length < 2) return null;
+  const base = labels.slice(-2).join('.');
+  return /^[a-z0-9-]+\.[a-z]{2,63}$/u.test(base) ? base : null;
+}
+
+/** Every `etc/oem/<key>/oem.json` deployment binding of this repository. */
+function readOemBindings() {
+  const oemDir = join(REPO_ROOT, 'etc', 'oem');
+  if (!existsSync(oemDir)) return [];
+  const bindings = [];
+  for (const entry of readdirSync(oemDir).sort()) {
+    const binding = readJson(join(oemDir, entry, 'oem.json'));
+    if (binding) bindings.push(binding);
+  }
+  return bindings;
+}
+
+/**
+ * Browser origin families this deployment owns outside the registered product
+ * registry — an OEM/white-label brand, a customer alias, or a campaign host
+ * (`OEM_DEPLOYMENT_SPEC.md` §2.1, `APP_RUNTIME_TOPOLOGY_NAMING.md` §9.3).
+ *
+ * The authority is the deployment's own declaration, never a source constant:
+ * the deployment index (`etc/sdkwork.deployment.config.json`) declares every
+ * public host the installation serves, and every selected OEM binding
+ * (`etc/oem/<key>/oem.json`) declares its `brand.primaryDomain` plus lifecycle
+ * `publicHosts`/API/Deploy/IAM origins. A base domain outside the registered
+ * family becomes a deployment-managed family, so onboarding a new OEM domain is
+ * one declaration followed by the carrier derivation — no code change
+ * (`CORS_SPEC.md` §5.2).
+ */
+export function deploymentManagedBaseDomains(environment) {
+  requireEnvironment(environment);
+  const bases = new Set();
+  const declaration = readJson(join(REPO_ROOT, 'etc', 'sdkwork.deployment.config.json'));
+  const entry = declaration?.environments?.[environment] ?? {};
+  const hosts = [...(entry.publicHosts ?? [])];
+  for (const url of String(entry.cloudApiBaseUrl ?? '').split(';')) hosts.push(url);
+  for (const binding of readOemBindings()) {
+    hosts.push(binding?.brand?.primaryDomain);
+    for (const lifecycle of Object.values(binding?.environments ?? {})) {
+      for (const host of lifecycle?.publicHosts ?? []) hosts.push(host);
+      for (const url of [lifecycle?.apiBaseUrl, lifecycle?.deployBaseUrl, lifecycle?.iamBaseUrl]) {
+        hosts.push(url);
+      }
+    }
+  }
+  for (const value of hosts) {
+    const base = registrableBaseDomain(authorityOf(value));
+    if (base && !BASE_DOMAINS.includes(base)) bases.add(base);
+  }
+  return [...bases].sort();
+}
+
+/**
+ * The allowlist entries that trust a deployment-managed family: the apex (a
+ * host wildcard never matches the apex) plus the one-label and multi-label host
+ * wildcards `sdkwork-web-core::cors_wildcard` matches.
+ *
+ * Production carries `https` only (`CORS_SPEC.md` §4.1); non-production adds the
+ * plain-HTTP counterpart because that edge also terminates HTTP.
+ */
+export function canonicalDeploymentManagedOrigins(environment) {
+  requireEnvironment(environment);
+  const schemes = environment === 'production' ? ['https'] : ['https', 'http'];
+  const origins = [];
+  for (const scheme of schemes) {
+    for (const base of deploymentManagedBaseDomains(environment)) {
+      origins.push(`${scheme}://${base}`, `${scheme}://*.${base}`, `${scheme}://**.${base}`);
+    }
+  }
+  return origins;
 }
 
 /** True when `origin` is one of the registered desktop/mini-program origins. */

@@ -15,18 +15,23 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { ENVIRONMENTS } from './deployment-environments.mjs';
 import {
   BASE_DOMAINS,
   canonicalConsoleHostConfig,
   canonicalConsoleOrigins,
+  canonicalDeploymentManagedOrigins,
   canonicalSeedOrigins,
   canonicalSubdomainHostConfig,
   CONSOLE_ENV_SCHEMES,
   CONSOLE_ENV_SUFFIX,
   consoleHostLabelRegistry,
+  deploymentManagedBaseDomains,
   isCanonicalConsoleOrigin,
   isConsoleHostForEnvironment,
   isManagedConsoleOrigin,
@@ -36,6 +41,8 @@ import {
   SUBDOMAIN_TRUSTED_SCHEMES,
   WEB_CONSOLE_CLIENT_ROLES,
 } from './cors-allowed-origins.mjs';
+
+const APP_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Labels the previously materialized (and five-environment verified) exact
@@ -224,4 +231,38 @@ test('the reported conditional-write failure is covered by the sub-domain rule',
   // origin, and it must stay reachable through the whole-sub-domain rule.
   assert.ok(!isPatternCoveredOrigin('https://platform.birdcoder.com', 'production'));
   assert.ok(SUBDOMAIN_TRUSTED_BASE_DOMAINS.includes('birdcoder.com'));
+});
+
+test('deployment-managed origin families derive from the deployment declaration', () => {
+  // CORS_SPEC.md section 5.2: an OEM/white-label brand or a customer-managed
+  // host family is data, not a source constant. The authority is the public host
+  // the deployment declares in its own index, so onboarding a new OEM domain is
+  // one declaration plus this derivation.
+  const declaration = JSON.parse(
+    readFileSync(path.join(APP_ROOT, 'etc', 'sdkwork.deployment.config.json'), 'utf8'),
+  );
+  const productionHosts = declaration.environments.production.publicHosts;
+  assert.ok(
+    productionHosts.includes('api.aidaxuesheng.com'),
+    'the production campaign host must stay declared',
+  );
+  assert.deepEqual(deploymentManagedBaseDomains('production'), ['aidaxuesheng.com']);
+  assert.deepEqual(canonicalDeploymentManagedOrigins('production'), [
+    'https://aidaxuesheng.com',
+    'https://*.aidaxuesheng.com',
+    'https://**.aidaxuesheng.com',
+  ]);
+
+  // The family never overlaps the registered product registry: those bases are
+  // governed by the console pattern / registered sub-domain rule instead.
+  for (const base of deploymentManagedBaseDomains('production')) {
+    assert.ok(!BASE_DOMAINS.includes(base), `${base} must not be a registered base domain`);
+  }
+  // Production is HTTPS-only; no other lifecycle declares an out-of-registry
+  // public host today, so their carriers stay seed-only.
+  assert.ok(canonicalDeploymentManagedOrigins('production').every((origin) => origin.startsWith('https://')));
+  for (const environment of ['development', 'test', 'staging', 'demo']) {
+    assert.deepEqual(deploymentManagedBaseDomains(environment), [], environment);
+    assert.deepEqual(canonicalDeploymentManagedOrigins(environment), [], environment);
+  }
 });

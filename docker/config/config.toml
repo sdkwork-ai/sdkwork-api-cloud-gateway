@@ -47,7 +47,16 @@ mqttBridgeEnabled = false
 
 [cors]
 allowAnyOrigin = false
-allowedOrigins = ["http://localhost:3913", "http://127.0.0.1:3913"]
+# The loopback seeds keep a local operator console able to reach the deployed
+# edge. The three host entries are the deployment-managed origin family of
+# CORS_SPEC.md section 5.2: `aidaxuesheng.com` is a public host this deployment
+# declares (etc/sdkwork.deployment.config.json production `publicHosts`, the
+# api.aidaxuesheng.com campaign host) and lives outside the registered product
+# base-domain registry, so the apex plus the one-label and multi-label host
+# wildcards trust its whole browser family. The family is derived, never
+# hard-coded here: onboarding another OEM domain is one declared host plus
+# `node scripts/derive-cors-allowed-origins.mjs --apply`.
+allowedOrigins = ["http://localhost:3913", "http://127.0.0.1:3913", "https://aidaxuesheng.com", "https://*.aidaxuesheng.com", "https://**.aidaxuesheng.com"]
 # TEMPORARY local relaxation (revert: delete this list): admit every loopback
 # browser origin — localhost / 127.0.0.1 / [::1], http or https, any port — so a
 # local dev console can call this edge cross-origin without re-declaring the
@@ -64,8 +73,8 @@ schemes = ["https"]
 baseDomains = ["sdkwork.com", "birdcoder.com", "sdkwork.cn", "birdcoder.cn"]
 schemes = ["http", "https"]
 
-# Admin-managed CORS policy (CORS_SPEC section 5.2): the platform edge scans
-# `framework_cors_policy` for this tenant/environment and hot-swaps the
+# Admin-managed CORS policy (CORS_SPEC.md section 2, layer 3): the platform edge
+# scans `framework_cors_policy` for this tenant/environment and hot-swaps the
 # in-memory policy, so operators add exact origins or `https://**.example.com`
 # wildcards from the admin console without a code change or redeploy. Every
 # process/replica scans independently, so a multi-process deployment converges

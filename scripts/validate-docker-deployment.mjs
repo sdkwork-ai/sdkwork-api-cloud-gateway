@@ -16,6 +16,7 @@ import {
 import {
   BASE_DOMAINS,
   canonicalConsoleHostConfig,
+  canonicalDeploymentManagedOrigins,
   canonicalSeedOrigins,
   canonicalSubdomainHostConfig,
   isPatternCoveredOrigin,
@@ -160,7 +161,14 @@ export function validateDeploymentEnvironment(env, mode) {
   // `registered_console_hosts`), so the carriers must declare the pattern and
   // must NOT re-enumerate the closure.
   const corsOrigins = csv(env.GATEWAY_CORS_ALLOWED_ORIGINS);
+  // CORS_SPEC.md section 5.2: a domain family the deployment owns outside the
+  // registered product registry (OEM/white-label brand, customer alias, campaign
+  // host) is materialized as the apex plus host wildcards. The family set is
+  // derived from the deployment's own public-host declaration, so onboarding a
+  // new domain never edits this file.
+  const deploymentManagedOrigins = canonicalDeploymentManagedOrigins(environment);
   for (const origin of corsOrigins) {
+    if (deploymentManagedOrigins.includes(origin)) continue;
     if (origin.includes('*')) {
       throw new Error(`GATEWAY_CORS_ALLOWED_ORIGINS contains a wildcard origin: ${origin}`);
     }
@@ -180,6 +188,14 @@ export function validateDeploymentEnvironment(env, mode) {
   if (missingSeeds.length > 0) {
     throw new Error(
       `GATEWAY_CORS_ALLOWED_ORIGINS is missing the loopback seed(s) ${missingSeeds.join(', ')} ` +
+        '(run: node scripts/derive-cors-allowed-origins.mjs --apply)',
+    );
+  }
+  const missingDeploymentManaged = deploymentManagedOrigins.filter((origin) => !corsOrigins.includes(origin));
+  if (missingDeploymentManaged.length > 0) {
+    throw new Error(
+      `GATEWAY_CORS_ALLOWED_ORIGINS is missing the deployment-managed origin(s) ` +
+        `${missingDeploymentManaged.join(', ')} declared by the deployment's public hosts ` +
         '(run: node scripts/derive-cors-allowed-origins.mjs --apply)',
     );
   }

@@ -62,6 +62,7 @@ import { fileURLToPath } from 'node:url';
 import { ENVIRONMENTS } from './deployment-environments.mjs';
 import {
   canonicalConsoleHostConfig,
+  canonicalDeploymentManagedOrigins,
   canonicalSeedOrigins,
   canonicalSubdomainHostConfig,
   consoleHostLabelRegistry,
@@ -132,13 +133,17 @@ function canonicalSubdomainConfig() {
 function expectedValues(
   environment,
   prefix,
-  { includeAllowedOrigins = true, includeSubdomains = true } = {},
+  { includeAllowedOrigins = true, includeSubdomains = true, includeDeploymentManagedOrigins = false } = {},
 ) {
   const keys = keysFor(prefix);
   const config = canonicalConsoleHostConfig(environment);
   const expected = new Map();
   if (includeAllowedOrigins) {
-    expected.set(keys.allowedOrigins, canonicalSeedOrigins(environment).join(','));
+    const origins = canonicalSeedOrigins(environment);
+    if (includeDeploymentManagedOrigins) {
+      origins.push(...canonicalDeploymentManagedOrigins(environment));
+    }
+    expected.set(keys.allowedOrigins, origins.join(','));
   }
   expected.set(keys.labels, config.labels);
   expected.set(keys.suffix, config.suffix);
@@ -159,6 +164,28 @@ const SUBDOMAIN_HOSTS_HEADER = '[cors.registeredSubdomainHosts]';
 
 function tomlArray(values) {
   return `[${values.map((value) => `"${value}"`).join(', ')}]`;
+}
+
+/**
+ * End offset of the table that begins at `start`: the first byte after the last
+ * consecutive non-blank line that is not itself a table header.
+ *
+ * The CORS policy block is followed by operator documentation before the next
+ * table (`[cors.dynamic]`); replacing up to the next table header used to delete
+ * that documentation on every apply.
+ */
+function tomlTableEnd(text, start) {
+  let end = text.indexOf('\n', start);
+  if (end < 0) return text.length;
+  end += 1;
+  while (end < text.length) {
+    const lineEnd = text.indexOf('\n', end);
+    const stop = lineEnd < 0 ? text.length : lineEnd;
+    const line = text.slice(end, stop).replace(/\r$/u, '');
+    if (line.trim() === '' || line.startsWith('[')) break;
+    end = lineEnd < 0 ? text.length : lineEnd + 1;
+  }
+  return end;
 }
 
 function tomlCarrier(file, environment) {
@@ -183,7 +210,9 @@ function tomlCarrier(file, environment) {
     id: `toml:${file}`,
     file: join(REPO_ROOT, file),
     environment,
-    expected: () => expectedValues(environment, GATEWAY_ENV_PREFIX),
+    expected: () => expectedValues(environment, GATEWAY_ENV_PREFIX, {
+      includeDeploymentManagedOrigins: true,
+    }),
     isCanonical(text) {
       const { originLine, block } = render(this.expected());
       const detail = [];
@@ -201,13 +230,13 @@ function tomlCarrier(file, environment) {
         return next.replace(originLine, `${originLine}\n\n${block}`);
       }
       // The expected block spans both sub-tables, so the replacement ends at the
-      // first table after the sub-domain section (or at end of file).
+      // end of the sub-domain table (or of the console table when it is absent);
+      // the documentation that follows the block is preserved verbatim.
       const subdomainStart = next.indexOf(SUBDOMAIN_HOSTS_HEADER, start);
       const end = subdomainStart < 0
-        ? next.indexOf('\n[', start + CONSOLE_HOSTS_HEADER.length)
-        : next.indexOf('\n[', subdomainStart + SUBDOMAIN_HOSTS_HEADER.length);
-      const tail = end < 0 ? '\n' : next.slice(end + 1);
-      return `${next.slice(0, start)}${block}\n\n${tail}`;
+        ? tomlTableEnd(next, start)
+        : tomlTableEnd(next, subdomainStart);
+      return `${next.slice(0, start)}${block}\n${next.slice(end)}`;
     },
   };
 }
@@ -336,7 +365,12 @@ function composeCarrier(
   file,
   environment,
   prefix,
-  { emptyDefaults = true, sibling = false, includeSubdomains = true } = {},
+  {
+    emptyDefaults = true,
+    sibling = false,
+    includeSubdomains = true,
+    includeDeploymentManagedOrigins = false,
+  } = {},
 ) {
   const keys = keysFor(prefix);
   const mapKeys = Object.fromEntries(
@@ -357,8 +391,10 @@ function composeCarrier(
     }
     const config = canonicalConsoleHostConfig(environment);
     const subdomain = canonicalSubdomainConfig();
+    const origins = canonicalSeedOrigins(environment);
+    if (includeDeploymentManagedOrigins) origins.push(...canonicalDeploymentManagedOrigins(environment));
     return {
-      allowedOrigins: canonicalSeedOrigins(environment).join(','),
+      allowedOrigins: origins.join(','),
       labels: config.labels,
       suffix: config.suffix,
       schemes: config.schemes,
@@ -422,17 +458,22 @@ carriers.push(tomlCarrier('docker/config/config.toml', 'production'));
 // only the committed `.env.example` templates; validate the runtime file when
 // it exists (deploy hosts) and never fail on its absence.
 for (const environment of ENVIRONMENTS) {
-  const groups = [{ prefix: GATEWAY_ENV_PREFIX }];
+  const groups = [{ prefix: GATEWAY_ENV_PREFIX, includeDeploymentManagedOrigins: true }];
   carriers.push(envCarrier(`docker/env/${environment}.env`, environment, groups, { optional: true }));
   carriers.push(envCarrier(`docker/env/${environment}.env.example`, environment, groups));
 }
 carriers.push(
-  envCarrier('docker/.env.example', 'development', [{ prefix: GATEWAY_ENV_PREFIX }]),
+  envCarrier('docker/.env.example', 'development', [
+    { prefix: GATEWAY_ENV_PREFIX, includeDeploymentManagedOrigins: true },
+  ]),
 );
 
 // Families 4-5: single-node default and the install-bundle composition.
 carriers.push(
-  composeCarrier('docker-compose.yml', 'development', GATEWAY_ENV_PREFIX, { emptyDefaults: false }),
+  composeCarrier('docker-compose.yml', 'development', GATEWAY_ENV_PREFIX, {
+    emptyDefaults: false,
+    includeDeploymentManagedOrigins: true,
+  }),
 );
 carriers.push(composeCarrier('docker-compose.bundle.yml', 'production', GATEWAY_ENV_PREFIX));
 

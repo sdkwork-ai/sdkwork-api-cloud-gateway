@@ -4695,6 +4695,7 @@
       "strictOriginMode": "cors.allowAnyOrigin=false with cors.allowedOrigins",
       "registeredConsoleHosts": "cors.registeredConsoleHosts admits <label><suffix>.<registered base domain> exactly (CORS_SPEC.md section 5)",
       "registeredSubdomainHosts": "cors.registeredSubdomainHosts (SDKWORK_CORS_SUBDOMAIN_{BASE_DOMAINS,SCHEMES}) admits the apex and every sub-domain of a registered base domain at any depth, opt-in and fail-closed (CORS_SPEC.md section 5.1)",
+      "deploymentManagedOriginFamilies": "cors.allowedOrigins carries the apex plus host wildcards of every base domain the deployment declares as a public host outside the registered registry (deployment index publicHosts/cloudApiBaseUrl and etc/oem/<key>/oem.json), so an OEM/customer-managed domain is onboarded by declaration and carrier derivation, never a source constant (CORS_SPEC.md section 5.2)",
       "embeddedModeAuthority": "embedded dependency routers own request-context middleware and the platform gateway owns outer CORS"
     },
     "configValidation": {
