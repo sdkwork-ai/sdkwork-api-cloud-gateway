@@ -13,11 +13,18 @@ use sdkwork_api_cloud_gateway::build_sdkwork_api_cloud_gateway_router_with_embed
 use sdkwork_api_cloud_gateway::{
     database_provisioning::provision_databases,
     embedded_database_bootstrap::{
-        bootstrap_embedded_database_schemas, migrate_embedded_databases, seed_embedded_databases,
+        bootstrap_embedded_database_schemas, bootstrap_embedded_databases,
+        migrate_embedded_databases, seed_embedded_databases,
     },
     load_gateway_config,
 };
 use sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig;
+#[cfg(feature = "foundation-appbase")]
+use sdkwork_iam_bootstrap::{
+    describe_postgres_deployment_account, ensure_postgres_deployment_account,
+    reset_postgres_deployment_account_password, DeploymentAccountCreateOutcome,
+    DEPLOYMENT_ACCOUNT_PASSWORD_ENV,
+};
 use tokio::net::TcpListener;
 use tracing::info;
 use tracing_subscriber::{
@@ -29,6 +36,9 @@ const PROVISION_DATABASES_ARG: &str = "--provision-databases";
 const BOOTSTRAP_DATABASES_ARG: &str = "--bootstrap-databases";
 const MIGRATE_DATABASES_ARG: &str = "--migrate-databases";
 const SEED_DATABASES_ARG: &str = "--seed-databases";
+const ACCOUNT_CREATE_ARG: &str = "--account-create";
+const ACCOUNT_SET_PASSWORD_ARG: &str = "--account-set-password";
+const ACCOUNT_STATUS_ARG: &str = "--account-status";
 const HELP_ARGS: [&str; 2] = ["-h", "--help"];
 const VERSION_ARGS: [&str; 2] = ["-V", "--version"];
 
@@ -44,13 +54,16 @@ const GATEWAY_DEPLOYMENT_PROFILE_ENV: &str = "SDKWORK_API_CLOUD_GATEWAY_DEPLOYME
 const DEFAULT_DEPLOYMENT_PROFILE: &str = "standalone";
 const DEPLOYMENT_PROFILES: [&str; 2] = ["standalone", "cloud"];
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 enum ProcessMode {
     Serve,
     ProvisionDatabases,
     BootstrapDatabases,
     MigrateDatabases,
     SeedDatabases,
+    AccountCreate(String),
+    AccountSetPassword(String),
+    AccountStatus(String),
     Help,
     Version,
 }
@@ -87,7 +100,7 @@ fn install_payment_credential_cipher_from_env() {
 
 fn main() -> anyhow::Result<()> {
     let process_mode = process_mode_from_args(env::args().skip(1));
-    match process_mode {
+    match &process_mode {
         ProcessMode::Help => {
             print_help();
             return Ok(());
@@ -100,14 +113,17 @@ fn main() -> anyhow::Result<()> {
         | ProcessMode::ProvisionDatabases
         | ProcessMode::BootstrapDatabases
         | ProcessMode::MigrateDatabases
-        | ProcessMode::SeedDatabases => {}
+        | ProcessMode::SeedDatabases
+        | ProcessMode::AccountCreate(_)
+        | ProcessMode::AccountSetPassword(_)
+        | ProcessMode::AccountStatus(_) => {}
     }
 
     publish_deployment_profile()?;
     install_process_crypto_provider()?;
     install_payment_credential_cipher_from_env();
     if matches!(
-        process_mode,
+        &process_mode,
         ProcessMode::BootstrapDatabases | ProcessMode::MigrateDatabases
     ) {
         // SAFETY: this happens before the Tokio runtime or any worker thread is
@@ -119,7 +135,7 @@ fn main() -> anyhow::Result<()> {
         // operator path while plain runtime processes stay fail-closed.
         unsafe { env::set_var("SDKWORK_DATABASE_LIFECYCLE_COMMAND", "migrate") };
     }
-    if process_mode == ProcessMode::SeedDatabases {
+    if matches!(&process_mode, ProcessMode::SeedDatabases) {
         // Mark the explicit seed command so dependency-owned lifecycle guards
         // admit the operator path; seeding remains ledger-guarded and must run
         // after the schema migration phase.
@@ -207,7 +223,7 @@ async fn run_gateway(process_mode: ProcessMode) -> anyhow::Result<()> {
         deployment_profile = %env::var(DEPLOYMENT_PROFILE_ENV).unwrap_or_default(),
         "canonical deployment profile published for embedded SDK consumers"
     );
-    if process_mode == ProcessMode::ProvisionDatabases {
+    if matches!(&process_mode, ProcessMode::ProvisionDatabases) {
         let report = provision_databases(&config).await?;
         info!(
             role_created = report.role_created,
@@ -219,21 +235,30 @@ async fn run_gateway(process_mode: ProcessMode) -> anyhow::Result<()> {
         );
         return Ok(());
     }
-    if process_mode == ProcessMode::BootstrapDatabases {
+    if matches!(&process_mode, ProcessMode::BootstrapDatabases) {
         bootstrap_embedded_database_schemas(&config).await?;
         info!("sdkwork api gateway database schema bootstrap completed");
         return Ok(());
     }
-    if process_mode == ProcessMode::MigrateDatabases {
+    if matches!(&process_mode, ProcessMode::MigrateDatabases) {
         migrate_embedded_databases(&config)
             .await?
             .ok_or_else(|| anyhow!("no embedded database modules are enabled"))?;
         info!("sdkwork api gateway database migration completed");
         return Ok(());
     }
-    if process_mode == ProcessMode::SeedDatabases {
+    if matches!(&process_mode, ProcessMode::SeedDatabases) {
         seed_embedded_databases(&config).await?;
         info!("sdkwork api gateway database seed completed");
+        return Ok(());
+    }
+    if matches!(
+        &process_mode,
+        ProcessMode::AccountCreate(_)
+            | ProcessMode::AccountSetPassword(_)
+            | ProcessMode::AccountStatus(_)
+    ) {
+        run_deployment_account_command(&config, &process_mode).await?;
         return Ok(());
     }
     let bind: SocketAddr = config
@@ -312,9 +337,14 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
+    let args: Vec<String> = args
+        .into_iter()
+        .map(|argument| argument.as_ref().to_owned())
+        .collect();
     let mut mode = ProcessMode::Serve;
-    for argument in args {
-        let argument = argument.as_ref();
+    let mut index = 0;
+    while index < args.len() {
+        let argument = args[index].as_str();
         if HELP_ARGS.contains(&argument) {
             return ProcessMode::Help;
         }
@@ -333,6 +363,24 @@ where
         if argument == SEED_DATABASES_ARG {
             mode = ProcessMode::SeedDatabases;
         }
+        if matches!(
+            argument,
+            ACCOUNT_CREATE_ARG | ACCOUNT_SET_PASSWORD_ARG | ACCOUNT_STATUS_ARG
+        ) {
+            let value = args
+                .get(index + 1)
+                .filter(|value| !value.starts_with("--"))
+                .cloned()
+                .unwrap_or_default();
+            mode = match argument {
+                ACCOUNT_CREATE_ARG => ProcessMode::AccountCreate(value),
+                ACCOUNT_SET_PASSWORD_ARG => ProcessMode::AccountSetPassword(value),
+                ACCOUNT_STATUS_ARG => ProcessMode::AccountStatus(value),
+                _ => unreachable!("matched deployment account option"),
+            };
+            index += 1;
+        }
+        index += 1;
     }
     mode
 }
@@ -353,10 +401,97 @@ fn print_help() {
            --seed-databases      Seed every discovered module (ledger-guarded,\n\
                                  selected locale/profile) and exit; run after\n\
                                  --migrate-databases\n\
+           --account-create <kind>\n\
+                                 Create a deployment account (admin, operator,\n\
+                                 manager) when it does not exist; the password\n\
+                                 comes from SDKWORK_DEPLOY_ACCOUNT_PASSWORD\n\
+           --account-set-password <kind>\n\
+                                 Reset an existing deployment account password\n\
+                                 (clears lockout) from the same environment\n\
+           --account-status <kind> Print redacted deployment account status\n\
            -h, --help            Print help without initializing the runtime\n\
            -V, --version         Print version without initializing the runtime",
         env!("CARGO_PKG_VERSION")
     );
+}
+
+fn deployment_account_password() -> anyhow::Result<String> {
+    std::env::var(DEPLOYMENT_ACCOUNT_PASSWORD_ENV)
+        .ok()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            anyhow!(
+                "{DEPLOYMENT_ACCOUNT_PASSWORD_ENV} is required for deployment account commands; \
+                 the password is never accepted as a command-line argument"
+            )
+        })
+}
+
+async fn run_deployment_account_command(
+    config: &GatewayRuntimeConfig,
+    process_mode: &ProcessMode,
+) -> anyhow::Result<()> {
+    #[cfg(feature = "foundation-appbase")]
+    {
+        let kind = match process_mode {
+            ProcessMode::AccountCreate(kind)
+            | ProcessMode::AccountSetPassword(kind)
+            | ProcessMode::AccountStatus(kind) => kind.as_str(),
+            _ => anyhow::bail!("not a deployment account command"),
+        };
+        if kind.trim().is_empty() {
+            anyhow::bail!(
+                "deployment account commands require an account kind \
+                 (admin, operator, manager)"
+            );
+        }
+        let Some(pool) = bootstrap_embedded_databases(config).await? else {
+            anyhow::bail!("deployment account commands require an enabled embedded IAM database");
+        };
+        let postgres = pool
+            .as_postgres()
+            .ok_or_else(|| anyhow!("deployment account commands require PostgreSQL"))?;
+        match process_mode {
+            ProcessMode::AccountCreate(_) => {
+                let password = deployment_account_password()?;
+                match ensure_postgres_deployment_account(postgres, kind, &password).await? {
+                    DeploymentAccountCreateOutcome::Created => {
+                        println!("deployment account '{kind}' created");
+                    }
+                    DeploymentAccountCreateOutcome::AlreadyExists => {
+                        println!(
+                            "deployment account '{kind}' already exists; its password was NOT changed"
+                        );
+                    }
+                }
+            }
+            ProcessMode::AccountSetPassword(_) => {
+                let password = deployment_account_password()?;
+                reset_postgres_deployment_account_password(postgres, kind, &password).await?;
+                println!("deployment account '{kind}' password reset and verified");
+            }
+            ProcessMode::AccountStatus(_) => {
+                let status = describe_postgres_deployment_account(postgres, kind).await?;
+                println!(
+                    "account={} username={} user_id={} has_password={}",
+                    status.kind,
+                    status.username,
+                    status.user_id.as_deref().unwrap_or("<missing>"),
+                    status.has_password
+                );
+            }
+            _ => anyhow::bail!("not a deployment account command"),
+        }
+        Ok(())
+    }
+    #[cfg(not(feature = "foundation-appbase"))]
+    {
+        let _ = (config, process_mode);
+        anyhow::bail!(
+            "deployment account commands require the foundation-appbase feature \
+             (embedded IAM bootstrap)"
+        )
+    }
 }
 
 fn install_process_crypto_provider() -> anyhow::Result<()> {
@@ -945,6 +1080,28 @@ mod tests {
         assert_eq!(
             process_mode_from_args([MIGRATE_DATABASES_ARG, "--help"]),
             ProcessMode::Help
+        );
+    }
+
+    #[test]
+    fn recognizes_deployment_account_commands_with_explicit_account_kind() {
+        assert_eq!(
+            process_mode_from_args([ACCOUNT_CREATE_ARG, "admin"]),
+            ProcessMode::AccountCreate("admin".to_owned())
+        );
+        assert_eq!(
+            process_mode_from_args([ACCOUNT_SET_PASSWORD_ARG, "operator"]),
+            ProcessMode::AccountSetPassword("operator".to_owned())
+        );
+        assert_eq!(
+            process_mode_from_args(["--config", "gateway.toml", ACCOUNT_STATUS_ARG, "operator"]),
+            ProcessMode::AccountStatus("operator".to_owned())
+        );
+        // A missing kind is surfaced as an error by the command, never silently
+        // defaulted to a privileged account.
+        assert_eq!(
+            process_mode_from_args([ACCOUNT_CREATE_ARG, "--config", "gateway.toml"]),
+            ProcessMode::AccountCreate(String::new())
         );
     }
 }

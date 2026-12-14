@@ -201,6 +201,34 @@ pnpm db:postgres:provision   # 宿主 PostgreSQL 角色/库/schema 供给（WSL 
 由 `--bootstrap-databases` 的 discovery 负责，`--migrate-databases` 完成 owner
 assembly 装配与校验，符合 `DATABASE_FRAMEWORK_SPEC.md` §4.1/§4.4 的分层。
 
+## 账户初始化与密码维护（IAM_APPLICATION_BOOTSTRAP_SPEC §6.2）
+
+已初始化 IAM schema 的部署可以直接用网关门禁二进制管理部署账户，不需要重新执行
+`--seed-databases`。密码只通过环境变量提供，绝不放进命令行参数、日志或文档：
+
+```bash
+export SDKWORK_DEPLOY_ACCOUNT_PASSWORD='<new-password>'
+# 账户不存在时创建规范用户、租户/组织成员和角色绑定；已存在则不改密码
+./bin/sdkwork-api-cloud-gateway --account-create admin
+./bin/sdkwork-api-cloud-gateway --account-create operator
+# 只修改已有账户的密码，清空 failed_attempts / locked_until，并回读校验 Argon2id
+./bin/sdkwork-api-cloud-gateway --account-set-password operator
+# 只输出脱敏状态（kind / username / user_id / 是否有口令凭据）
+./bin/sdkwork-api-cloud-gateway --account-status operator
+unset SDKWORK_DEPLOY_ACCOUNT_PASSWORD
+```
+
+当前规范账户类型为 `admin`、`operator`、`manager`。类型集中声明在
+`sdkwork-iam-bootstrap` 的 `deployment_account_descriptors`（用户名、显示名、成员关系、
+角色绑定 profile），未来新增账户类型只追加描述符与角色 profile，不复制 SQL 到网关或脚本。
+命令在部署配置连接的 PostgreSQL 上运行；远程部署可通过
+`ssh ubuntu@api.<domain>` 进入部署环境后执行。创建的 operator 口令写入本地域隔离 profile
+（`~/.sdkwork/iam-bootstrap/<domain>/production.json`），不会回显到终端。
+
+`--account-create` 是幂等的：已有口令凭据的账户会报告已存在并保持口令不变；轮换必须显式
+执行 `--account-set-password`。两者都会回读 PHC 口令哈希并用 IAM 的 Argon2id 参数验证，
+失败即不宣称成功。新账户类型加入后必须同步标准描述与测试。
+
 ## 验证命令
 
 ```bash

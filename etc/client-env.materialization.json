@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.client-env-materialization",
+  "application": "sdkwork-api-cloud-gateway",
+  "command": "pnpm workflow:materialize-client-env",
+  "deploymentConfig": "sdkwork.deployment.config.json",
+  "sourceIdentity": {
+    "deploymentProfileKeys": [
+      "SDKWORK_DEPLOYMENT_PROFILE",
+      "SDKWORK_API_CLOUD_GATEWAY_DEPLOYMENT_PROFILE"
+    ],
+    "environmentKeys": [
+      "SDKWORK_ENVIRONMENT",
+      "SDKWORK_API_CLOUD_GATEWAY_ENVIRONMENT"
+    ],
+    "profileIdKeys": [
+      "SDKWORK_PROFILE_ID",
+      "SDKWORK_API_CLOUD_GATEWAY_PROFILE_ID"
+    ]
+  },
+  "profiles": [
+    "standalone.development",
+    "cloud.development",
+    "standalone.test",
+    "cloud.test",
+    "standalone.staging",
+    "cloud.staging",
+    "standalone.production",
+    "cloud.production",
+    "standalone.demo",
+    "cloud.demo"
+  ],
+  "surfaces": [
+    {
+      "id": "sdkwork-api-cloud-gateway",
+      "root": ".",
+      "format": "none",
+      "runtimeTarget": "server",
+      "identityPrefixes": [
+        "SDKWORK_API_CLOUD_GATEWAY"
+      ],
+      "includePrefixes": [
+        "SDKWORK_API_CLOUD_GATEWAY_"
+      ],
+      "bindings": {}
+    }
+  ]
+}
