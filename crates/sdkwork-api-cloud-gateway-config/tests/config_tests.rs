@@ -545,7 +545,7 @@ fn production_cors_accepts_registered_console_host_pattern() {
     // a deployment can never widen the rule by accident.
     assert_eq!(
         hosts.base_domains.len(),
-        16,
+        17,
         "registered base domain registry"
     );
     assert!(hosts
@@ -1203,7 +1203,7 @@ fn production_profile_ships_enforceable_operational_rules() {
         .expect("production profile declares the console host pattern");
     assert_eq!(hosts.environment_suffix, "");
     assert_eq!(hosts.schemes, vec!["https".to_owned()]);
-    assert!(hosts.base_domains.len() == 16);
+    assert!(hosts.base_domains.len() == 17);
     // The API plane host and the bundled webserver consoles must be registered:
     // they are page origins in production, not just API hosts.
     for label in ["api", "server", "server-admin", "server-app", "im"] {

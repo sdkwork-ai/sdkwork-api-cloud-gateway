@@ -48,6 +48,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
  */
 export const BASE_DOMAINS = Object.freeze([
   'sdkwork.com',
+  'aidaxuesheng.com',
   'birdcoder.com',
   'dtupay.com',
   'noaper.com',
@@ -245,6 +246,7 @@ export const CONSOLE_HOST_BASE_DOMAINS_ENV_KEY = 'SDKWORK_CORS_CONSOLE_HOST_BASE
  */
 export const SUBDOMAIN_TRUSTED_BASE_DOMAINS = Object.freeze([
   'sdkwork.com',
+  'aidaxuesheng.com',
   'birdcoder.com',
   'sdkwork.cn',
   'birdcoder.cn',
