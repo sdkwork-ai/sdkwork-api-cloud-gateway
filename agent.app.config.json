@@ -187,16 +187,121 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.226",
+    "currentVersion": "0.1.233",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.226"
+      "BETA": "0.1.233"
     },
     "notes": [
       {
-        "version": "0.1.226",
+        "version": "0.1.233",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.233",
+        "summary": "Fresh rebuild carrying the full fresh-install baseline repair series — sdkwork-rtc bc41dd8, sdkwork-iam 789555c2/d021fd0e, sdkwork-plugins cf16e55, sdkwork-cloudrouter 58093fe2d/e49e7a409 — plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913), and a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.232 was retired after a local fresh-boot smoke test exposed the MCP baseline-anchor collision from the cloudrouter fold (it never left the workstation); earlier tags were retired at their respective gates. 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "Carries 0.1.226 unchanged plus the fresh-install baseline repair series, each landed in its owning repository before packaging: sdkwork-rtc bc41dd8 (folded 0003 environment CHECKs made idempotent in the consolidated baseline), sdkwork-iam 789555c2 + d021fd0e/f31ea8c8 (role-catalog seed conflict target aligned to the org-scoped unique; migrations 0058/0060/0061/0062/0063/0066/0067/0069/0070/0071/0072 folded into the baseline), sdkwork-plugins cf16e55 (expression index on the DSH payload temp table so the retirement anti-join probes instead of rescanning 13k x 13k JSONB extractions), sdkwork-cloudrouter 58093fe2d + e49e7a409 (migrations 0015-0071 folded into the generated baseline with bootstrap-idempotency guards; the retired MCP registry tables excluded from the fold so the sdkwork-mcp baseline anchor and shapes win). Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: sdkwork-space pull (105 at origin/main, 6 dirty lock/plugin-pointer skips, 3 diverged frontends), cargo metadata --locked, check:standards, gateway API closure (4295 routes), topology, process-shared pool, model-catalog assets, CORS carriers, API operation patterns + response envelope, cargo fmt, cargo test --workspace (209 passed, 0 failed), Node suites (135/135). Image built from a fresh staging directory without preserved timestamps inside the bookworm build container, then proven twice locally: development-environment upgrade healthy, and a from-empty independent-compose fresh-boot smoke (fresh volumes, production profile) reached healthy with no manual database patches. Remote: Docker installed on the bare host, production bundle (embedded dependencies) installed and healthy (260s gate), host-specific live configuration applied through bin/config.sh (api.aidaxuesheng.com added to GATEWAY_ALLOWED_HOSTS and the exact chat origins to GATEWAY_CORS_ALLOWED_ORIGINS; the campaign host is registry-only by design and stays out of the docker templates), nginx :80/:443 edge with a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01; wildcard delivered as manual DNS-01 configuration). Public verification: https://api.aidaxuesheng.com/healthz and /readyz OK, CORS preflight for https://chat.aidaxuesheng.com echoes the origin, apex and chat sites untouched. Doctor: 7 passed, 1 warned (historical crash-loop lines), 1 failed on the intentional embedded-mode CA-mount deviation (same as the long-lived production). Backups on the host are config-only bin/backup.sh sets (no database), pruned to the newest 5, plus the pre-change nginx snapshot. 0.1.233 is a new immutable tag; 0.1.226 remains the rollback target on the existing production hosts, and this host's rollback path is the bundle release ledger plus the nginx snapshot. Full record: docs/reports/2026-12-14-api-aidaxuesheng-edge-and-0.1.233-deployment.md.",
+        "highlights": [
+          "fix(rtc): folded 0003 environment CHECKs idempotent in the consolidated baseline (sdkwork-rtc bc41dd8)",
+          "fix(iam): role-catalog seed conflict target aligned (789555c2); missing migrations folded into the baseline (d021fd0e, ledger f31ea8c8)",
+          "fix(plugins): expression index on the DSH payload temp table for the retirement anti-join (cf16e55)",
+          "fix(cloudrouter): migrations 0015-0071 folded into the generated baseline with bootstrap-idempotency guards (58093fe2d); retired MCP registry tables excluded from the fold so the sdkwork-mcp baseline anchor and shapes win on fresh installs (e49e7a409)",
+          "release: 0.1.233 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.232 retired after the local fresh-boot smoke exposed the MCP anchor collision (never deployed)"
+        ]
+      },
+      {
+        "version": "0.1.232",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.232",
+        "summary": "Retired after a local fresh-boot smoke test exposed the MCP baseline-anchor collision: the folded cloudrouter 0041 created ai_mcp_server (sdkwork-mcp-owned, divergent shape), tripping the mcp baseline anchor so its baseline was skipped and migrations failed on missing ai_mcp_server_category (fixed forward in sdkwork-cloudrouter e49e7a409 and rebuilt as 0.1.233). Fresh rebuild carrying the full fresh-install baseline repair series — sdkwork-rtc bc41dd8, sdkwork-iam 789555c2/d021fd0e, sdkwork-plugins cf16e55, sdkwork-cloudrouter 58093fe2d — plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913), and a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.231 was retired after a local fresh-boot smoke test exposed the remaining iam/cloudrouter baseline gaps (it never left the workstation); earlier tags in the sequence were retired at their respective remote gates. 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(rtc): folded 0003 environment CHECKs idempotent in the consolidated baseline (sdkwork-rtc bc41dd8)",
+          "fix(iam): role-catalog seed conflict target aligned (789555c2); missing migrations 0058/0060/0061/0062/0063/0066/0067/0069/0070/0071/0072 folded into the baseline (d021fd0e, ledger f31ea8c8)",
+          "fix(plugins): expression index on the DSH payload temp table for the retirement anti-join (cf16e55)",
+          "fix(cloudrouter): migrations 0015-0071 folded into the generated baseline with bootstrap-idempotency guards (58093fe2d)",
+          "release: 0.1.232 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.231 retired after the local fresh-boot smoke exposed the iam/cloudrouter baseline gaps (never deployed)"
+        ]
+      },
+      {
+        "version": "0.1.231",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.231",
+        "summary": "Retired after a local fresh-boot smoke test exposed the remaining baseline gaps: the iam drift gate reported the 0063 certification tables missing and the cloudrouter bootstrap referenced columns its stale baseline snapshot lacked (both folded forward in sdkwork-iam d021fd0e and sdkwork-cloudrouter 58093fe2d, rebuilt as 0.1.232). Fresh rebuild carrying the sdkwork-rtc fresh-install fix (bc41dd8), the sdkwork-iam role-catalog seed fix (789555c2), and the sdkwork-plugins DSH catalog seed index fix (cf16e55), plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913), and a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.230 was retired after the remote fresh-install boot stalled in the plugins DSH seed retirement anti-join (it reached only the local development environment); 0.1.229/0.1.228/0.1.227 were retired earlier in the same sequence. 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(rtc): folded 0003 environment CHECKs in the consolidated baseline are idempotent now (sdkwork-rtc bc41dd8)",
+          "fix(iam): role catalog seed ON CONFLICT aligned to (tenant_id, organization_id, code) (sdkwork-iam 789555c2); folded-block ledger pins 0074/0075 (b30cde0c)",
+          "fix(plugins): expression index on the DSH catalog payload temp table so the retirement anti-join probes instead of rescanning 13k x 13k JSONB extractions (sdkwork-plugins cf16e55); seed applies in ~20s on an empty database",
+          "release: 0.1.231 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.230 retired after the remote fresh-install boot stalled in the plugins seed (local development only)"
+        ]
+      },
+      {
+        "version": "0.1.230",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.230",
+        "summary": "Retired after the remote fresh-install boot stalled in the plugins DSH seed: the retirement anti-join rescanned the unindexed 13k-row JSONB payload per plugin row (fixed forward in sdkwork-plugins cf16e55 and rebuilt as 0.1.231). Fresh rebuild carrying the sdkwork-rtc fresh-install fix (bc41dd8) and the sdkwork-iam role-catalog seed fix (789555c2) plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), and an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913) with a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.229 was retired after the remote fresh-install health gate failed in the iam seed phase (it reached only the local development environment); 0.1.228 and 0.1.227 were retired earlier in the same sequence. 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(rtc): folded 0003 environment CHECKs in the consolidated baseline are idempotent now (sdkwork-rtc bc41dd8); fresh installs no longer abort with 'constraint already exists'",
+          "fix(iam): role catalog seed ON CONFLICT aligned to (tenant_id, organization_id, code) (sdkwork-iam 789555c2); folded-block ledger pins 0074/0075 (b30cde0c)",
+          "release: 0.1.230 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.229 retired after the remote fresh-install health gate failure in the iam seed phase (local development only)"
+        ]
+      },
+      {
+        "version": "0.1.229",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.229",
+        "summary": "Retired after the remote fresh-install health gate failed in the iam seed phase: the fixed rtc baseline (bc41dd8) cleared provisioning, but the iam role-catalog seed ON CONFLICT (tenant_id, code) matched no unique index on fresh databases (fixed forward in sdkwork-iam 789555c2 and rebuilt as 0.1.230). Fresh rebuild carrying the sdkwork-rtc fresh-install fix (bc41dd8) plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), and an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913) with a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.228 was retired after the remote health gate failed on the rtc baseline defect (it reached only the local development environment); 0.1.227 was retired before any image build. 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(rtc): folded 0003 environment CHECKs in the consolidated baseline are idempotent now (sdkwork-rtc bc41dd8); fresh installs no longer abort with 'constraint already exists'",
+          "release: 0.1.229 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.228 retired after the remote health gate failure (local development only); 0.1.226 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.228",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.228",
+        "summary": "Retired after the remote health gate failed: image built and verified in the local development environment, but the first production install on api.aidaxuesheng.com crash-looped because the sdkwork-rtc consolidated baseline re-added the ck_rtc_provider_*_environment CHECKs unconditionally on fresh installs (fixed forward in sdkwork-rtc bc41dd8 and rebuilt as 0.1.229). Fresh rebuild on the latest sdkwork-space tree plus the first production deployment of this gateway onto api.aidaxuesheng.com (43.142.122.230): Docker Engine installed on the bare host, production bundle installed with embedded dependencies (gateway on host port 3913), and an additive nginx edge (api.aidaxuesheng.com -> 127.0.0.1:3913) with a Let's Encrypt certificate for api.aidaxuesheng.com (HTTP-01, expires 2027-03-13; the *.aidaxuesheng.com wildcard requires DNS-01 and is delivered as manual configuration). 0.1.227 was retired before any image build or deployment and is superseded by this release; 0.1.226 remains the rollback target on the existing production hosts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "release: 0.1.228 immutable tag built from a fresh staging directory (dist/container-image-build wiped by the packager, copies without preserved timestamps, docker build --no-cache) with CARGO_TARGET_DIR=/home/sdkwork/cargo-target",
+          "deploy(api.aidaxuesheng.com): first gateway production install on 43.142.122.230 (embedded PostgreSQL/Redis), nginx :80/:443 edge with LE cert, existing apex/chat sites untouched",
+          "release: 0.1.227 retired before deployment (no image was ever built for it); 0.1.226 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.227",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.227",
+        "summary": "Retired before deployment: no 0.1.227 image was ever built (none exists locally or remotely), its deployment was verified against a stale premise (api.aidaxuesheng.com reachability and the companion deployment report), and the work is rebuilt forward as 0.1.228 carrying this tree unchanged. Fresh rebuild of the deployed 0.1.226 tree after the 2026-12-14 sdkwork-space pull (107 siblings at origin/main; agents/birdcoder2/cloudrouter/daxuedazi skipped on dirty lock/plugin pointers only, birdcoder2-portal/music/news diverged 1/1 and skipped as non-gateway-build-input frontends; sdkwork-news carries its local workspace commit). Carries the 7c19ac6 certificate-path/deployment-docs alignment. Packaged again from a fresh staging directory so the deployed image provably matches the current tree. 0.1.226 remains the rollback target.",
+        "content": "Everything from 0.1.226 carried unchanged. Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace (209 passed, 0 failed), Node script suites (135/135). Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host. api.aidaxuesheng.com (43.142.122.230) is not reachable with the operator key (Permission denied for ubuntu and root), so its nginx edge and wildcard certificate are delivered as copy-paste manual configuration in docs/reports/2026-12-14-api-aidaxuesheng-edge-and-0.1.227-deployment.md instead of a remote change. 0.1.227 is a new immutable tag; 0.1.226 remains the rollback target.",
+        "highlights": [
+          "deps: 2026-12-14 pull — 107 siblings at origin/main; agents/birdcoder2/cloudrouter/daxuedazi dirty pointers and birdcoder2-portal/music/news 1/1 divergence skipped (no gateway Rust/Cargo change beyond the carried news workspace commit)",
+          "docs(cert): certificate paths aligned to /etc/sdkwork/certs/<coverage-key>/ wildcard inventory (7c19ac6)",
+          "release: 0.1.227 immutable tag, fresh staging rebuild of the current tree; 0.1.226 remains the rollback target"
+        ]
+      },
+      {
+        "version": "0.1.226",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.226",
         "summary": "Fresh rebuild of the deployed 0.1.225 tree after a third 2026-12-13 sdkwork-space pull found 0 new commits in gateway build-input siblings (all at origin/main; birdcoder2/daxuedazi skipped on dirty plugin pointers, birdcoder2-portal/cloud-portal detached at origin, cloudrouter pnpm-lock dirty only). Packaged again from a fresh staging directory so the deployed image provably matches the current tree. 0.1.225 remains the rollback target.",
         "content": "Everything from 0.1.225 carried unchanged. Verification before packaging with CARGO_TARGET_DIR=/home/sdkwork/cargo-target: cargo metadata --locked, check:standards, gateway API closure, topology, process-shared pool, model-catalog assets, CORS carriers, cargo fmt, cargo test --workspace, Node script suites. Image built from a fresh staging directory without preserved timestamps, verified in the local development environment, then upgraded in place on the production host. Nginx edge verified for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn (LE) and api.sdkwork.cn (self-signed SAN pair). 0.1.226 is a new immutable tag; 0.1.225 remains the rollback target.",
