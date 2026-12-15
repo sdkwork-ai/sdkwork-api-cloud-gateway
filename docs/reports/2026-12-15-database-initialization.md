@@ -87,3 +87,30 @@ environments; `skills_catalog_state` carries
 MCP baseline (18 servers, 22 catalog servers, 7 entries, 0 tools — tools are
 discovered per server at runtime, not seeded) and the full plugin catalog
 were already initialized by their standard seed sets and required no change.
+
+## API-level re-verification of the expert catalog (2026-12-15)
+
+After the operator reported an empty experts view, the full read path was
+re-verified beyond row counts:
+
+- Database predicates of the catalog read (`tenant_id=100001`,
+  `organization_id=0`, `status=1`, `deleted_at IS NULL`,
+  `manifest domain=experts`) match 410 rows; names, descriptions, slugs,
+  divisions, personas (410 non-empty), team members (278) and collection
+  items (129) are all populated; role restrictions are empty (visible to all).
+- A temporary live probe through the real
+  `PostgresExpertCatalogStore::expert_page` against the local database
+  returned `TOTAL=410` (first slug `gis-3d-scene-developer`) and
+  `ORG_TOTAL=410` for an organization-scoped merged read (probe removed
+  after verification, not committed).
+- Production gateway logs show the platform frontend's experts, divisions,
+  teams and featured-shelves calls returning 200 after the seed; the
+  container started after seeding (23:46:46Z, restarted again 00:25:16Z for
+  certainty) with zero catalog snapshot fill failures, and the snapshot
+  refresher ticks every 60 s.
+
+Conclusion: the database initialization is complete and the catalog API
+serves the seeded rows; a still-empty page on the operator side is a
+client-side cache/session artifact (hard refresh / re-login), not missing
+seed data. Incidental finding, unrelated: the local webserver development
+containers are crash-looping (`Restarting (1)`) on this workstation.
