@@ -196,11 +196,16 @@ sdkwork_skills_catalog_bundle() {
 
 sdkwork_image_build() {
   local ref="$1" tag="$2"
+  if [[ "${SDKWORK_BIN_DRY_RUN:-0}" == "1" ]]; then
+    sdkwork_log "dry-run: pnpm build:container --tag ${ref}"
+    return 0
+  fi
   sdkwork_skills_catalog_bundle
+  local build_args=(build:container --tag "${ref}" --deployment-profile standalone --version "${tag}")
   # The gateway container build takes the FULL image reference as --tag: its
   # own default ('sdkwork-api-cloud-gateway:local') carries no registry, so the
   # canonical ref is passed explicitly to satisfy DOCKER_SPEC.md §2.1.
-  sdkwork_local_run pnpm build:container --tag "${ref}"
+  sdkwork_local_run pnpm "${build_args[@]}"
 }
 
 # ----------------------------------------------------------------------------

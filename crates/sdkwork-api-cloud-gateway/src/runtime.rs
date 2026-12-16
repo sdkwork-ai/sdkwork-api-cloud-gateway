@@ -187,13 +187,14 @@ impl GatewayRuntime {
         validate_preflight(&config, &HashMap::new(), true)?;
         let cors =
             cors_dynamic::GatewayCorsPolicy::new(web_framework::gateway_cors_policy(&config));
-        Ok(Self {
+        let runtime = Self {
             config,
             registry,
             embedded_routers: HashMap::new(),
             composed_router: Some(composed_router),
             cors,
-        })
+        };
+        Ok(runtime)
     }
 
     /// Replaces the CORS policy snapshot (static floor + admin-managed overlay)
@@ -542,7 +543,17 @@ async fn build_embedded_router(
     // Cloud Router relay budget, shorter than the edge read timeout).
     let framework =
         framework.request_timeout(std::time::Duration::from_secs(config.request.timeout_secs));
+    #[cfg(feature = "foundation-deployments")]
+    let public = sdkwork_api_deployments_assembly::public_domain_verification_file_router_with_pool(
+        pool.clone(),
+    ).await.map_err(|message| GatewayRuntimeError::EmbeddedRouterBuild {
+        service_id: "sdkwork-deployments".to_owned(), message,
+    })?;
+    #[cfg(feature = "foundation-deployments")]
+    let hosted = composed.with_anonymous_routes(framework, public);
+    #[cfg(not(feature = "foundation-deployments"))]
     let hosted = composed.into_hosted(framework);
+
     let bridge_config = config.clone();
     let router = GatewayRuntime::with_registry_and_composed_router(config, registry, hosted.router)
         .map(|runtime| {
@@ -557,6 +568,7 @@ async fn build_embedded_router(
     // while the framework profile it was composed into reads `X-API-Key`; the
     // bridge presents the published header canonically for those prefixes only.
     let router = crate::web_framework::attach_vendor_credential_bridge(&bridge_config, router);
+    let router = router.merge(hosted.anonymous_router);
     Ok((router, dependency_bootstrap.runtime))
 }
 
