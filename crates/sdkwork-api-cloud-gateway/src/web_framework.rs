@@ -1,7 +1,7 @@
 //! SDKWork web-framework integration for the embedded platform gateway.
 
-use axum::Router;
 use axum::response::IntoResponse as _;
+use axum::Router;
 use sdkwork_api_cloud_gateway_config::GatewayRuntimeConfig;
 use sdkwork_web_axum::with_server_request_identity;
 use sdkwork_web_core::CorsPolicy;

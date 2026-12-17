@@ -544,11 +544,15 @@ async fn build_embedded_router(
     let framework =
         framework.request_timeout(std::time::Duration::from_secs(config.request.timeout_secs));
     #[cfg(feature = "foundation-deployments")]
-    let public = sdkwork_api_deployments_assembly::public_domain_verification_file_router_with_pool(
-        pool.clone(),
-    ).await.map_err(|message| GatewayRuntimeError::EmbeddedRouterBuild {
-        service_id: "sdkwork-deployments".to_owned(), message,
-    })?;
+    let public =
+        sdkwork_api_deployments_assembly::public_domain_verification_file_router_with_pool(
+            pool.clone(),
+        )
+        .await
+        .map_err(|message| GatewayRuntimeError::EmbeddedRouterBuild {
+            service_id: "sdkwork-deployments".to_owned(),
+            message,
+        })?;
     #[cfg(feature = "foundation-deployments")]
     let hosted = composed.with_anonymous_routes(framework, public);
     #[cfg(not(feature = "foundation-deployments"))]

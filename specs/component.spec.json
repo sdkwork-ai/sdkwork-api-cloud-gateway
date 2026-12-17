@@ -742,7 +742,7 @@
     },
     {
       "surface": "app",
-      "prefix": "/app/v3/api/system/site",
+      "prefix": "/app/v3/api/system/app",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-app-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -2627,7 +2627,7 @@
         "/app/v3/api/partner_center",
         "/app/v3/api/partner_join",
         "/app/v3/api/runtime",
-        "/app/v3/api/system/site"
+        "/app/v3/api/system/app"
       ],
       "coverage": "sdkwork-cloudrouter-app-api-embedded-assembly-routes",
       "runtimeModes": [

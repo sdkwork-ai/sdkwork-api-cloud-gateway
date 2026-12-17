@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.237",
+    "currentVersion": "0.1.238",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.237"
+      "BETA": "0.1.238"
     },
     "notes": [
       {
-        "version": "0.1.237",
+        "version": "0.1.238",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.238",
+        "summary": "修复网关 Rust 集成：重建后的网关路由清单包含 IAM 新增的 role_templates、department_templates、application_sso_login_policies 与企业订阅路由，消除 /backend/v3/api/iam/{id} 的 40401 route-not-in-manifest；同步声明 cloudrouter 新增的 /app/v3/api/system/app 依赖表面，恢复完整网关 API 闭包。0.1.237 remains the rollback target.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): declare the cloudrouter /app/v3/api/system/app dependency surface and retire the removed /app/v3/api/system/site prefix (4321-route closure)",
+          "fix(gateway): rebuild carries sdkwork-iam role_templates, department_templates, application_sso_login_policies and enterprise order routes into the runtime route manifest",
+          "chore(release): bump gateway to 0.1.238 ahead of the manual IAM-integration rebuild"
+        ]
+      },
+      {
+        "version": "0.1.237",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.237",
         "summary": "Coupon redemption release: stable 611xx coupon error codes with actionable ProblemDetail output; organization ownership decoupled from redemption scope with GLOBAL, SPECIFIED_ORGANIZATIONS, CURRENT_ORGANIZATION, and optional city allow-lists; creator-dependent defaults (tenant-level/system super admin GLOBAL, organization user CURRENT_ORGANIZATION); order snapshot and client UX carry cityCode. 0.1.236 remains the rollback target on api.aidaxuesheng.com.",
         "content": "PENDING-VERIFICATION",
