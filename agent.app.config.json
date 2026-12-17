@@ -198,11 +198,12 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.238",
-        "summary": "修复网关 Rust 集成：重建后的网关路由清单包含 IAM 新增的 role_templates、department_templates、application_sso_login_policies 与企业订阅路由，消除 /backend/v3/api/iam/{id} 的 40401 route-not-in-manifest；同步声明 cloudrouter 新增的 /app/v3/api/system/app 依赖表面，恢复完整网关 API 闭包。0.1.237 remains the rollback target.",
+        "summary": "修复网关 Rust 集成：重建后的网关路由清单包含 IAM 新增的 role_templates、department_templates、application_sso_login_policies 与企业订阅路由，以及 skills 新增的 POST /backend/v3/api/skill_packages/upload_archive 归档上传路由，消除 /backend/v3/api/iam/{id} 与 /backend/v3/api/{id}/upload_archive 的 40401 route-not-in-manifest；同步声明 cloudrouter 新增的 /app/v3/api/system/app 依赖表面，恢复完整网关 API 闭包。0.1.237 remains the rollback target.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "fix(gateway): declare the cloudrouter /app/v3/api/system/app dependency surface and retire the removed /app/v3/api/system/site prefix (4321-route closure)",
           "fix(gateway): rebuild carries sdkwork-iam role_templates, department_templates, application_sso_login_policies and enterprise order routes into the runtime route manifest",
+          "fix(gateway): rebuild carries the sdkwork-skills POST /backend/v3/api/skill_packages/upload_archive backend route into the runtime route manifest",
           "chore(release): bump gateway to 0.1.238 ahead of the manual IAM-integration rebuild"
         ]
       },
