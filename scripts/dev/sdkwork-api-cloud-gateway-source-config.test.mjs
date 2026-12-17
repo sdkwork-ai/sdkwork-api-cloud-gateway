@@ -36,7 +36,7 @@ test('cloud development selects only an explicit remote gateway', () => {
   assert.equal(profile.runtimeConfig, undefined);
   assert.equal(
     profile.env.SDKWORK_API_CLOUD_GATEWAY_PUBLIC_HTTP_URL,
-    'https://api-dev.sdkwork.com',
+    'https://api-dev.aidaxuesheng.com',
   );
 });
 

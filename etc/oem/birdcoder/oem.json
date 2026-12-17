@@ -32,7 +32,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "birdcoder.com"
+        "api-dev.birdcoder.com"
       ]
     },
     "test": {
@@ -42,7 +42,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "birdcoder.com"
+        "api-test.birdcoder.com"
       ]
     },
     "staging": {
@@ -52,7 +52,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "birdcoder.com"
+        "api-staging.birdcoder.com"
       ]
     },
     "demo": {
@@ -62,7 +62,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "birdcoder.com"
+        "api-demo.birdcoder.com"
       ]
     },
     "production": {
@@ -72,7 +72,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "birdcoder.com"
+        "api.birdcoder.com"
       ]
     }
   },

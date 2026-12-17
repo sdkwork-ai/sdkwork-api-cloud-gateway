@@ -29,7 +29,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "aidaxuesheng.com"
+        "api-dev.aidaxuesheng.com"
       ]
     },
     "test": {
@@ -39,7 +39,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "aidaxuesheng.com"
+        "api-test.aidaxuesheng.com"
       ]
     },
     "staging": {
@@ -49,7 +49,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "aidaxuesheng.com"
+        "api-staging.aidaxuesheng.com"
       ]
     },
     "demo": {
@@ -59,7 +59,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "aidaxuesheng.com"
+        "api-demo.aidaxuesheng.com"
       ]
     },
     "production": {
@@ -69,7 +69,7 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "aidaxuesheng.com"
+        "api.aidaxuesheng.com"
       ]
     }
   },

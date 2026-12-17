@@ -954,7 +954,7 @@ fn im_and_cloudrouter_use_their_api_assemblies() {
         "/app/v3/api/notification",
         "/app/v3/api/partner_join",
         "/app/v3/api/runtime",
-        "/app/v3/api/system/site",
+        "/app/v3/api/system/app",
         "/backend/v3/api/ai",
         "/backend/v3/api/billing",
         "/backend/v3/api/payments",

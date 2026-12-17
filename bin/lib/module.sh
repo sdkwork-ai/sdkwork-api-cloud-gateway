@@ -197,7 +197,7 @@ sdkwork_skills_catalog_bundle() {
 sdkwork_image_build() {
   local ref="$1" tag="$2"
   if [[ "${SDKWORK_BIN_DRY_RUN:-0}" == "1" ]]; then
-    sdkwork_log "dry-run: pnpm build:container --tag ${ref}"
+    sdkwork_log "dry-run: pnpm build:container --tag \"${ref}\""
     return 0
   fi
   sdkwork_skills_catalog_bundle

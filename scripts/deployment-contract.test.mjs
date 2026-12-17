@@ -462,7 +462,7 @@ test('packaged binary help and version bypass runtime initialization', () => {
   assert.match(listenerMain, /ProcessMode::Help\s*=>\s*\{[\s\S]*return Ok\(\(\)\)/u);
   assert.match(listenerMain, /ProcessMode::Version\s*=>\s*\{[\s\S]*return Ok\(\(\)\)/u);
   assert.ok(
-    listenerMain.indexOf('match process_mode')
+    listenerMain.indexOf('match &process_mode')
       < listenerMain.indexOf('install_process_crypto_provider()?'),
     'help/version dispatch must happen before process runtime initialization',
   );
@@ -927,7 +927,7 @@ test('install bundle supports external (default) and embedded dependency modes',
   const moduleWiring = readFileSync(path.join(appRoot, 'bin', 'lib', 'module.sh'), 'utf8');
   assert.doesNotMatch(moduleWiring, /sdkwork_module_install_bundle_dir/u);
   assert.doesNotMatch(moduleWiring, /scripts\/docker\/bundle/u);
-  assert.match(moduleWiring, /pnpm build:container --tag "\$\{ref\}"/u);
+  assert.match(moduleWiring, /build:container --tag "\$\{ref\}"/u);
   assert.match(moduleWiring, /sdkwork_module_health_port/u);
   for (const envPort of ['3910', '3911', '3912', '3913', '3914']) {
     assert.match(moduleWiring, new RegExp(envPort, 'u'));

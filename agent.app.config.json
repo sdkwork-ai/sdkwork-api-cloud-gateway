@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.237",
+    "currentVersion": "0.1.238",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.237"
+      "BETA": "0.1.238"
     },
     "notes": [
       {
-        "version": "0.1.237",
+        "version": "0.1.238",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.238",
+        "summary": "Fresh rebuild on the 2026-12-17 sdkwork-space pull (108 repositories at origin/main, 0 updated; sdkwork-birdcoder2 behind on dirty frontend pointers, sdkwork-birdcoder2-portal/sdkwork-music diverged frontends and sdkwork-catalog/sdkwork-documents dirty generated SDK trees skipped without force merges — every gateway build input verified at origin/main). Carries 0.1.237 (coupon redemption scope, never built or deployed) plus the deployments public verification file router (95beb57), the cloudrouter system/app/runtime surface alignment (gateway closure 4321 routes), and production deployment behind the api.birdcoder.com / api.sdkwork.com / api.birdcoder.cn / api.sdkwork.cn nginx edge on api.birdcoder.com. 0.1.226 remains the rollback target on that host; 0.1.237 was superseded before any image build.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: 2026-12-17 pull — 108 repositories at origin/main (0 updated); birdcoder2 dirty frontend pointers, birdcoder2-portal/music diverged frontends and catalog/documents dirty generated trees skipped without force merges; every gateway build input at origin/main",
+          "feat(gateway): deployments public domain verification file router mounted in the container runtime (95beb57)",
+          "fix(api-closure): cloudrouter site-settings route renamed /app/v3/api/system/site -> /app/v3/api/system/app (GET runtime); gateway apiSurfaces + apiPrefixes aligned, closure 4321 routes",
+          "feat(account): 0.1.237 coupon redemption scope carried unchanged (stable 611xx codes, GLOBAL / SPECIFIED_ORGANIZATIONS / CURRENT_ORGANIZATION redemption scope, creator-dependent defaults, cityCode propagation)",
+          "release: 0.1.238 immutable tag built from a fresh staging directory without preserved timestamps with CARGO_TARGET_DIR=/home/birdcoder.com/cargo-target",
+          "deploy(api.birdcoder.com): in-place production upgrade behind the existing nginx edge for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn and api.sdkwork.cn; 0.1.226 retained as rollback target"
+        ]
+      },
+      {
+        "version": "0.1.237",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.237",
         "summary": "Coupon redemption release: stable 611xx coupon error codes with actionable ProblemDetail output; organization ownership decoupled from redemption scope with GLOBAL, SPECIFIED_ORGANIZATIONS, CURRENT_ORGANIZATION, and optional city allow-lists; creator-dependent defaults (tenant-level/system super admin GLOBAL, organization user CURRENT_ORGANIZATION); order snapshot and client UX carry cityCode. 0.1.236 remains the rollback target on api.aidaxuesheng.com.",
         "content": "PENDING-VERIFICATION",
