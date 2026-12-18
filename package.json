@@ -3,7 +3,7 @@
   "name": "sdkwork-api-cloud-gateway",
   "private": true,
   "version": "0.1.158",
-  "packageManager": "pnpm@10.33.0",
+  "packageManager": "pnpm@12.29.0",
   "dependencies": {
     "yaml": "^2.8.0"
   },
@@ -79,12 +79,6 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
-    }
-  },
-  "pnpm": {
-    "overrides": {
-      "react": "19.3.1",
-      "react-dom": "19.3.1"
     }
   }
 }
