@@ -3355,6 +3355,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "im-cloud-service"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "native-tls",
+ "postgres",
+ "postgres-native-tls",
+ "r2d2",
+ "r2d2_postgres",
+ "sdkwork-im-database-pool",
+ "sdkwork-utils-rust",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "im-domain-core"
 version = "0.1.0"
 dependencies = [
@@ -7904,6 +7922,7 @@ dependencies = [
  "im-adapters-postgres-journal",
  "im-adapters-social-postgres",
  "im-app-context",
+ "im-cloud-service",
  "im-domain-core",
  "im-platform-contracts",
  "im-time",
@@ -7953,6 +7972,8 @@ dependencies = [
  "sdkwork-routes-im-automation-app-api",
  "sdkwork-routes-im-calls-open-api",
  "sdkwork-routes-im-chat-open-api",
+ "sdkwork-routes-im-cloud-backend-api",
+ "sdkwork-routes-im-cloud-open-api",
  "sdkwork-routes-im-governance-backend-api",
  "sdkwork-routes-im-knowledgebase-app-api",
  "sdkwork-routes-im-media-app-api",
@@ -12652,6 +12673,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-knowledgebase-engine-aliyun"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "reqwest 0.13.1",
+ "sdkwork-intelligence-knowledgebase-service",
+ "sdkwork-knowledgebase-contract",
+ "sdkwork-knowledgebase-provider-runtime",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "sdkwork-knowledgebase-engine-anythingllm"
 version = "0.1.0"
 dependencies = [
@@ -12730,6 +12766,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-knowledgebase-engine-huaweicloud"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "reqwest 0.13.1",
+ "sdkwork-intelligence-knowledgebase-service",
+ "sdkwork-knowledgebase-contract",
+ "sdkwork-knowledgebase-provider-runtime",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "sdkwork-knowledgebase-engine-onyx"
 version = "0.1.0"
 dependencies = [
@@ -12778,6 +12829,40 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-knowledgebase-engine-ragflow"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "reqwest 0.13.1",
+ "sdkwork-intelligence-knowledgebase-service",
+ "sdkwork-knowledgebase-contract",
+ "sdkwork-knowledgebase-provider-runtime",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "sdkwork-knowledgebase-engine-tencentcloud"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "hex",
+ "hmac 0.13.0",
+ "reqwest 0.13.1",
+ "sdkwork-intelligence-knowledgebase-service",
+ "sdkwork-knowledgebase-contract",
+ "sdkwork-knowledgebase-provider-runtime",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "time",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "sdkwork-knowledgebase-engine-volcengine"
 version = "0.1.0"
 dependencies = [
  "async-trait",
@@ -15723,6 +15808,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-routes-im-cloud-backend-api"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "im-app-context",
+ "im-cloud-service",
+ "sdkwork-im-web-bootstrap",
+ "sdkwork-routes-web-framework-backend-api",
+ "sdkwork-web-contract",
+ "sdkwork-web-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-routes-im-cloud-open-api"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum 0.8.9",
+ "im-cloud-service",
+ "sdkwork-im-web-bootstrap",
+ "sdkwork-routes-web-framework-backend-api",
+ "sdkwork-web-contract",
+ "sdkwork-web-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "sdkwork-routes-im-governance-backend-api"
 version = "0.1.0"
 dependencies = [
@@ -15993,15 +16110,19 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-document-extraction",
  "sdkwork-knowledgebase-drive",
+ "sdkwork-knowledgebase-engine-aliyun",
  "sdkwork-knowledgebase-engine-anythingllm",
  "sdkwork-knowledgebase-engine-chroma",
  "sdkwork-knowledgebase-engine-dify",
  "sdkwork-knowledgebase-engine-flowise",
  "sdkwork-knowledgebase-engine-haystack",
+ "sdkwork-knowledgebase-engine-huaweicloud",
  "sdkwork-knowledgebase-engine-onyx",
  "sdkwork-knowledgebase-engine-open-webui",
  "sdkwork-knowledgebase-engine-qdrant",
  "sdkwork-knowledgebase-engine-ragflow",
+ "sdkwork-knowledgebase-engine-tencentcloud",
+ "sdkwork-knowledgebase-engine-volcengine",
  "sdkwork-knowledgebase-engine-weaviate",
  "sdkwork-knowledgebase-memory",
  "sdkwork-knowledgebase-observability",

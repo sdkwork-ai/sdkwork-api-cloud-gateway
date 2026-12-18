@@ -53,6 +53,24 @@ test("developer catalog routes stay declared on the documents app-api surface", 
   ]);
 });
 
+test("skills archive upload stays declared on the skills backend surface", () => {
+  const result = validateGatewayApiClosure(root);
+  assert.deepEqual(result.errors, []);
+
+  const uploadArchive = result.routes.find(
+    (route) =>
+      route.method === "POST" &&
+      route.path === "/backend/v3/api/skill_packages/upload_archive",
+  );
+  assert.ok(
+    uploadArchive,
+    "POST /backend/v3/api/skill_packages/upload_archive must remain in the gateway route closure",
+  );
+  assert.equal(uploadArchive.serviceId, "sdkwork-skills-backend-api");
+  assert.equal(uploadArchive.apiPrefix, "/backend/v3/api/skill_packages");
+  assert.equal(uploadArchive.surface, "backend");
+});
+
 test("Rust route manifests resolve constants from imported sibling modules", () => {
   const fixtureRoot = fs.mkdtempSync(
     path.join(os.tmpdir(), "sdkwork-gateway-rust-manifest-"),

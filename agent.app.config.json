@@ -187,26 +187,39 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.238",
+    "currentVersion": "0.1.239",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.238"
+      "BETA": "0.1.239"
     },
     "notes": [
       {
-        "version": "0.1.238",
+        "version": "0.1.239",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.238",
-        "summary": "Fresh rebuild on the 2026-12-17 sdkwork-space pull (108 repositories at origin/main, 0 updated; sdkwork-birdcoder2 behind on dirty frontend pointers, sdkwork-birdcoder2-portal/sdkwork-music diverged frontends and sdkwork-catalog/sdkwork-documents dirty generated SDK trees skipped without force merges — every gateway build input verified at origin/main). Carries 0.1.237 (coupon redemption scope, never built or deployed) plus the deployments public verification file router (95beb57), the cloudrouter system/app/runtime surface alignment (gateway closure 4321 routes), and production deployment behind the api.birdcoder.com / api.sdkwork.com / api.birdcoder.cn / api.sdkwork.cn nginx edge on api.birdcoder.com. 0.1.226 remains the rollback target on that host; 0.1.237 was superseded before any image build.",
+        "title": "sdkwork-api-cloud-gateway-v0.1.239",
+        "summary": "修复技能包启用失败并返回 500 的问题：sdkwork-skills 的单包与批量启用校验 SQL 错误引用了 skills_artifact 表中不存在的 deleted_at 列。启用仅有草稿产物的技能包时会触发 PostgreSQL 42703，并被路由层包装为 500；修复后按 skills_artifact.status='published' 判断可安装产物，只返回明确的 400 业务校验错误，有已发布产物的技能包可正常启用。新增真实 PostgreSQL 回归测试覆盖单包/批量的正反路径。0.1.226 remains the rollback target.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
-          "deps: 2026-12-17 pull — 108 repositories at origin/main (0 updated); birdcoder2 dirty frontend pointers, birdcoder2-portal/music diverged frontends and catalog/documents dirty generated trees skipped without force merges; every gateway build input at origin/main",
-          "feat(gateway): deployments public domain verification file router mounted in the container runtime (95beb57)",
-          "fix(api-closure): cloudrouter site-settings route renamed /app/v3/api/system/site -> /app/v3/api/system/app (GET runtime); gateway apiSurfaces + apiPrefixes aligned, closure 4321 routes",
-          "feat(account): 0.1.237 coupon redemption scope carried unchanged (stable 611xx codes, GLOBAL / SPECIFIED_ORGANIZATIONS / CURRENT_ORGANIZATION redemption scope, creator-dependent defaults, cityCode propagation)",
-          "release: 0.1.238 immutable tag built from a fresh staging directory without preserved timestamps with CARGO_TARGET_DIR=/home/birdcoder.com/cargo-target",
-          "deploy(api.birdcoder.com): in-place production upgrade behind the existing nginx edge for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn and api.sdkwork.cn; 0.1.226 retained as rollback target"
+          "fix(skills): remove the nonexistent skills_artifact.deleted_at predicate from has_published_artifact and the bulk enable guard",
+          "fix(skills): keep single-package and bulk enable validation as explicit business errors instead of database 500 responses",
+          "test(skills): cover draft-only and published artifact activation paths against PostgreSQL",
+          "test(skills): apply the consolidated baseline once so the PostgreSQL repository regression suite reaches the new case",
+          "chore(release): bump gateway to 0.1.239 for the skill package activation fix"
+        ]
+      },
+      {
+        "version": "0.1.238",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.238",
+        "summary": "修复网关 Rust 集成：重建后的网关路由清单包含 IAM 新增的 role_templates、department_templates、application_sso_login_policies 与企业订阅路由，以及 skills 新增的 POST /backend/v3/api/skill_packages/upload_archive 归档上传路由，消除 /backend/v3/api/iam/{id} 与 /backend/v3/api/{id}/upload_archive 的 40401 route-not-in-manifest；同步声明 cloudrouter 新增的 /app/v3/api/system/app 依赖表面，恢复完整网关 API 闭包。0.1.237 remains the rollback target.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): declare the cloudrouter /app/v3/api/system/app dependency surface and retire the removed /app/v3/api/system/site prefix (4321-route closure)",
+          "fix(gateway): rebuild carries sdkwork-iam role_templates, department_templates, application_sso_login_policies and enterprise order routes into the runtime route manifest",
+          "fix(gateway): rebuild carries the sdkwork-skills POST /backend/v3/api/skill_packages/upload_archive backend route into the runtime route manifest",
+          "chore(release): bump gateway to 0.1.238 ahead of the manual IAM-integration rebuild"
         ]
       },
       {
