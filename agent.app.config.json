@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.239",
+    "currentVersion": "0.1.240",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.239"
+      "BETA": "0.1.240"
     },
     "notes": [
       {
-        "version": "0.1.239",
+        "version": "0.1.240",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.240",
+        "summary": "Fresh rebuild on the 2026-12-18 sdkwork-space pull (104 pulled, 5 updated: account/iam/knowledgebase/membership/daxuedazi; cloudrouter/drive/deployments diverged build inputs merged forward preserving their local fixes; agents apps-pointer, catalog/documents/enterprise-admin generated trees dirty and birdcoder2-portal/music diverged frontends skipped without force merges — every gateway build input verified at origin/main after merge). Merges the unpushed 0.1.238 line with the pushed 0.1.239 series (IAM template routes, cloudrouter app surface, skills archive route, birdcoder.com OEM materialization, container lock refresh, tenant identity standard v3) and carries the sdkwork-skills skill-package activation fix. 0.1.239 was superseded before any image build (its content stayed PENDING-VERIFICATION); 0.1.226 remains the rollback target on api.birdcoder.com.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: 2026-12-18 pull — 104 at origin/main, 5 updated (account, iam, knowledgebase, membership, daxuedazi); cloudrouter/drive/deployments merged forward (local fixes preserved: drive active-space read, deployments verification router export, cloudrouter nginx retire); agents/birdcoder2/catalog/documents/enterprise-admin dirty skips and birdcoder2-portal/music diverged frontends skipped without force merges",
+          "merge(gateway): local 0.1.238 line merged with pushed origin/main 0.1.239 series (58097af); birdcoder.com topology regenerated from the merged binding (api.birdcoder.com public host)",
+          "fix(skills): skill package activation no longer references the nonexistent skills_artifact.deleted_at column (carried from 0.1.239, sdkwork-skills)",
+          "release: 0.1.240 immutable tag built from a fresh staging directory without preserved timestamps with CARGO_TARGET_DIR=/home/birdcoder.com/cargo-target",
+          "deploy(api.birdcoder.com): in-place production upgrade behind the existing nginx edge for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn and api.sdkwork.cn; 0.1.226 retained as rollback target"
+        ]
+      },
+      {
+        "version": "0.1.239",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.239",
         "summary": "修复技能包启用失败并返回 500 的问题：sdkwork-skills 的单包与批量启用校验 SQL 错误引用了 skills_artifact 表中不存在的 deleted_at 列。启用仅有草稿产物的技能包时会触发 PostgreSQL 42703，并被路由层包装为 500；修复后按 skills_artifact.status='published' 判断可安装产物，只返回明确的 400 业务校验错误，有已发布产物的技能包可正常启用。新增真实 PostgreSQL 回归测试覆盖单包/批量的正反路径。0.1.226 remains the rollback target.",
         "content": "PENDING-VERIFICATION",
