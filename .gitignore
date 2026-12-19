@@ -112,3 +112,7 @@ temp/
 *.tmp
 *.temp
 .next/
+
+# Cross-compiled Cargo output for the Windows target: build artifacts only, never
+# committed. `/target/` above covers the native build; this covers the renamed one.
+target-win/
