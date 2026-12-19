@@ -187,10 +187,10 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.240",
+    "currentVersion": "0.1.241",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.240"
+      "BETA": "0.1.241"
     },
     "notes": [
       {
