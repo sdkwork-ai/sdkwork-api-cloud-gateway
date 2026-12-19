@@ -345,9 +345,10 @@ test('release evidence signs server bytes and requires a remote OCI digest', asy
     t.skip('openssl is not installed');
     return;
   }
-  const releaseRoot = path.resolve('.tmp', 'release-evidence-test');
+  const releaseTempRoot = path.resolve('.tmp');
+  await mkdir(releaseTempRoot, { recursive: true });
+  const releaseRoot = await mkdtemp(path.join(releaseTempRoot, 'release-evidence-'));
   t.after(async () => rm(releaseRoot, { recursive: true, force: true }));
-  await mkdir(releaseRoot, { recursive: true });
   const artifactPath = path.join(releaseRoot, 'gateway.tar.gz');
   const privateKeyPath = path.join(releaseRoot, 'private.pem');
   await writeFile(artifactPath, 'signed-server-archive', 'utf8');
