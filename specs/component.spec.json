@@ -1283,6 +1283,13 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "backend",
+      "prefix": "/backend/v3/api/admin/cloud/applications",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-im-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "open",
       "prefix": "/v1",
       "ownership": "dependency",
@@ -2911,7 +2918,8 @@
         "/backend/v3/api/automation",
         "/backend/v3/api/control",
         "/backend/v3/api/audit",
-        "/backend/v3/api/ops"
+        "/backend/v3/api/ops",
+        "/backend/v3/api/admin/cloud/applications"
       ],
       "coverage": "sdkwork-im-backend-api-embedded-assembly-routes",
       "runtimeModes": [
