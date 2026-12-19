@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.241",
+    "currentVersion": "0.1.242",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.241"
+      "BETA": "0.1.242"
     },
     "notes": [
       {
-        "version": "0.1.240",
+        "version": "0.1.242",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.242",
+        "summary": "Runtime assembly and fast release hardening: declare the IM Cloud backend application routes in specs/component.spec.json so the embedded API composition no longer rejects the nine /backend/v3/api/admin/cloud/applications routes; add a fast read-only release preflight covering build-input freshness, database migration immutability, API/schema contracts, and Node tests; enforce the canonical per-OEM Cargo target directory, safe Docker layer caching, staged executable modes, a pinned base image digest, Skills catalog reuse, and immutable image-tag protection. 0.1.226 remains the rollback target on api.birdcoder.com.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(api-closure): declare the IM Cloud backend application surface and resolve local route() helper manifests (4432 gateway routes)",
+          "feat(release): add check:release:preflight for code inputs, 62 database modules, 718 migrations, schema/API contracts, and fast Node tests",
+          "fix(release): enforce /home/<oem-domain>/cargo-target, enable safe Docker layer cache, stage executable modes, pin the base image index digest, reuse unchanged Skills catalog bundles, and reject immutable tag overwrite",
+          "release: 0.1.242 immutable tag built from a fresh staging directory without preserved timestamps",
+          "deploy(api.birdcoder.com): in-place production upgrade behind the existing nginx edge for api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn and api.sdkwork.cn; 0.1.226 retained as rollback target"
+        ]
+      },
+      {
+        "version": "0.1.240",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.240",
         "summary": "Fresh rebuild on the 2026-12-18 sdkwork-space pull (104 pulled, 5 updated: account/iam/knowledgebase/membership/daxuedazi; cloudrouter/drive/deployments diverged build inputs merged forward preserving their local fixes; agents apps-pointer, catalog/documents/enterprise-admin generated trees dirty and birdcoder2-portal/music diverged frontends skipped without force merges — every gateway build input verified at origin/main after merge). Merges the unpushed 0.1.238 line with the pushed 0.1.239 series (IAM template routes, cloudrouter app surface, skills archive route, birdcoder.com OEM materialization, container lock refresh, tenant identity standard v3) and carries the sdkwork-skills skill-package activation fix. 0.1.239 was superseded before any image build (its content stayed PENDING-VERIFICATION); 0.1.226 remains the rollback target on api.birdcoder.com.",
         "content": "PENDING-VERIFICATION",
