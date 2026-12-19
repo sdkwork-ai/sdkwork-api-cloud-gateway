@@ -79,6 +79,7 @@ const NODE_TEST_FILES = Object.freeze([
   'scripts/container-without-seeds-data.test.mjs',
   'scripts/skills-catalog-staging.test.mjs',
   'scripts/release-preflight.test.mjs',
+  'scripts/release-package-container.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-cargo-env.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-env.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-source-config.test.mjs',

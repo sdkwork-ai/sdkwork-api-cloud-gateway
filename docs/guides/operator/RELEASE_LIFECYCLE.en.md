@@ -29,7 +29,7 @@ without side effects; production requires explicit `--yes`.
 
 ## 0. Fast, safe container release flow (OEM)
 
-Start from a committed and pushed workspace with synchronized dependencies, then run:
+First bump `agent.app.config.json` `release.currentVersion` to a **new immutable version**, commit and push it, and synchronize dependencies. Then run:
 
 ```bash
 # 1. Fast gate: code inputs, database migrations, contracts, Node tests (no full Rust build)
@@ -44,6 +44,8 @@ Safety and speed guarantees:
 - **One Cargo cache**: OEM builds default to and enforce
   `/home/<oem-domain>/cargo-target`; an explicit `CARGO_TARGET_DIR` pointing elsewhere
   (for example a stale container mount from another OEM cache) fails closed.
+- **Immutable tags**: `gateway:package:container` fails closed when the image tag already
+  exists and requires a new `release.currentVersion`; it never overwrites a published image.
 - **Build-input freshness**: preflight resolves the real production dependency closure
   through `cargo metadata --locked`, then checks the gateway and every build-input
   repository for dirty build paths or commits behind `origin/main`; unpushed gateway

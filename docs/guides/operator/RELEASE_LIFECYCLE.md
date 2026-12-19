@@ -23,7 +23,7 @@ bin/docker-deploy.sh rollback --environment production             # 秒级回�
 
 ## 0. 快速且安全的容器发布流程（OEM）
 
-发布前先让工作区处于已提交、已推送、依赖已同步的状态，再执行两道标准命令：
+发布前先把 `agent.app.config.json` 的 `release.currentVersion` 提升到**新的不可变版本号**并提交、推送，同时确保依赖已同步，再执行两道标准命令：
 
 ```bash
 # 1. 快速门禁：代码输入/数据库迁移/契约校验/Node 单测（不触发全量 Rust 编译）
@@ -36,6 +36,7 @@ pnpm gateway:package:container -- --oem-domain birdcoder.com
 这套流程的安全与速度约束：
 
 - **固定 Cargo 缓存**：OEM 构建默认且强制使用 `/home/<oem-domain>/cargo-target`；若显式 `CARGO_TARGET_DIR` 指向其他目录（如旧容器挂载的跨 OEM 缓存）会直接失败，避免多套缓存导致冷编译。
+- **不可变 tag**：`gateway:package:container` 检测到同 tag 镜像已存在会立即失败，要求提升 `release.currentVersion`；不会静默覆盖已发布镜像。
 - **代码输入检查**：preflight 通过 `cargo metadata --locked` 解析实际生产依赖闭包，检查网关及所有构建输入仓库是否有未提交变更、是否落后 `origin/main`；网关本地提交未推送默认阻止发布。
 - **数据库更新检查**：解析实际打入镜像的全部数据库模块，校验 manifest、PostgreSQL baseline、迁移文件命名与 LF 行尾；与 `dist/container-image-build/database-modules`（或 `--db-baseline <dir>`）比较，新增迁移会列出，修改或删除历史迁移/基线直接失败。
 - **快速契约/单测**：运行配置、API 闭包、拓扑、数据库池、CORS、模型目录、API operation/envelope、依赖完整性、`cargo fmt --check` 和 Node 单元测试；不会运行 `pnpm check` 中的三套全 feature Cargo 编译。

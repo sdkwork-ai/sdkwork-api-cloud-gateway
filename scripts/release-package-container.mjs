@@ -109,6 +109,35 @@ function appVersion() {
   return version.trim();
 }
 
+function assertImageVersion(value, label) {
+  const text = String(value ?? '').trim();
+  if (!/^[0-9A-Za-z][0-9A-Za-z._+-]*$/u.test(text)) {
+    throw new Error(`invalid ${label}: '${value}'`);
+  }
+  if (/^latest$/iu.test(text)) {
+    throw new Error(`${label} must be an immutable release version, not 'latest'`);
+  }
+  return text;
+}
+
+function imageExists(ref) {
+  return spawnSync('docker', ['image', 'inspect', ref], {
+    stdio: 'ignore',
+    windowsHide: true,
+  }).status === 0;
+}
+
+export function assertImmutableReleaseIdentity({ imageTag, imageExists: exists }) {
+  const tag = assertImageVersion(imageTag, 'image tag');
+  if (exists) {
+    throw new Error(
+      `immutable image tag already exists: ${IMAGE_REPOSITORY}:${tag}; `
+      + 'bump agent.app.config.json release.currentVersion to a new tag before packaging',
+    );
+  }
+  return tag;
+}
+
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, {
     cwd: appRoot,
@@ -133,8 +162,8 @@ function main(argv = process.argv.slice(2)) {
     throw new Error('OEM hosting is enabled; pass --oem-domain <domain> (for example birdcoder.com)');
   }
   const oemDomain = settings.oemDomain ? normalizeOemDomain(settings.oemDomain) : '';
-  const version = settings.version || appVersion();
-  const imageTag = settings.imageTag || version;
+  const version = assertImageVersion(settings.version || appVersion(), 'version');
+  const imageTag = assertImageVersion(settings.imageTag || version, 'image tag');
   const ref = `${IMAGE_REPOSITORY}:${imageTag}`;
   const bundleDir = path.join(
     appRoot,
@@ -169,12 +198,14 @@ function main(argv = process.argv.slice(2)) {
   console.log(`[release-package] image      : ${ref}`);
   console.log(`[release-package] bundle     : ${bundleDir}`);
   if (settings.dryRun) {
+    console.log(`[release-package] immutability: ${imageExists(ref) ? 'BLOCKED (tag already exists)' : 'OK (new tag)'}`);
     console.log('[release-package] dry-run: preflight -> bin/docker-image.sh build -> install bundle');
     console.log(`[release-package] preflight : node ${preflightArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     console.log(`[release-package] image cmd : ${imageArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     console.log(`[release-package] bundle cmd: node ${packageArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     return 0;
   }
+  assertImmutableReleaseIdentity({ imageTag, imageExists: imageExists(ref) });
 
   run(process.execPath, preflightArgs);
   const buildEnv = {
