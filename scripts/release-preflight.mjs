@@ -33,6 +33,7 @@ import {
   normalizeOemDomain,
   resolveCargoBuildTargetDir,
 } from './cargo-build-target.mjs';
+import { resolveOemReleaseContext } from './oem-release-context.mjs';
 import { SKILLS_CATALOG_RESTAMP_MIGRATIONS } from './build-api-cloud-gateway-container.mjs';
 import {
   CONTAINER_DATABASE_ASSET_METADATA_ARGS,
@@ -95,17 +96,6 @@ const CONTRACT_GATES = Object.freeze([
   ['cors-carriers', 'pnpm', ['run', 'check:cors-carriers']],
   ['cors-standard', 'pnpm', ['run', 'check:cors-standard']],
   ['brand-domains', 'node', ['../sdkwork-specs/tools/check-brand-domains.mjs', '--root', '.']],
-  [
-    'oem-binding-standard',
-    'node',
-    [
-      '../sdkwork-specs/tools/check-oem-binding-standard.mjs',
-      '--root',
-      '.',
-      '--all',
-      '--require-materialized',
-    ],
-  ],
   ['workflow', 'pnpm', ['run', 'workflow:validate']],
   ['api-operation-patterns', 'node', ['../sdkwork-specs/tools/check-api-operation-patterns.mjs', '--root', '.']],
   ['api-response-envelope', 'node', ['../sdkwork-specs/tools/check-api-response-envelope.mjs', '--root', '.']],
@@ -642,6 +632,35 @@ function runContractGates(env, verbose, selection) {
     if (verbose && result.stdout.trim()) process.stdout.write(result.stdout);
   }
   if (selection.domain) {
+    try {
+      const oemContext = resolveOemReleaseContext({
+        appRoot,
+        oemDomain: selection.domain,
+      });
+      const bindingResult = runProcess(
+        process.execPath,
+        [
+          path.join(appRoot, '..', 'sdkwork-specs', 'tools', 'check-oem-binding-standard.mjs'),
+          '--root',
+          '.',
+          '--oem',
+          oemContext.key,
+          '--all',
+          '--require-materialized',
+        ],
+        { env, timeoutMs: 180_000 },
+      );
+      results.push({ name: 'oem-binding-standard', ...bindingResult });
+      if (verbose && bindingResult.stdout.trim()) process.stdout.write(bindingResult.stdout);
+    } catch (error) {
+      results.push({
+        name: 'oem-binding-standard',
+        status: 1,
+        stdout: '',
+        stderr: error instanceof Error ? error.message : String(error),
+        durationMs: 0,
+      });
+    }
     const result = runProcess(
       process.execPath,
       [

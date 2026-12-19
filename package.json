@@ -24,7 +24,7 @@
     "check:release:preflight": "node scripts/release-preflight.mjs",
     "gateway:package:container": "node scripts/release-package-container.mjs",
     "check:standards": "node ../sdkwork-specs/tools/check-source-config-standard.mjs --root . && node ../sdkwork-specs/tools/check-app-manifest-standard.mjs --root . && node ../sdkwork-specs/tools/check-app-manifest-deployment-standard.mjs --root . --strict-release-targets && node ../sdkwork-specs/tools/check-agent-workflow-standard.mjs --root . && node ../sdkwork-specs/tools/check-pnpm-script-standard.mjs --root . && node ../sdkwork-specs/tools/check-repository-docs-standard.mjs --root . && node ../sdkwork-specs/tools/check-api-assembly-integration-closure.mjs --root . && node scripts/check-openapi-auth-conformance.mjs --root . && pnpm check:body-read-contract && pnpm check:oem-release",
-    "check:oem-release": "node ../sdkwork-specs/tools/check-oem-binding-standard.mjs --root . --all --require-materialized && node ../sdkwork-specs/tools/check-brand-domains.mjs --root .",
+    "check:oem-release": "node scripts/check-oem-release.mjs",
     "check:openapi-auth": "node scripts/check-openapi-auth-conformance.mjs --self-test && node scripts/check-openapi-auth-conformance.mjs --root .",
     "check:cors-standard": "node ../sdkwork-specs/tools/check-cors-standard.mjs --root .",
     "check:all-features": "cargo check -p sdkwork-api-cloud-gateway --all-features",

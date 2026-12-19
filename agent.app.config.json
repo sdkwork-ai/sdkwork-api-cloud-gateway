@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.245",
+    "currentVersion": "0.1.246",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.245"
+      "BETA": "0.1.246"
     },
     "notes": [
       {
-        "version": "0.1.245",
+        "version": "0.1.246",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.246",
+        "summary": "Aidaxuesheng.com OEM production alignment. The canonical OEM build context is selected and materialized for aidaxuesheng.com; release preflight now verifies the explicitly selected OEM binding instead of assuming the catalog default, making multi-OEM builds deterministic. This release brings the single-workspace-schema membership migration and the 0.1.243-0.1.245 production error fixes to api.aidaxuesheng.com, with OEM identity recorded in image/bundle artifacts, deployment-time OEM and host verification, and readiness-gated releases.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(oem): materialize the aidaxuesheng.com canonical build context and package an immutable aidaxuesheng OEM image",
+          "fix(release): select the matching OEM binding in preflight for any explicit --oem-domain instead of validating the catalog default",
+          "fix(release): verify the materialized OEM build context in standalone checks and keep the database-profile reference out of runtime environment",
+          "release: 0.1.246 carries membership 0023 single-schema migration, certificate archive settlement, JSON billing schedule fix, bounded readiness timeout, and healthz+readyz deployment gates",
+          "deploy(api.aidaxuesheng.com): upgrade production with preserved live env and installer-only backups"
+        ]
+      },
+      {
+        "version": "0.1.245",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.245",
         "summary": "Fixes the 0.1.244 OEM runtime startup rejection: the generated OEM environment carried SDKWORK_OEM_DATABASE_PROFILE_REF, which the database configuration layer correctly rejects as a retired non-workspace DATABASE key. The profile reference remains package metadata, while container runtime env and Compose no longer inject it. All OEM identity, readiness-gate, and build/deploy verification behavior from 0.1.244 is retained.",
         "content": "PENDING-VERIFICATION",
