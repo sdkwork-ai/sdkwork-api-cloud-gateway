@@ -125,7 +125,7 @@ export function routesFromRustManifest(filePath) {
   }
 
   const routes = [];
-  const routePattern = /(?:HttpRoute::[a-zA-Z_][a-zA-Z0-9_]*|[a-zA-Z_][a-zA-Z0-9_]*_route)\s*\(\s*HttpMethod::(Get|Post|Put|Patch|Delete)\s*,\s*(?:"([^"]+)"|((?:[a-z_][a-z0-9_]*::)*[A-Z][A-Z0-9_]*))/gu;
+  const routePattern = /(?:HttpRoute::[a-zA-Z_][a-zA-Z0-9_]*|[a-zA-Z_][a-zA-Z0-9_]*_route|route)\s*\(\s*HttpMethod::(Get|Post|Put|Patch|Delete)\s*,\s*(?:"([^"]+)"|((?:[a-z_][a-z0-9_]*::)*[A-Z][A-Z0-9_]*))/gu;
   for (const match of source.matchAll(routePattern)) {
     const routePath = match[2] ?? stringConstants.get(match[3]);
     if (!routePath?.startsWith("/")) continue;

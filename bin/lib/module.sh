@@ -148,14 +148,19 @@ sdkwork_installer_app() {
 # nine seeded packages.
 #
 #   SDKWORK_SKILLS_CATALOG_DIST      use this bundle instead of building one
+#   SDKWORK_SKILLS_CATALOG_REFRESH=auto   rebuild only when catalog sources are newer (default)
 #   SDKWORK_SKILLS_CATALOG_REFRESH=false  keep the bundle already built
+#   SDKWORK_SKILLS_CATALOG_REFRESH=true   force a full gzip-9 rebuild
 #   SDKWORK_SKILLS_CATALOG_SYNC=true      crawl the live market before staging
 #   SDKWORK_SKILLS_CATALOG_LOADER    loader binary for the image (defaults to
 #                                    the bundle workspace's release build)
 sdkwork_skills_catalog_bundle() {
-  local skills_root bundle
+  local skills_root bundle refresh manifest source_root candidate stale=0
+  local -a build_args
   skills_root="${SDKWORK_SKILLS_REPO:-$(cd "${SDKWORK_MODULE_ROOT}/../sdkwork-skills" 2>/dev/null && pwd || true)}"
   bundle="${SDKWORK_SKILLS_CATALOG_DIST:-${skills_root:+${skills_root}/dist/skills-catalog}}"
+  refresh="${SDKWORK_SKILLS_CATALOG_REFRESH:-auto}"
+  source_root="${SDKWORK_SKILLS_CATALOG_SOURCE:-${skills_root}/var/skillhub-catalog}"
 
   if [[ -n "${SDKWORK_SKILLS_CATALOG_DIST:-}" ]]; then
     sdkwork_log "skills catalog: explicit bundle ${bundle}"
@@ -165,9 +170,33 @@ sdkwork_skills_catalog_bundle() {
     sdkwork_log "skills catalog: no sdkwork-skills workspace beside this repository; the image ships the skills schema and seeds only"
     return 0
   fi
-  if [[ "${SDKWORK_SKILLS_CATALOG_REFRESH:-true}" == "false" && -f "${bundle}/catalog.manifest.json" ]]; then
-    sdkwork_log "skills catalog: reusing ${bundle}"
-    return 0
+  manifest="${bundle}/catalog.manifest.json"
+  if [[ -f "${manifest}" ]]; then
+    if [[ "${refresh}" == "false" ]]; then
+      sdkwork_log "skills catalog: reusing ${bundle}"
+      return 0
+    fi
+    if [[ "${refresh}" == "auto" ]]; then
+      if [[ -f "${source_root}/skills.ndjson" ]]; then
+        for candidate in \
+          "${source_root}/skills.ndjson" \
+          "${source_root}/categories.json" \
+          "${source_root}/counts.json" \
+          "${skills_root}/database/ddl/baseline/postgres/0001_skills_baseline.sql" \
+          "${skills_root}/database/migrations/postgres/0006_skills_market_snapshot.up.sql" \
+          "${skills_root}/database/manifest.json" \
+          "${skills_root}"/database/seeds/common/*.sql; do
+          if [[ -f "${candidate}" && "${candidate}" -nt "${manifest}" ]]; then
+            stale=1
+            break
+          fi
+        done
+        if [[ "${stale}" == "0" ]]; then
+          sdkwork_log "skills catalog: reusing ${bundle} (sources unchanged)"
+          return 0
+        fi
+      fi
+    fi
   fi
   if [[ "${SDKWORK_SKILLS_CATALOG_SYNC:-false}" == "true" ]]; then
     sdkwork_log "skills catalog: syncing the live market before staging"
@@ -175,7 +204,11 @@ sdkwork_skills_catalog_bundle() {
       || sdkwork_log "skills catalog: live sync failed; staging the previous snapshot"
   fi
   sdkwork_log "skills catalog: building ${bundle}"
-  if ! ( cd "${skills_root}" && node scripts/skillhub/build-catalog-bundle.mjs --out "${bundle}" ); then
+  build_args=(scripts/skillhub/build-catalog-bundle.mjs --out "${bundle}")
+  if [[ -n "${SDKWORK_SKILLS_CATALOG_SOURCE:-}" ]]; then
+    build_args+=(--source "${SDKWORK_SKILLS_CATALOG_SOURCE}")
+  fi
+  if ! ( cd "${skills_root}" && node "${build_args[@]}" ); then
     sdkwork_log "skills catalog: bundle build failed; the image will report a missing catalog at boot"
     return 0
   fi

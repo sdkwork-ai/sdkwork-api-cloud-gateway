@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { chmod, cp, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -74,7 +74,7 @@ export const MODELS_CATALOG_INSTALL_DIR = 'data/sdkwork-models';
 // `database/` under the packaged module root (mirrors sdkwork-cloudrouter's
 // extra paths). sdkwork-iam materializes its module catalog from
 // <module root>/iam/registry/iam-registry.config.json at bootstrap time.
-const EXTRA_DATABASE_MODULE_PATHS = Object.freeze({
+export const EXTRA_DATABASE_MODULE_PATHS = Object.freeze({
   'sdkwork-iam': ['iam'],
 });
 const scriptPath = fileURLToPath(import.meta.url);
@@ -591,6 +591,17 @@ async function resolveDatabaseAssetModules() {
     DATABASE_ASSET_METADATA_ARGS,
     { cwd: appRoot, capture: true },
   ));
+  return resolveDatabaseAssetModulesFromMetadata(metadata);
+}
+
+/**
+ * Resolve every database module reachable from the gateway production assembly
+ * closure, along with the extra non-database assets that ship beside it.
+ *
+ * Pure over the Cargo metadata JSON so release preflight and image/server
+ * packaging share one database-module inventory authority.
+ */
+export function resolveDatabaseAssetModulesFromMetadata(metadata) {
   const hostCrates = resolveDatabaseHostCratesFromMetadata(metadata);
   const modules = [];
   const discoveredWorkspaces = new Set();
@@ -606,7 +617,7 @@ async function resolveDatabaseAssetModules() {
     if (!existsSync(manifestPath)) {
       throw new Error(`${hostCrate.name} is missing ${manifestPath}`);
     }
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/u, ''));
     if (typeof manifest.moduleId !== 'string' || !manifest.moduleId.trim()) {
       throw new Error(`${manifestPath} must declare a non-empty moduleId`);
     }

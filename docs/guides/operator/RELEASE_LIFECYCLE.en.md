@@ -27,6 +27,54 @@ bin/docker-deploy.sh rollback --environment production             # back to the
 Append `--host ssh://[user@]host[:port]` for remote targets; `--dry-run` prints the plan
 without side effects; production requires explicit `--yes`.
 
+## 0. Fast, safe container release flow (OEM)
+
+Start from a committed and pushed workspace with synchronized dependencies, then run:
+
+```bash
+# 1. Fast gate: code inputs, database migrations, contracts, Node tests (no full Rust build)
+pnpm check:release:preflight -- --oem-domain birdcoder.com
+
+# 2. Fresh image + install bundle (still built through bin/docker-image.sh)
+pnpm gateway:package:container -- --oem-domain birdcoder.com
+```
+
+Safety and speed guarantees:
+
+- **One Cargo cache**: OEM builds default to and enforce
+  `/home/<oem-domain>/cargo-target`; an explicit `CARGO_TARGET_DIR` pointing elsewhere
+  (for example a stale container mount from another OEM cache) fails closed.
+- **Build-input freshness**: preflight resolves the real production dependency closure
+  through `cargo metadata --locked`, then checks the gateway and every build-input
+  repository for dirty build paths or commits behind `origin/main`; unpushed gateway
+  commits block release by default.
+- **Database update check**: every packaged database module's manifest, PostgreSQL
+  baseline, migration naming, and LF line endings are validated. The current asset
+  snapshot is compared with `dist/container-image-build/database-modules` (or
+  `--db-baseline <dir>`): added migrations are reported, while edits or deletions of
+  historical migrations/baselines fail closed.
+- **Fast contract/unit gates**: source config, API closure, topology, database pool,
+  CORS, model catalog, API operation/envelope checks, dependency completeness,
+  `cargo fmt --check`, and Node unit tests run without the three full-feature Cargo
+  checks from `pnpm check`.
+- **Docker layer reuse**: the code-independent base layer (including `apt-get`) is
+  cached by default; add `--no-cache` only for a strict cold build. Executable modes
+  are set in the fresh staging directory so the 500+ MB binaries are not copied into
+  a second `chmod` layer after `COPY`.
+- **Skills catalog reuse**: `bin/docker-image.sh build` reuses the existing bundle
+  when catalog sources are unchanged; `SDKWORK_SKILLS_CATALOG_REFRESH=true` forces a
+  gzip-9 rebuild.
+
+Deployment remains an explicit `bin/docker-deploy.sh` step:
+
+```bash
+bin/docker-deploy.sh upgrade --environment production \
+  --oem-domain birdcoder.com --image-tag <version> --yes
+```
+
+Full Rust tests, clippy, and the three Cargo feature checks remain merge-ready gates
+(`pnpm check` / `pnpm verify`), outside the fast packaging path.
+
 ## 1. Command quick reference (all via bin/)
 
 | Action | Command | Risk |

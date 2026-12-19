@@ -112,6 +112,42 @@ test("Rust route manifests resolve constants from imported sibling modules", () 
   }
 });
 
+test("Rust route manifests resolve local route() helpers backed by sibling path constants", () => {
+  const fixtureRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), "sdkwork-gateway-route-helper-"),
+  );
+  try {
+    const manifestPath = path.join(fixtureRoot, "manifest.rs");
+    fs.writeFileSync(
+      path.join(fixtureRoot, "paths.rs"),
+      'pub const APPLICATIONS: &str = "/backend/v3/api/admin/cloud/applications";\n',
+    );
+    fs.writeFileSync(
+      manifestPath,
+      [
+        "use crate::paths;",
+        "const fn route(method: HttpMethod, path: &'static str, operation_id: &'static str) -> HttpRoute {",
+        '    HttpRoute::dual_token(method, path, "cloud", operation_id)',
+        "}",
+        "pub const ROUTES: &[HttpRoute] = &[",
+        '    route(HttpMethod::Get, paths::APPLICATIONS, "cloudBackend.applications.list"),',
+        "];",
+      ].join("\n"),
+    );
+
+    assert.deepEqual(routesFromRustManifest(manifestPath), [
+      {
+        method: "GET",
+        path: "/backend/v3/api/admin/cloud/applications",
+        operationId: undefined,
+        apiAuthority: undefined,
+      },
+    ]);
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
 test("RouteDefinition projections resolve method/path from the sibling routes module", () => {
   const fixtureRoot = fs.mkdtempSync(
     path.join(os.tmpdir(), "sdkwork-gateway-route-definition-"),

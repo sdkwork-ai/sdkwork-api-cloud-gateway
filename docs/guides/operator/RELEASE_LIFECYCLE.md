@@ -21,6 +21,36 @@ bin/docker-deploy.sh rollback --environment production             # 秒级回�
 
 远程主机加 `--host ssh://[user@]host[:port]`；全部变更类命令可先加 `--dry-run` 打印计划；production 必须显式 `--yes`。
 
+## 0. 快速且安全的容器发布流程（OEM）
+
+发布前先让工作区处于已提交、已推送、依赖已同步的状态，再执行两道标准命令：
+
+```bash
+# 1. 快速门禁：代码输入/数据库迁移/契约校验/Node 单测（不触发全量 Rust 编译）
+pnpm check:release:preflight -- --oem-domain birdcoder.com
+
+# 2. 全新镜像 + 安装包（内部仍经 bin/docker-image.sh 构建）
+pnpm gateway:package:container -- --oem-domain birdcoder.com
+```
+
+这套流程的安全与速度约束：
+
+- **固定 Cargo 缓存**：OEM 构建默认且强制使用 `/home/<oem-domain>/cargo-target`；若显式 `CARGO_TARGET_DIR` 指向其他目录（如旧容器挂载的跨 OEM 缓存）会直接失败，避免多套缓存导致冷编译。
+- **代码输入检查**：preflight 通过 `cargo metadata --locked` 解析实际生产依赖闭包，检查网关及所有构建输入仓库是否有未提交变更、是否落后 `origin/main`；网关本地提交未推送默认阻止发布。
+- **数据库更新检查**：解析实际打入镜像的全部数据库模块，校验 manifest、PostgreSQL baseline、迁移文件命名与 LF 行尾；与 `dist/container-image-build/database-modules`（或 `--db-baseline <dir>`）比较，新增迁移会列出，修改或删除历史迁移/基线直接失败。
+- **快速契约/单测**：运行配置、API 闭包、拓扑、数据库池、CORS、模型目录、API operation/envelope、依赖完整性、`cargo fmt --check` 和 Node 单元测试；不会运行 `pnpm check` 中的三套全 feature Cargo 编译。
+- **Docker 层缓存**：默认复用与代码无关的基础层（如 `apt-get`），只有需要严格冷构建时才追加 `--no-cache`。可执行权限在全新 staging 目录预置，不再对 500MB 级二进制做后置 `chmod` 拷贝层。
+- **Skills catalog 复用**：`bin/docker-image.sh build` 在 catalog 源文件未变化时复用现有 bundle；`SDKWORK_SKILLS_CATALOG_REFRESH=true` 可强制 gzip-9 重建。
+
+发布后的部署仍只经 `bin/docker-deploy.sh`：
+
+```bash
+bin/docker-deploy.sh upgrade --environment production \
+  --oem-domain birdcoder.com --image-tag <version> --yes
+```
+
+完整 Rust 测试、clippy 与三套 Cargo feature check 仍属于合并前/发布后门禁（`pnpm check` / `pnpm verify`），不放在每次打包的快速前置路径中。
+
 ## 1. 命令速查（全部经 bin/）
 
 | 动作 | 命令 | 改动风险 |

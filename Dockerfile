@@ -61,7 +61,7 @@
 # trixie (glibc 2.41), not bookworm (2.36): the staged release binary is compiled on
 # ubuntu-24.04+ build hosts (glibc >= 2.39) and cannot load on a bookworm image
 # (GLIBC_2.38/2.39 not found at container start).
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG GATEWAY_BINARY=sdkwork-api-cloud-gateway
 ARG KNOWLEDGEBASE_RPC_BINARY=sdkwork-intelligence-knowledgebase-rpc-bin
@@ -119,19 +119,19 @@ RUN apt-get update \
 
 WORKDIR ${INSTALL_ROOT}
 # `--chown` gives every copied file the runtime owner as it lands, so no
-# recursive `chown` is needed afterwards. A `RUN chown -R` over this tree
-# rewrites ownership metadata for the whole install root — including the
-# ~500 MB gateway binary — which measured 230 s on the reference build host and
-# bloated the layer the same way. Everything else in this RUN is O(files).
+# recursive `chown` is needed afterwards. Executable modes are applied in the
+# fresh staging directory before this COPY (bin/sdkwork-api-cloud-gateway,
+# bin/sdkwork-intelligence-knowledgebase-rpc-bin, container/entrypoint and
+# container/knowledgebase-rpc-entrypoint); touching the 500+ MB binaries in a
+# later RUN would copy them up into a second layer and add minutes per release.
 COPY --chown=sdkwork:sdkwork . ${INSTALL_ROOT}
-RUN chmod 0755 ${INSTALL_ROOT}/bin/${GATEWAY_BINARY} \
-    ${INSTALL_ROOT}/bin/${KNOWLEDGEBASE_RPC_BINARY} \
-    ${INSTALL_ROOT}/container/entrypoint \
-    ${INSTALL_ROOT}/container/knowledgebase-rpc-entrypoint \
+RUN test -x ${INSTALL_ROOT}/bin/${GATEWAY_BINARY} \
+  && test -x ${INSTALL_ROOT}/bin/${KNOWLEDGEBASE_RPC_BINARY} \
+  && test -x ${INSTALL_ROOT}/container/entrypoint \
+  && test -x ${INSTALL_ROOT}/container/knowledgebase-rpc-entrypoint \
   && if [ -f ${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync ]; then \
-    chmod 0755 ${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync; \
+    test -x ${INSTALL_ROOT}/bin/sdkwork-skills-catalog-sync; \
   fi \
-  && mkdir -p /etc/sdkwork/api-gateway \
   && cp ${INSTALL_ROOT}/config/sdkwork-api-cloud-gateway.production.toml \
     ${CONFIG_FILE} \
   && chown sdkwork:sdkwork ${CONFIG_FILE}

@@ -22,7 +22,7 @@
 import { createHash } from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -43,7 +43,7 @@ import {
   assertModelsCatalogSource,
   missingModelsCatalogAssets,
   resolveCargoReleaseDir,
-  resolveDatabaseHostCratesFromMetadata,
+  resolveDatabaseAssetModulesFromMetadata,
   resolveModelsCatalogSourceRoot,
 } from './package-server.mjs';
 
@@ -98,7 +98,7 @@ const SKILLS_CATALOG_IMAGE_FILES = [
  * idempotent on an upgraded schema. The catalog's migration directory is its own
  * because a module migrates from `migrations/postgres/` only.
  */
-const SKILLS_CATALOG_RESTAMP_MIGRATIONS = [
+export const SKILLS_CATALOG_RESTAMP_MIGRATIONS = [
   { from: '0006_skills_market_snapshot.up.sql', to: '0100_skills_market_snapshot_restamp.up.sql' },
 ];
 const SKILLS_CATALOG_IMAGE_DESC = 'container/skills-catalog.json';
@@ -145,14 +145,6 @@ const APP_ID = 'sdkwork-api-cloud-gateway';
 const BINARY_NAME = 'sdkwork-api-cloud-gateway';
 const KNOWLEDGEBASE_RPC_BINARY_NAME = 'sdkwork-intelligence-knowledgebase-rpc-bin';
 const KNOWLEDGEBASE_ROOT = path.resolve(appRoot, '..', 'sdkwork-knowledgebase');
-// Database workspaces whose module requires non-database assets next to
-// `database/` under the packaged module root (mirrors sdkwork-cloudrouter's
-// extra paths and scripts/package-server.mjs). sdkwork-iam materializes its
-// module catalog from <module root>/iam/registry/iam-registry.config.json at
-// bootstrap time.
-const EXTRA_DATABASE_MODULE_PATHS = Object.freeze({
-  'sdkwork-iam': ['iam'],
-});
 // Image name + tag. Written as a join so the literal is not mistaken for a
 // pnpm script reference by the PNPM_SCRIPT_SPEC standard checker.
 const DEFAULT_IMAGE_TAG = ['sdkwork-api-cloud-gateway', 'local'].join(':');
@@ -182,6 +174,7 @@ Options:
                        (upgrade-only image for already-seeded databases; the
                        default build includes seed data).
   --force              Re-stage the build context even when inputs are cached.
+  --no-cache           Disable Docker builder cache for a strict cold image build.
   --check              Validate the build plan without building.
   --dry-run            Print the build plan without writing files.
   --validate-manifest  Validate dist/container-image.json without Cargo or Docker.
@@ -197,6 +190,7 @@ function parseArgs(argv = process.argv.slice(2)) {
     force: false,
     help: false,
     json: false,
+    noCache: false,
     skipBuild: false,
     withoutSeedsData: false,
     push: false,
@@ -219,6 +213,9 @@ function parseArgs(argv = process.argv.slice(2)) {
         break;
       case '--force':
         settings.force = true;
+        break;
+      case '--no-cache':
+        settings.noCache = true;
         break;
       case '--skip-build':
         settings.skipBuild = true;
@@ -288,38 +285,6 @@ async function loadCargoMetadata() {
     maxBuffer: 64 * 1024 * 1024,
   });
   return JSON.parse(stdout);
-}
-
-async function resolveDatabaseModules(metadata) {
-  const hostCrates = resolveDatabaseHostCratesFromMetadata(metadata);
-  const modules = [];
-  const discoveredWorkspaces = new Set();
-  for (const hostCrate of hostCrates) {
-    const workspaceRoot = path.resolve(hostCrate.crateRoot, '..', '..');
-    const workspace = path.basename(workspaceRoot);
-    if (discoveredWorkspaces.has(workspace)) {
-      continue;
-    }
-    const databaseRoot = path.join(workspaceRoot, 'database');
-    const manifestPath = path.join(databaseRoot, 'database.manifest.json');
-    if (!existsSync(manifestPath)) {
-      throw new Error(`${hostCrate.name} is missing ${manifestPath}`);
-    }
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    if (typeof manifest.moduleId !== 'string' || !manifest.moduleId.trim()) {
-      throw new Error(`${manifestPath} must declare a non-empty moduleId`);
-    }
-    modules.push({
-      databaseRoot,
-      hostCrate: hostCrate.name,
-      moduleId: manifest.moduleId,
-      workspace,
-      extraPaths: EXTRA_DATABASE_MODULE_PATHS[workspace] ?? [],
-    });
-    discoveredWorkspaces.add(workspace);
-  }
-  modules.sort((left, right) => left.workspace.localeCompare(right.workspace));
-  return modules;
 }
 
 // The container release matrix declares one container target per deployment
@@ -411,7 +376,7 @@ async function createBuildPlan(settings) {
   const manifestPath = path.join(appRoot, IMAGE_MANIFEST_FILE);
 
   const metadata = await loadCargoMetadata();
-  const databaseModules = await resolveDatabaseModules(metadata);
+  const databaseModules = resolveDatabaseAssetModulesFromMetadata(metadata);
 
   const plan = {
     schemaVersion: CONTAINER_IMAGE_MANIFEST_SCHEMA_VERSION,
@@ -438,6 +403,7 @@ async function createBuildPlan(settings) {
     cargoTarget,
     cargoTargetDir,
     releaseDir,
+    noCache: settings.noCache === true || ['1', 'true'].includes(String(process.env.SDKWORK_DOCKER_NO_CACHE ?? '').toLowerCase()),
     skipBuild: settings.skipBuild === true,
     // Default (and fresh-install) images carry the full seed data. The
     // --without-seeds-data variant is an upgrade-only image: it drops the
@@ -524,6 +490,7 @@ function renderBuildPlan(plan) {
     `[container-image-build]   push: ${plan.push}`,
     `[container-image-build]   Dockerfile: ${plan.imageFile}`,
     `[container-image-build]   image build dir: ${plan.imageBuildDir}`,
+    `[container-image-build]   docker cache: ${plan.noCache ? 'disabled (--no-cache)' : 'enabled'}`,
     `[container-image-build]   ${describeCargoBuildTargetDir(plan.cargoTarget)}`,
     `[container-image-build]   release binary: ${plan.binaryPath}`,
     `[container-image-build]   Knowledgebase RPC binary: ${plan.knowledgebaseRpcBinaryPath}`,
@@ -748,6 +715,17 @@ async function assembleBuildContext(plan) {
     path.join(appRoot, 'bin', 'container', 'knowledgebase-rpc-entrypoint'),
     path.join(plan.imageBuildDir, 'container', 'knowledgebase-rpc-entrypoint'),
   );
+  // `docker build` preserves modes from the staged context. Setting them here
+  // avoids a post-COPY `RUN chmod` over the 500+ MB gateway binary, which
+  // otherwise creates an extra copy-up layer on every release.
+  for (const executable of [
+    path.join(plan.imageBuildDir, plan.binaryName),
+    path.join(plan.imageBuildDir, plan.knowledgebaseRpcBinaryName),
+    path.join(plan.imageBuildDir, 'container', 'entrypoint'),
+    path.join(plan.imageBuildDir, 'container', 'knowledgebase-rpc-entrypoint'),
+  ]) {
+    await chmod(executable, 0o755);
+  }
   await writeFile(
     path.join(plan.imageBuildDir, 'container', 'metadata.json'),
     `${JSON.stringify(createContainerMetadata(plan), null, 2)}\n`,
@@ -932,10 +910,12 @@ export async function stageSkillsCatalog(plan) {
   // stages it beside the gateway binary so the image needs no toolchain.
   const loaderSource = await resolveSkillsCatalogLoaderBinary(plan.releaseDir);
   if (loaderSource !== undefined) {
+    const loaderDestination = path.join(plan.imageBuildDir, 'bin', SKILLS_CATALOG_LOADER_NAME);
     await copyBuildArtifact(
       loaderSource,
-      path.join(plan.imageBuildDir, 'bin', SKILLS_CATALOG_LOADER_NAME),
+      loaderDestination,
     );
+    await chmod(loaderDestination, 0o755);
   } else {
     console.log(
       `[container-image-build] no ${SKILLS_CATALOG_LOADER_NAME} binary found; `
@@ -1117,10 +1097,10 @@ function validateArchitectureMatch(plan, daemon) {
 async function buildImage(plan) {
   const args = [
     'build',
-    // --no-cache: the build context lives on drvfs (WSL mounts of Windows
-    // drives) where coarse timestamps can fool BuildKit's COPY cache; the
-    // image is small enough that full rebuilds stay fast.
-    '--no-cache',
+    // The apt/runtime base layer is independent of the release payload and is
+    // safe to reuse from the Docker builder cache. `--no-cache` remains an
+    // explicit opt-in for strict cold rebuilds.
+    ...(plan.noCache === true ? ['--no-cache'] : []),
     '--build-arg',
     `VERSION=${plan.package.version}`,
     '--build-arg',

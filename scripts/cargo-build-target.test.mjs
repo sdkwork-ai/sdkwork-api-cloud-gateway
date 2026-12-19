@@ -13,8 +13,10 @@ import test from 'node:test';
 
 import {
   WINDOWS_PASSTHROUGH_FILESYSTEM_TYPES,
+  canonicalOemCargoTargetDir,
   describeCargoBuildTargetDir,
   isWindowsPassthroughFilesystem,
+  normalizeOemDomain,
   probeFilesystemType,
   resolveCacheRoot,
   resolveCargoBuildTargetDir,
@@ -53,6 +55,68 @@ test('an explicit CARGO_TARGET_DIR always wins', () => {
     resolve({ env: { CARGO_TARGET_DIR: 'custom' }, platform: 'win32' }).source,
     'explicit',
   );
+});
+
+test('Linux OEM builds default to the canonical per-OEM Cargo cache', () => {
+  const canonical = path.join(path.sep, 'home', 'birdcoder.com', 'cargo-target');
+  const resolved = resolve({
+    env: { SDKWORK_OEM_DOMAIN: 'BirdCoder.com' },
+    filesystemType: 'ext2/ext3',
+  });
+
+  assert.equal(resolved.targetDir, canonical);
+  assert.equal(resolved.source, 'oem-domain');
+  assert.equal(canonicalOemCargoTargetDir('birdcoder.com'), canonical);
+  assert.equal(normalizeOemDomain(' BIRDCODER.com '), 'birdcoder.com');
+  assert.match(
+    describeCargoBuildTargetDir(resolved),
+    /per-OEM canonical cache/u,
+  );
+});
+
+test('Linux OEM builds reject a split CARGO_TARGET_DIR unless explicitly overridden', () => {
+  const canonical = path.join(path.sep, 'home', 'birdcoder.com', 'cargo-target');
+  const split = path.resolve(path.sep, 'home', 'sdkwork', 'cargo-target');
+
+  assert.deepEqual(
+    resolve({
+      env: {
+        SDKWORK_OEM_DOMAIN: 'birdcoder.com',
+        CARGO_TARGET_DIR: canonical,
+      },
+      filesystemType: 'ext2/ext3',
+    }),
+    { targetDir: canonical, source: 'explicit', filesystemType: '' },
+  );
+
+  assert.throws(
+    () => resolve({
+      env: {
+        SDKWORK_OEM_DOMAIN: 'birdcoder.com',
+        CARGO_TARGET_DIR: split,
+      },
+      filesystemType: 'ext2/ext3',
+    }),
+    /splits the birdcoder\.com build cache/u,
+  );
+
+  assert.equal(
+    resolve({
+      env: {
+        SDKWORK_OEM_DOMAIN: 'birdcoder.com',
+        CARGO_TARGET_DIR: split,
+        SDKWORK_ALLOW_CARGO_TARGET_OVERRIDE: '1',
+      },
+      filesystemType: 'ext2/ext3',
+    }).targetDir,
+    split,
+  );
+});
+
+test('OEM domain validation rejects path-like values', () => {
+  for (const invalid of ['', 'birdcoder', '../birdcoder.com', 'birdcoder.com/evil', 'bird coder.com']) {
+    assert.throws(() => normalizeOemDomain(invalid), /SDKWORK_OEM_DOMAIN|invalid SDKWORK_OEM_DOMAIN/u);
+  }
 });
 
 test('a Windows passthrough mount relocates the target directory into the guest cache', () => {

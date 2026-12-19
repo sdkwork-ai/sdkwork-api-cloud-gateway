@@ -22,10 +22,15 @@
  *
  * Precedence:
  *   1. an explicit `CARGO_TARGET_DIR` (absolute or repository-relative) always
- *      wins, so CI and developers keep full control;
- *   2. non-Linux hosts keep the historical `<appRoot>/target`;
- *   3. Linux hosts on a native filesystem keep `<appRoot>/target`;
- *   4. Linux hosts on a Windows passthrough mount relocate to
+ *      wins for non-OEM builds; OEM builds validate it against the canonical
+ *      per-OEM cache unless `SDKWORK_ALLOW_CARGO_TARGET_OVERRIDE=1`;
+ *   2. a Linux OEM build defaults to `/home/<oem-domain>/cargo-target` when
+ *      `SDKWORK_OEM_DOMAIN` is set, so host and container builds share one
+ *      warm cache instead of silently splitting across `./target` and stale
+ *      container mounts;
+ *   3. non-Linux hosts keep the historical `<appRoot>/target`;
+ *   4. Linux hosts on a native filesystem keep `<appRoot>/target`;
+ *   5. Linux hosts on a Windows passthrough mount relocate to
  *      `<cacheRoot>/sdkwork/cargo-target/<appId>`.
  *
  * `resolveCargoTargetDir()` in `package-server.mjs` keeps its pure
@@ -58,6 +63,36 @@ export const WINDOWS_PASSTHROUGH_FILESYSTEM_TYPES = Object.freeze([
 
 /** Cache directory name used under the guest's cache root. */
 export const RELOCATED_TARGET_NAMESPACE = Object.freeze(['sdkwork', 'cargo-target']);
+
+/**
+ * Normalize an OEM domain used as a directory segment.
+ *
+ * @param {string | null | undefined} value Raw `SDKWORK_OEM_DOMAIN`.
+ * @returns {string} Lowercase DNS-style domain.
+ */
+export function normalizeOemDomain(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  if (!normalized) {
+    throw new Error('SDKWORK_OEM_DOMAIN is required for an OEM Cargo target directory');
+  }
+  if (
+    normalized.length > 253
+    || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u.test(normalized)
+  ) {
+    throw new Error(`invalid SDKWORK_OEM_DOMAIN '${value}'`);
+  }
+  return normalized;
+}
+
+/**
+ * Canonical per-OEM Cargo target directory used by release builds.
+ *
+ * @param {string} domain OEM domain (for example `birdcoder.com`).
+ * @returns {string} Absolute `/home/<domain>/cargo-target` path.
+ */
+export function canonicalOemCargoTargetDir(domain) {
+  return path.join(path.sep, 'home', normalizeOemDomain(domain), 'cargo-target');
+}
 
 /**
  * Whether a filesystem type name identifies a Windows passthrough mount.
@@ -153,11 +188,32 @@ export function resolveCargoBuildTargetDir({
     throw new Error('resolveCargoBuildTargetDir requires an appId');
   }
 
+  const oemDomain = platform === 'linux' && String(env.SDKWORK_OEM_DOMAIN ?? '').trim()
+    ? normalizeOemDomain(env.SDKWORK_OEM_DOMAIN)
+    : '';
+  const canonicalOemTarget = oemDomain ? canonicalOemCargoTargetDir(oemDomain) : '';
   const explicit = String(env.CARGO_TARGET_DIR ?? '').trim();
   if (explicit) {
+    const explicitTarget = path.resolve(appRoot, explicit);
+    if (canonicalOemTarget && env.SDKWORK_ALLOW_CARGO_TARGET_OVERRIDE !== '1') {
+      if (explicitTarget !== canonicalOemTarget) {
+        throw new Error(
+          `CARGO_TARGET_DIR=${explicitTarget} splits the ${oemDomain} build cache; `
+          + `set CARGO_TARGET_DIR=${canonicalOemTarget} or SDKWORK_ALLOW_CARGO_TARGET_OVERRIDE=1 for a deliberate override`,
+        );
+      }
+    }
     return {
-      targetDir: path.resolve(appRoot, explicit),
+      targetDir: explicitTarget,
       source: 'explicit',
+      filesystemType: '',
+    };
+  }
+
+  if (canonicalOemTarget) {
+    return {
+      targetDir: canonicalOemTarget,
+      source: 'oem-domain',
       filesystemType: '',
     };
   }
@@ -190,6 +246,8 @@ export function describeCargoBuildTargetDir(resolved) {
   switch (resolved?.source) {
     case 'explicit':
       return `cargo target dir: ${targetDir} (CARGO_TARGET_DIR)`;
+    case 'oem-domain':
+      return `cargo target dir: ${targetDir} (per-OEM canonical cache)`;
     case 'relocated-posix':
       return `cargo target dir: ${targetDir} (relocated off the ${resolved.filesystemType || 'passthrough'} mount; set CARGO_TARGET_DIR to override)`;
     default:

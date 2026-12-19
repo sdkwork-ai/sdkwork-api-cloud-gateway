@@ -16,7 +16,9 @@ import {
 
 test('parseArgs defaults to the with-seeds variant', () => {
   assert.equal(parseArgs([]).withoutSeedsData, false)
+  assert.equal(parseArgs([]).noCache, false)
   assert.equal(parseArgs(['--without-seeds-data']).withoutSeedsData, true)
+  assert.equal(parseArgs(['--no-cache']).noCache, true)
 })
 
 test('stripSeedsDataFromBuildContext removes seed payloads and disables boot seeding', async () => {
