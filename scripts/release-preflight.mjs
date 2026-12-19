@@ -533,6 +533,41 @@ function compareDatabaseSnapshots(currentSnapshot, baselineFiles) {
   };
 }
 
+function validateDatabaseDiff(diff) {
+  const issues = [];
+  const warnings = [];
+  const changedMigrations = diff.changed.filter((key) => !key.includes('/ddl/baseline/'));
+  const changedBaselines = diff.changed.filter((key) => key.includes('/ddl/baseline/'));
+  if (changedMigrations.length > 0) {
+    issues.push(
+      `retroactive database migration edits detected: ${changedMigrations.slice(0, 12).join(', ')}`,
+    );
+  }
+  const addedMigrationModules = new Set(
+    diff.added
+      .filter((key) => key.includes('/migrations/'))
+      .map((key) => key.split('/')[0]),
+  );
+  const allowedBaselines = changedBaselines.filter((key) =>
+    addedMigrationModules.has(key.split('/')[0]),
+  );
+  const orphanBaselines = changedBaselines.filter(
+    (key) => !addedMigrationModules.has(key.split('/')[0]),
+  );
+  if (orphanBaselines.length > 0) {
+    issues.push(
+      `retroactive database baseline edits without a new forward migration detected: ${orphanBaselines.slice(0, 12).join(', ')}`,
+    );
+  }
+  for (const key of allowedBaselines) {
+    warnings.push(`database baseline synchronized with a new forward migration: ${key}`);
+  }
+  if (diff.removed.length > 0) {
+    issues.push(`database migration/baseline files disappeared: ${diff.removed.slice(0, 12).join(', ')}`);
+  }
+  return { issues, warnings };
+}
+
 function loadBaselineSnapshot(root, databaseModules) {
   const files = new Map();
   if (!existsSync(root)) return files;
@@ -567,12 +602,9 @@ function checkDatabaseUpdates({ settings, databaseModules }) {
       'database migration baseline unavailable; validated assets but could not diff against a previous build',
     );
   }
-  if (diff.changed.length > 0) {
-    issues.push(`retroactive database migration/baseline edits detected: ${diff.changed.slice(0, 12).join(', ')}`);
-  }
-  if (diff.removed.length > 0) {
-    issues.push(`database migration/baseline files disappeared: ${diff.removed.slice(0, 12).join(', ')}`);
-  }
+  const diffValidation = validateDatabaseDiff(diff);
+  issues.push(...diffValidation.issues);
+  warnings.push(...diffValidation.warnings);
   return {
     issues,
     warnings,
@@ -741,5 +773,6 @@ export {
   buildInputRepositories,
   compareDatabaseSnapshots,
   parseArgs,
+  validateDatabaseDiff,
   validateDatabaseAssets,
 };

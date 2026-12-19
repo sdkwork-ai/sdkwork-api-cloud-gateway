@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   compareDatabaseSnapshots,
   parseArgs,
+  validateDatabaseDiff,
   validateDatabaseAssets,
 } from './release-preflight.mjs';
 
@@ -116,4 +117,28 @@ test('database snapshot comparison reports added, changed, and removed migration
     changed: ['sdkwork-alpha/migrations/postgres/0003_edit.up.sql'],
     removed: ['sdkwork-alpha/migrations/postgres/0004_removed.up.sql'],
   });
+});
+
+test('database diff allows a baseline fold only with a new forward migration', () => {
+  const allowed = validateDatabaseDiff({
+    added: ['sdkwork-alpha/migrations/postgres/0023_catalog_visibility.up.sql'],
+    changed: ['sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql'],
+    removed: [],
+  });
+  assert.deepEqual(allowed.issues, []);
+  assert.match(allowed.warnings.join('\n'), /baseline synchronized with a new forward migration/u);
+
+  const orphan = validateDatabaseDiff({
+    added: [],
+    changed: ['sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql'],
+    removed: [],
+  });
+  assert.match(orphan.issues.join('\n'), /baseline edits without a new forward migration/u);
+
+  const editedMigration = validateDatabaseDiff({
+    added: ['sdkwork-alpha/migrations/postgres/0023_catalog_visibility.up.sql'],
+    changed: ['sdkwork-alpha/migrations/postgres/0022_existing.up.sql'],
+    removed: [],
+  });
+  assert.match(editedMigration.issues.join('\n'), /retroactive database migration edits/u);
 });
