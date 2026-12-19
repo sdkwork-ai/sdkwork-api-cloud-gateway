@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.242",
+    "currentVersion": "0.1.243",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.242"
+      "BETA": "0.1.243"
     },
     "notes": [
       {
-        "version": "0.1.242",
+        "version": "0.1.243",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.243",
+        "summary": "Fixes production error-log regressions after the 0.1.242 rollout: membership catalog list APIs no longer return 503 on an existing single workspace schema because the current-schema migration adds membership_plan.visible_on_storefront and membership_catalog_visibility and the request-time cross-schema probe has been removed; Cloud Router official account-group initialization now stores valid empty JSON arrays for billing schedules; certificate archive retries no longer reclaim FAILED rows or write attempt_count 101, and legacy PUBLIC archive rows are settled as SKIPPED instead of looping. Also codifies the one-workspace-schema invariant in sdkwork-specs and synchronizes it into every independent repository and application AGENTS.md.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(membership): add forward migration 0023 for visible_on_storefront and membership_catalog_visibility, refresh baseline/contract, and remove VisibilitySchema request-time compatibility branches",
+          "fix(cloudrouter): initialize default GroupBillingScheduleColumns JSONB fields as [] so upstreamAccountGroups.initializeOfficial no longer returns 500",
+          "fix(deploy): exclude FAILED certificate archive rows from claims, clamp attempt_count to the database ceiling, and SKIP unsupported legacy PUBLIC archive rows",
+          "docs(database): add DATABASE_SPEC §3.3 and DATABASE_FRAMEWORK_SPEC §4.1.1/§7.4 single-workspace-schema rules and sync the managed AGENTS.md contract across sdkwork-space",
+          "release: 0.1.243 immutable tag built from the current dependency revisions and fresh staging"
+        ]
+      },
+      {
+        "version": "0.1.242",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.242",
         "summary": "Runtime assembly and fast release hardening: declare the IM Cloud backend application routes in specs/component.spec.json so the embedded API composition no longer rejects the nine /backend/v3/api/admin/cloud/applications routes; add a fast read-only release preflight covering build-input freshness, database migration immutability, API/schema contracts, and Node tests; enforce the canonical per-OEM Cargo target directory, safe Docker layer caching, staged executable modes, a pinned base image digest, Skills catalog reuse, and immutable image-tag protection. 0.1.226 remains the rollback target on api.birdcoder.com.",
         "content": "PENDING-VERIFICATION",
