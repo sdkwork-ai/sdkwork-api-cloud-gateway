@@ -9,11 +9,11 @@ SDKWORK_IMAGE_NAME="sdkwork-api-cloud-gateway"
 SDKWORK_APP_TYPES="server"
 
 # Operations wiring (OPERATIONS_SPEC.md): the compose service carrying the
-# liveness probe, the probe path used by the container healthcheck and release
-# gate (/readyz remains the dependency-readiness endpoint), and the
-# per-environment host port it is published on (DOCKER_SPEC.md §3).
+# readiness healthcheck (/readyz), the probe path used by doctor/release
+# verification, and the per-environment host port it is published on
+# (DOCKER_SPEC.md §3).
 SDKWORK_PRIMARY_SERVICE="gateway"
-SDKWORK_HEALTH_PATH="/healthz"
+SDKWORK_HEALTH_PATH="/readyz"
 SDKWORK_CONFIG_ENV_SUBDIR="env"
 
 # Install/upgrade resolve the newest packaged install bundle via the shared

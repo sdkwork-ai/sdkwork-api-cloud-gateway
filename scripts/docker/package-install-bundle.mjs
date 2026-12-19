@@ -488,6 +488,7 @@ async function main() {
         dependencyModes: ['external', 'embedded'],
         multiInstance: true,
         healthPath: '/healthz',
+        readinessPath: '/readyz',
         createdAt: new Date().toISOString(),
         spec: [
           'DEPLOYMENT_SPEC.md#6',

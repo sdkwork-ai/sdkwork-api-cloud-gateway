@@ -279,17 +279,22 @@ resolve_topology() {
 instance_port() { echo $((HOST_PORT_BASE + ($1 - 1) * 10)); }
 
 # --- health probe ------------------------------------------------------------------------
-probe_once() {
-  # probe_once <port> -> 0 when /healthz answers 2xx
+probe_path() {
+  local port="$1" path="$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$1/healthz" 2>/dev/null
+    curl -fsS -m 5 -o /dev/null "http://127.0.0.1:${port}${path}" 2>/dev/null
   else
-    wget -q -T 5 -O /dev/null "http://127.0.0.1:$1/healthz" 2>/dev/null
+    wget -q -T 5 -O /dev/null "http://127.0.0.1:${port}${path}" 2>/dev/null
   fi
 }
 
+probe_once() {
+  # Deploy is not healthy until both liveness and dependency readiness answer.
+  probe_path "$1" /healthz && probe_path "$1" /readyz
+}
+
 probe_fleet() {
-  # probe_fleet <label> — every instance must answer /healthz within budget
+  # probe_fleet <label> — every instance must answer /healthz and /readyz
   local label="$1" index port waited ok
   for index in $(seq 1 "${REPLICAS}"); do
     port="$(instance_port "${index}")"

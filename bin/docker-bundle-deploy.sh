@@ -884,7 +884,7 @@ apply() {
   done
   info "environment ${ENVIRONMENT}: ${REPLICAS} gateway instance(s) applied"
   info "instance host ports: $((HOST_PORT_BASE)) (+10 per instance) -> container ${GATEWAY_CONTAINER_PORT:-3900}"
-  info "health: curl http://127.0.0.1:${HOST_PORT_BASE}/healthz"
+  info "health: curl http://127.0.0.1:${HOST_PORT_BASE}/healthz (readiness: /readyz)"
 }
 
 # --- instance project discovery -------------------------------------------------------
