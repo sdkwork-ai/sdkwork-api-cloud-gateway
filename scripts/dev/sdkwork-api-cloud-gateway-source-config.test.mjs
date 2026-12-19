@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,11 @@ import {
 } from './sdkwork-api-cloud-gateway-source-config.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const canonicalProfile = readFileSync(
+  path.join(appRoot, 'etc', 'topology', 'standalone.production.env'),
+  'utf8',
+);
+const selectedOemDomain = /^SDKWORK_OEM_DOMAIN=(.+)$/mu.exec(canonicalProfile)?.[1]?.trim() ?? '';
 
 test('standalone development resolves the tracked PostgreSQL gateway profile', () => {
   const profile = resolveGatewaySourceProfile({
@@ -34,9 +40,10 @@ test('cloud development selects only an explicit remote gateway', () => {
 
   assert.doesNotThrow(() => assertRemoteCloudDevelopmentProfile(profile));
   assert.equal(profile.runtimeConfig, undefined);
+  assert.ok(selectedOemDomain, 'canonical profile must declare SDKWORK_OEM_DOMAIN');
   assert.equal(
     profile.env.SDKWORK_API_CLOUD_GATEWAY_PUBLIC_HTTP_URL,
-    'https://api-dev.birdcoder.com',
+    `https://api-dev.${selectedOemDomain}`,
   );
 });
 
