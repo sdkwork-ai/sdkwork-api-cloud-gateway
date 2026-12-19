@@ -2,6 +2,17 @@
 
 适用环境：`development|test|staging|demo|production`。所有命令默认在本机 WSL 执行，远程主机加 `--host ssh://[user@]host[:port]`。
 
+## 0. OEM 一键发布（推荐）
+
+```bash
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <新的不可变版本号> --yes
+```
+
+该命令显式选择一个 OEM，依次执行快速单测/schema/迁移校验、不可变镜像构建或验证复用、全新
+OEM 隔离安装包、制品回读、仅安装包备份（保留 5 份，不备份数据库）、部署和健康检查。加
+`--dry-run` 只看计划；同一健康版本重复执行是 no-op，不需要手工改拓扑文件或按 mtime 挑包。
+
 ## 1. 构建与打包
 
 ```bash

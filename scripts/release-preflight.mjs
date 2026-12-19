@@ -81,6 +81,8 @@ const NODE_TEST_FILES = Object.freeze([
   'scripts/skills-catalog-staging.test.mjs',
   'scripts/release-preflight.test.mjs',
   'scripts/release-package-container.test.mjs',
+  'scripts/release-source-identity.test.mjs',
+  'scripts/oem-release.test.mjs',
   'scripts/oem-release-context.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-cargo-env.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-env.test.mjs',
@@ -128,6 +130,7 @@ function parseArgs(argv = process.argv.slice(2)) {
   const settings = {
     allowDirty: false,
     allowUnpushed: false,
+    buildContainer: '',
     dbBaseline: '',
     help: false,
     json: false,
@@ -143,6 +146,9 @@ function parseArgs(argv = process.argv.slice(2)) {
         break;
       case '--db-baseline':
         settings.dbBaseline = argv[++index] ?? '';
+        break;
+      case '--build-container':
+        settings.buildContainer = argv[++index] ?? '';
         break;
       case '--allow-dirty':
         settings.allowDirty = true;
@@ -179,6 +185,8 @@ Options:
   --oem-domain <domain>  Explicit OEM domain (required for OEM-hosting roots)
   --db-baseline <dir>    Previous database-modules directory for migration diff
                          (default: dist/container-image-build/database-modules)
+  --build-container <img> Image build runs in this Linux toolchain container; skip
+                         host-side writability checks for the canonical OEM cache
   --allow-dirty          Report dirty build inputs as warnings (local checks only)
   --allow-unpushed       Do not fail when gateway HEAD is ahead of origin/main
   --json                 Print machine-readable results
@@ -220,6 +228,13 @@ function resolveOemSelection(settings) {
     appId: APP_ID,
     env: { ...process.env, SDKWORK_OEM_DOMAIN: domain },
   });
+  if (settings.buildContainer) {
+    // The actual Cargo build runs in the toolchain container, which maps the
+    // canonical /home/<domain>/cargo-target to a host bind or OEM-named Docker
+    // volume. This host preflight only runs metadata/fmt/Node gates and must
+    // not reject an otherwise valid container-only cache path.
+    return { domain, cargoTarget };
+  }
   const parent = path.dirname(cargoTarget.targetDir);
   try {
     if (existsSync(cargoTarget.targetDir)) {
@@ -647,6 +662,7 @@ function runContractGates(env, verbose, selection) {
           oemContext.key,
           '--all',
           '--require-materialized',
+          '--release-context',
         ],
         { env, timeoutMs: 180_000 },
       );
@@ -661,19 +677,20 @@ function runContractGates(env, verbose, selection) {
         durationMs: 0,
       });
     }
+    // Container releases render their OEM runtime environment directly from
+    // the immutable binding. They must not rewrite or verify the tracked
+    // canonical topology carrier, which belongs to one developer profile at
+    // a time and would otherwise dirty the repository on every OEM switch.
     const result = runProcess(
       process.execPath,
       [
-        path.join(appRoot, '..', 'sdkwork-specs', 'tools', 'oem-build-context.mjs'),
-        '--root',
-        appRoot,
+        path.join(appRoot, 'scripts', 'check-oem-release.mjs'),
         '--oem-domain',
         selection.domain,
-        '--check',
       ],
       { env, timeoutMs: 180_000 },
     );
-    results.push({ name: 'oem-build-context', ...result });
+    results.push({ name: 'oem-release-context', ...result });
     if (verbose && result.stdout.trim()) process.stdout.write(result.stdout);
   }
   return results;

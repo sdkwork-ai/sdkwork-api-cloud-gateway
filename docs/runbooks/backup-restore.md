@@ -1,63 +1,52 @@
 # 备份与恢复 Runbook（sdkwork-api-cloud-gateway）
 
-规范：OPERATIONS_SPEC.md §5（RPO：生产 24h + 每次升级前；RTO：生产 4h）。
-备份集生成在目标机 `/opt/deploy/sdkwork-api-cloud-gateway/backups/`，包含：配置（env 链）、
-数据库（pg_dump 自定义格式）、卷（可选）、manifest.json + 每组件 `.sha256`。
+规范：`OPERATIONS_SPEC.md` §5.4 的 OEM 安装包备份配置。备份生成在目标机
+`/opt/deploy/sdkwork-api-cloud-gateway/backups/`，**只包含 Docker 安装包/控制文件**
+（镜像归档校验、manifest、compose、部署脚本和域命名 OEM 元数据），每个包都有 `.sha256`。
+实时 `env/*.env`、`release-state/`、数据库和运行卷明确排除。
 
 ## 1. 备份
 
 ```bash
-bin/backup.sh create --environment demo                      # 配置 + 数据库 + 卷
-bin/backup.sh create --environment demo --no-volumes         # 配置 + 数据库
-bin/backup.sh list  --environment demo
+bin/backup.sh create --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/backup.sh list   --environment production --host ssh://ubuntu@api.birdcoder.com
 ```
 
-生产建议加到 cron（每天 02:30）：
-```cron
-30 2 * * * cd <workspace-root>/sdkwork-api-cloud-gateway && bin/docker-deploy.sh status --environment production >/dev/null
-30 2 * * * <repo>/bin/backup.sh create --environment production --host ssh://ops@db-host
-```
+`bin/docker-release.sh` 和 `bin/docker-deploy.sh upgrade` 会在同步新安装包之前自动调用同一个
+模块备份逻辑，因此不需要另写数据库备份命令。
 
 ## 2. 校验
 
 ```bash
-bin/backup.sh verify --environment demo                     # 最新一组
-bin/backup.sh verify --environment demo --set <set名>       # 指定一组
+bin/backup.sh verify --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/backup.sh verify --environment production --host ssh://ubuntu@api.birdcoder.com \
+  --set docker-install-package-0.1.246-20261219T200528Z.tar
 ```
 
-## 3. 恢复（破坏性，需 --yes）
+验证会重算 `.sha256` 并读取 tar 条目；失败立即报错。
+
+## 3. 恢复
+
+安装包备份不包含实时配置、数据库或卷，因此不允许用
+`bin/backup.sh restore` 原地覆盖在线服务。恢复使用已验证的版本回滚/重发布会话：
 
 ```bash
-bin/backup.sh restore --environment demo --set <set名> --yes
-bin/backup.sh restore --environment demo --component config --set <set名> --yes  # 只恢复配置
-bin/docker-deploy.sh install --environment demo        # 恢复后重新拉起
+bin/docker-deploy.sh rollback --environment production --oem-domain <domain> --yes
+# 或显式前向重发已验证的不可变版本
+bin/docker-release.sh --environment production --oem-domain <domain> --yes
 ```
 
-restore 流程：校验 checksum → `deploy.sh --down` 停栈 → 恢复所选组件 →
-打印重新启动命令。数据库恢复用 `pg_restore --clean --if-exists`（forward-only
-迁移回退的唯一受支持路径）。
+`bin/backup.sh restore` 对该配置会先校验包，再拒绝原地恢复并提示上述安全路径。
 
-## 4. 演练（每季度）
+## 4. 保留与清理
 
-1. 选一组最近的备份：`bin/backup.sh list --environment demo`；
-2. 在隔离目标机上恢复：`--host ssh://<scratch-host>`；
-3. `bin/doctor.sh --environment demo` 全绿；
-4. 记录耗时，确认满足 RTO（生产 4h）。
+模块固定保留最近 **5** 份 Docker 安装包；按修改时间倒序，只删除经过文件名形状校验的精确
+`.tar` 与 `.sha256`。不会触碰旧全量备份集、nginx 事故快照或其他文件。
 
-## 5. 保留与清理
-
-| 环境 | 保留代数 |
-|---|---|
-| development / test | 3 |
-| staging / demo | 7 |
-| production | 30 + 每次发布前的最后一份 |
-
-清理使用 `--purge` 前先备份：
+使用 `--purge` 前仍会先保存安装包备份：
 ```bash
-bin/backup.sh create --environment demo
-bin/docker-deploy.sh down --environment demo --purge --yes
+bin/backup.sh create --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/docker-deploy.sh down --environment production --purge --yes
 ```
 
-## 6. 数据库连接键
-
-本模块使用 `GATEWAY_POSTGRES_*` 前缀；`host.docker.internal` 在宿主侧自动映射为 `127.0.0.1`。
+该模式故意没有数据库连接键，也不会执行 `pg_dump`/`pg_restore`。

@@ -250,10 +250,28 @@ append_ledger() {
 json_or_null() { if [ -n "$1" ]; then printf '"%s"' "$(json_escape "$1")"; else printf 'null'; fi; }
 
 write_current() {
-  # write_current <version> <imageRef> <imageId> <replicas> <hostPortBase> <depsMode>
+  # write_current <version> <imageRef> <imageId> <replicas> <hostPortBase> <depsMode> <bundleDigest> <oemDomain>
   mkdir_state
-  printf '{"version":"%s","imageRef":"%s","imageId":"%s","deployedAt":"%s","replicas":%s,"hostPortBase":%s,"depsMode":"%s"}\n' \
-    "$1" "$2" "$3" "$(now_iso)" "$4" "$5" "$6" > "${CURRENT_FILE}"
+  printf '{"version":"%s","imageRef":"%s","imageId":"%s","deployedAt":"%s","replicas":%s,"hostPortBase":%s,"depsMode":"%s","bundleDigest":"%s","oemDomain":"%s"}\n' \
+    "$1" "$(json_escape "$2")" "$3" "$(now_iso)" "$4" "$5" "$6" "$(json_escape "${7:-}")" "$(json_escape "${8:-}")" > "${CURRENT_FILE}"
+}
+
+bundle_release_digest() {
+  # Hash the installer-control files only. Runtime env and release state are
+  # live host state and deliberately excluded, so an idempotent re-run can
+  # recognize the same installer even after local configuration was updated.
+  [ -n "${BUNDLE_ROOT}" ] && [ -d "${BUNDLE_ROOT}" ] || return 0
+  (
+    cd "${BUNDLE_ROOT}" || exit 1
+    find . -type f \
+      ! -path './env/*' \
+      ! -path './release-state/*' \
+      ! -path './image.tar.gz' \
+      -print | LC_ALL=C sort | while IFS= read -r file; do
+        [ -f "${file}" ] || continue
+        printf '%s  %s\n' "$(sha256sum "${file}" | awk '{print $1}')" "${file}"
+      done | sha256sum | awk '{print $1}'
+  )
 }
 
 read_current_field() {
@@ -374,6 +392,7 @@ previous_successful_version() {
 
 action_deploy() {
   local target_tag target_ref target_id from_version probe_ok=1
+  local bundle_digest current_bundle current_oem current_replicas
   target_tag="${IMAGE_TAG}"
   [ -n "${target_tag}" ] || target_tag="$(resolve_image_tag)"
   require_tag_shape "${target_tag}"
@@ -440,6 +459,25 @@ action_deploy() {
     fi
   fi
 
+  resolve_topology
+  bundle_digest="$(bundle_release_digest)"
+  current_bundle="$(read_current_field bundleDigest)"
+  current_oem="$(read_current_field oemDomain)"
+  current_replicas="$(read_current_field replicas)"
+  target_id="$(image_id "${target_ref}")"
+  if [ -n "${from_version}" ] \
+     && [ "${from_version}" = "${target_tag}" ] \
+     && [ -n "${bundle_digest}" ] \
+     && [ "${current_bundle}" = "${bundle_digest}" ] \
+     && [ "${current_oem}" = "${OEM_DOMAIN}" ] \
+     && [ "${current_replicas}" = "${REPLICAS}" ] \
+     && [ "$(read_current_field depsMode)" = "${DEPS_MODE}" ] \
+     && [ "$(read_current_field imageId)" = "${target_id}" ] \
+     && probe_fleet "post-deploy"; then
+    info "verified no-op: ${target_tag} and installer ${bundle_digest:0:12} are already live and healthy"
+    return 0
+  fi
+
   info "deploy ${from_version:-<initial>} -> ${target_tag} (${target_ref})"
   local fail_note="health gate failed"
   if ! deploy_sh --image-tag "${target_tag}" \
@@ -454,7 +492,7 @@ action_deploy() {
 
   if [ "${probe_ok}" -eq 1 ]; then
     target_id="$(image_id "${target_ref}")"
-    write_current "${target_tag}" "${target_ref}" "${target_id}" "${REPLICAS}" "${HOST_PORT_BASE}" "${DEPS_MODE}"
+    write_current "${target_tag}" "${target_ref}" "${target_id}" "${REPLICAS}" "${HOST_PORT_BASE}" "${DEPS_MODE}" "${bundle_digest}" "${OEM_DOMAIN}"
     append_ledger "deploy" "$(json_or_null "${from_version}")" "\"${target_tag}\"" "${target_ref}" "${target_id}" "success" "health gate passed"
     info "release ${target_tag} is live on ${ENVIRONMENT} (ledger: ${LEDGER_FILE})"
     return 0
@@ -497,7 +535,7 @@ action_rollback_core() {
     die "rollback to ${target} applied but the health gate failed — escalate (logs, previous bundle)"
   fi
   target_id="$(image_id "${target_ref}")"
-  write_current "${target}" "${target_ref}" "${target_id}" "${REPLICAS}" "${HOST_PORT_BASE}" "${DEPS_MODE}"
+  write_current "${target}" "${target_ref}" "${target_id}" "${REPLICAS}" "${HOST_PORT_BASE}" "${DEPS_MODE}" "$(bundle_release_digest)" "${OEM_DOMAIN}"
   append_ledger "rollback" "$(json_or_null "${from_version}")" "\"${target}\"" "${target_ref}" "${target_id}" "success" "${note}"
   info "rolled back to ${target}; ${from_version:-unknown} stays in the ledger for a later forward rollback"
 }

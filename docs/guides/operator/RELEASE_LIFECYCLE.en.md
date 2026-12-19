@@ -4,19 +4,24 @@
 > Docker deployment of sdkwork-api-cloud-gateway.
 > Prerequisite: [Docker Foolproof Install Guide](docker-install.en.md) — that guide covers the
 > first install; this guide covers day-2 releases.
-> Single command channel: the `bin/` nine-entrypoint family (`MODULE_BIN_SPEC.md`). Every
-> release action (including rolling apply on the target host, health gating, and ledger
-> bookkeeping) is driven by `bin/docker-deploy.sh`; the in-bundle executors are internal
-> implementation details of `bin/` — operators never call scripts by hand.
+> Single command channel: the `bin/` entrypoint family (`MODULE_BIN_SPEC.md`). A complete OEM
+> release uses `bin/docker-release.sh`; the lower-level `bin/docker-deploy.sh` drives rolling
+> apply, health gating, and ledger bookkeeping. In-bundle executors remain private implementation
+> details — operators never call scripts by hand.
 
 ## TL;DR
 
-Daily release is two commands:
+Daily OEM release is one command:
 
 ```bash
-bin/docker-image.sh build                                          # build the canonical image (tag from agent.app.config.json)
-bin/docker-deploy.sh upgrade --environment production --image-tag <version>   # upgrade (health gate + auto-rollback + ledger)
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <new-immutable-version> --yes
 ```
+
+Add `--dry-run` to print the full phase plan without building, backing up, transferring, or mutating
+the remote host. On a host without OpenSSL/Opus headers, add
+`--build-container sdkwork-gateway-build:bookworm-tools-0.1.23`: the same `bin/` build entrypoint
+runs inside the pinned Linux toolchain while retaining `/home/<oem-domain>/cargo-target`.
 
 When something breaks, one more:
 
@@ -24,19 +29,22 @@ When something breaks, one more:
 bin/docker-deploy.sh rollback --environment production             # back to the previous successful version in seconds
 ```
 
-Append `--host ssh://[user@]host[:port]` for remote targets; `--dry-run` prints the plan
-without side effects; production requires explicit `--yes`.
+The OEM remote target is derived from `--oem-domain` as `ubuntu@api.<domain>` (with the tier
+suffix for non-production environments); do not pass a different `--host`. `--dry-run` prints the
+plan without side effects; production requires explicit `--yes`.
 
 ## 0. Fast, safe container release flow (OEM)
 
-First bump `agent.app.config.json` `release.currentVersion` to a **new immutable version**, commit and push it, and synchronize dependencies. Then run:
+First bump `agent.app.config.json` `release.currentVersion` to a **new immutable version**, commit and push it, and synchronize dependencies. Then run one script:
 
 ```bash
-# 1. Fast gate: code inputs, database migrations, contracts, Node tests (no full Rust build)
-pnpm check:release:preflight -- --oem-domain birdcoder.com
+# Inspect the resolved plan first
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <new-immutable-version> --dry-run
 
-# 2. Fresh image + install bundle (still built through bin/docker-image.sh)
-pnpm gateway:package:container -- --oem-domain birdcoder.com
+# One run: fast gate → image → OEM-isolated bundle → readback → backup → deploy → health/readiness
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <new-immutable-version> --yes
 ```
 
 Safety and speed guarantees:
@@ -44,8 +52,9 @@ Safety and speed guarantees:
 - **One Cargo cache**: OEM builds default to and enforce
   `/home/<oem-domain>/cargo-target`; an explicit `CARGO_TARGET_DIR` pointing elsewhere
   (for example a stale container mount from another OEM cache) fails closed.
-- **Immutable tags**: `gateway:package:container` fails closed when the image tag already
-  exists and requires a new `release.currentVersion`; it never overwrites a published image.
+- **Immutable and idempotent**: an existing tag is reusable only when the source fingerprint,
+  OCI image id, and OEM-neutral identity all match. A source, OEM, or artifact mismatch fails
+  closed and requires a new version; a published tag is never overwritten.
 - **Build-input freshness**: preflight resolves the real production dependency closure
   through `cargo metadata --locked`, then checks the gateway and every build-input
   repository for dirty build paths or commits behind `origin/main`; unpushed gateway
@@ -59,20 +68,21 @@ Safety and speed guarantees:
   CORS, model catalog, API operation/envelope checks, dependency completeness,
   `cargo fmt --check`, and Node unit tests run without the three full-feature Cargo
   checks from `pnpm check`.
-- **Docker layer reuse**: the code-independent base layer (including `apt-get`) is
-  cached by default; add `--no-cache` only for a strict cold build. Executable modes
-  are set in the fresh staging directory so the 500+ MB binaries are not copied into
-  a second `chmod` layer after `COPY`.
+- **Fresh staging**: every build uses a new staging directory, copies without preserving source
+  timestamps, and publishes an immutable directory atomically. OEM bundles live under
+  `dist/docker-install/<domain>/` and are selected by exact `(domain, version)`, never by newest
+  mtime.
 - **Skills catalog reuse**: `bin/docker-image.sh build` reuses the existing bundle
   when catalog sources are unchanged; `SDKWORK_SKILLS_CATALOG_REFRESH=true` forces a
   gzip-9 rebuild.
 
-Deployment remains an explicit `bin/docker-deploy.sh` step:
-
-```bash
-bin/docker-deploy.sh upgrade --environment production \
-  --oem-domain birdcoder.com --image-tag <version> --yes
-```
+- **Automatic narrow backup**: before deployment the script captures only the current Docker
+  installer package — no database dump, runtime volume archive, or live env copy — verifies its
+  checksum, and retains the newest five packages.
+- **No repository switching**: server/container runtime env is rendered from the binding and
+  checked with `--release-context`; switching OEMs never requires rewriting tracked topology files.
+- **Repeat execution**: the same OEM, version, source, and bundle digest against a healthy target is
+  verified as a no-op without restarting the service.
 
 Full Rust tests, clippy, and the three Cargo feature checks remain merge-ready gates
 (`pnpm check` / `pnpm verify`), outside the fast packaging path.

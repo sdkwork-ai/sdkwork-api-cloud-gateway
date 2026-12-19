@@ -16,14 +16,33 @@ SDKWORK_PRIMARY_SERVICE="gateway"
 SDKWORK_HEALTH_PATH="/readyz"
 SDKWORK_CONFIG_ENV_SUBDIR="env"
 
-# Install/upgrade resolve the newest packaged install bundle via the shared
-# default (newest under dist/docker-install) — this hook is OPTIONAL
-# (MODULE_BIN_SPEC.md §3) and the default is already correct, so there is no
-# override. There is deliberately no source-tree bundle: the executors are
-# authored flat under bin/ (docker-bundle-deploy.sh / -release.sh) and the
-# compose/env inputs live in docker/, so an un-packaged install fails fast with
-# packaging guidance instead of pushing a directory that cannot run on the
-# target.
+# Resolve only the install bundle for the explicitly selected OEM and immutable
+# release tag. Never fall back to "newest by mtime": a local workspace can hold
+# several OEM bundles, and selecting a sibling brand's artifact is a release
+# error. The legacy version-only path is considered only when its embedded OEM
+# env proves it belongs to the requested domain.
+sdkwork_module_install_bundle_dir() {
+  local base legacy domain tag env_file
+  base="${SDKWORK_MODULE_ROOT}/dist/docker-install"
+  [ -f "${SDKWORK_MODULE_ROOT}/etc/oem/oem.catalog.json" ] || {
+    sdkwork_newest_install_bundle "${base}"
+    return 0
+  }
+  domain="${SDKWORK_BIN_OEM_DOMAIN:-}"
+  [ -n "${domain}" ] || return 0
+  tag="${SDKWORK_BIN_IMAGE_TAG:-${SDKWORK_IMAGE_TAG_DEFAULT}}"
+  local exact="${base}/${domain}/sdkwork-api-cloud-gateway-${domain}-${tag}.bundle"
+  if [ -d "${exact}" ]; then
+    printf '%s' "${exact}"
+    return 0
+  fi
+  legacy="${base}/sdkwork-api-cloud-gateway-install-${tag}.bundle"
+  env_file="${legacy}/oem/${SDKWORK_BIN_ENVIRONMENT:-production}.env"
+  if [ -d "${legacy}" ] && [ -f "${env_file}" ] \
+     && grep -Fqx "SDKWORK_OEM_DOMAIN=${domain}" "${env_file}"; then
+    printf '%s' "${legacy}"
+  fi
+}
 
 # Source-tree env dir; used for --dry-run rendering and by config.sh.
 sdkwork_module_local_env_dir() {
@@ -106,6 +125,17 @@ sdkwork_module_backup_db_env_prefix() {
 
 sdkwork_module_backup_db_name_suffix() {
   printf '_DB'
+}
+
+# OEM production policy: preserve only the Docker installer package. Database
+# dumps and runtime data volumes are deliberately out of scope, and the newest
+# five installer packages are retained.
+sdkwork_module_backup_profile() {
+  printf 'installer-package'
+}
+
+sdkwork_module_backup_keep() {
+  printf '5'
 }
 
 # Embedded dependency stacks (`--deps embedded`) publish no PostgreSQL port on
@@ -267,6 +297,16 @@ sdkwork_skills_catalog_bundle() {
 
 sdkwork_image_build() {
   local ref="$1" tag="$2"
+  if [ -n "${SDKWORK_IMAGE_BUILD_CONTAINER:-}" ]; then
+    local domain="${SDKWORK_BIN_OEM_DOMAIN:-${SDKWORK_OEM_DOMAIN:-}}"
+    local inner=(
+      bash "${SDKWORK_MODULE_ROOT}/bin/docker-image.sh" build
+      --image-tag "${tag}"
+    )
+    if [ -n "${domain}" ]; then inner+=(--oem-domain "${domain}"); fi
+    sdkwork_build_container_run "${SDKWORK_IMAGE_BUILD_CONTAINER}" "${inner[@]}"
+    return 0
+  fi
   if [[ "${SDKWORK_BIN_DRY_RUN:-0}" == "1" ]]; then
     sdkwork_log "dry-run: pnpm build:container --tag \"${ref}\""
     return 0
@@ -277,6 +317,31 @@ sdkwork_image_build() {
   # own default ('sdkwork-api-cloud-gateway:local') carries no registry, so the
   # canonical ref is passed explicitly to satisfy DOCKER_SPEC.md §2.1.
   sdkwork_local_run pnpm "${build_args[@]}"
+}
+
+# One-command container/OEM release. The Node orchestrator owns phase
+# sequencing and prints a stable plan; every build, package, and deploy step
+# still goes through the canonical bin/ entrypoints.
+sdkwork_release_container() {
+  local environment="$1" domain="$2" version="$3" build_container="$4"
+  local replicas="$5" deps="$6"
+  local -a args=(
+    scripts/oem-release.mjs
+    --environment "${environment}"
+    --replicas "${replicas}"
+  )
+  if [ -n "${domain}" ]; then args+=(--oem-domain "${domain}"); fi
+  if [ -n "${version}" ]; then args+=(--version "${version}"); fi
+  if [ -n "${build_container}" ]; then args+=(--build-container "${build_container}"); fi
+  if [ -n "${deps}" ]; then args+=(--deps "${deps}"); fi
+  if [ "${SDKWORK_BIN_DRY_RUN}" == "1" ]; then args+=(--dry-run); fi
+  # Let the orchestrator print the complete phase plan itself while keeping
+  # shared dry-run semantics for every command it would execute.
+  if [ "${SDKWORK_BIN_DRY_RUN}" == "1" ]; then
+    ( SDKWORK_BIN_DRY_RUN=0; sdkwork_local_run node "${args[@]}" )
+  else
+    sdkwork_local_run node "${args[@]}"
+  fi
 }
 
 # ----------------------------------------------------------------------------

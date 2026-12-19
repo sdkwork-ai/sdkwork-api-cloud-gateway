@@ -1,67 +1,57 @@
 # Backup And Restore Runbook (sdkwork-api-cloud-gateway)
 
-Standard: OPERATIONS_SPEC.md §5 (RPO: production 24 h + a pre-deploy backup;
-RTO: production 4 h). Sets are created on the target at
-`/opt/deploy/sdkwork-api-cloud-gateway/backups/` and contain: configuration (env chain), the
-database (pg_dump custom format), volumes (optional), and `manifest.json`
-plus a per-component `.sha256`.
+Standard: the OEM installer-package profile in `OPERATIONS_SPEC.md` §5.4. Recovery points are
+created at `/opt/deploy/sdkwork-api-cloud-gateway/backups/` and contain **only the Docker installer
+control package** (image archive checksum, manifest, compose, deploy scripts, and domain-named OEM
+metadata) with a `.sha256` sidecar. Live `env/*.env`, `release-state/`, databases, and runtime
+volumes are explicitly excluded.
 
 ## 1. Capture
 
 ```bash
-bin/backup.sh create --environment demo                      # config + database + volumes
-bin/backup.sh create --environment demo --no-volumes         # config + database
-bin/backup.sh list  --environment demo
+bin/backup.sh create --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/backup.sh list   --environment production --host ssh://ubuntu@api.birdcoder.com
 ```
 
-Daily production cron (02:30):
-```cron
-30 2 * * * cd <workspace-root>/sdkwork-api-cloud-gateway && bin/docker-deploy.sh status --environment production >/dev/null
-30 2 * * * <repo>/bin/backup.sh create --environment production --host ssh://ops@db-host
-```
+`bin/docker-release.sh` and `bin/docker-deploy.sh upgrade` invoke this same module backup
+automatically before synchronizing a new installer package; no separate database-backup command is
+needed.
 
 ## 2. Verify
 
 ```bash
-bin/backup.sh verify --environment demo                     # newest set
-bin/backup.sh verify --environment demo --set <set-name>    # named set
+bin/backup.sh verify --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/backup.sh verify --environment production --host ssh://ubuntu@api.birdcoder.com \
+  --set docker-install-package-0.1.246-20261219T200528Z.tar
 ```
 
-## 3. Restore (destructive, requires --yes)
+Verification recomputes the `.sha256` and reads the tar listing; any mismatch fails closed.
+
+## 3. Recovery
+
+Installer-package recovery points intentionally contain no live configuration, database, or volume
+state, so `bin/backup.sh restore` refuses in-place application. Recover through the verified
+release rollback/redeploy path:
 
 ```bash
-bin/backup.sh restore --environment demo --set <set-name> --yes
-bin/backup.sh restore --environment demo --component config --set <set-name> --yes
-bin/docker-deploy.sh install --environment demo        # bring the stack back
+bin/docker-deploy.sh rollback --environment production --oem-domain <domain> --yes
+# or explicitly redeploy a verified immutable version
+bin/docker-release.sh --environment production --oem-domain <domain> --yes
 ```
 
-Restore flow: verify checksums -> `deploy.sh --down` stops the stack ->
-restore the selected components -> print the restart command. The database is
-restored with `pg_restore --clean --if-exists` (the only supported path to
-undo a forward-only migration).
+`bin/backup.sh restore` verifies the selected package first, then refuses the unsafe in-place
+restore and names these paths.
 
-## 4. Drill (quarterly)
+## 4. Retention and cleanup
 
-1. pick a recent set: `bin/backup.sh list --environment demo`;
-2. restore on an isolated target: `--host ssh://<scratch-host>`;
-3. `bin/doctor.sh --environment demo` fully green;
-4. record the duration and confirm RTO (production 4 h).
+The module keeps the newest **five** Docker installer packages. It sorts by modification time and
+removes only exact `.tar` + `.sha256` names that pass the generation-name shape check. Legacy full
+sets, nginx incident snapshots, and unrelated files are untouched.
 
-## 5. Retention and cleanup
-
-| Environment | Generations kept |
-|---|---|
-| development / test | 3 |
-| staging / demo | 7 |
-| production | 30 + the last pre-release backup |
-
-Back up before `--purge`:
+Capture before `--purge`:
 ```bash
-bin/backup.sh create --environment demo
-bin/docker-deploy.sh down --environment demo --purge --yes
+bin/backup.sh create --environment production --host ssh://ubuntu@api.birdcoder.com
+bin/docker-deploy.sh down --environment production --purge --yes
 ```
 
-## 6. Database connection keys
-
-This module uses the `GATEWAY_POSTGRES_*` prefix; `host.docker.internal` is mapped to
-`127.0.0.1` when the pg client runs on the host.
+This profile deliberately has no database connection keys and never runs `pg_dump`/`pg_restore`.

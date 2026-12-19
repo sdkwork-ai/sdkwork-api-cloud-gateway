@@ -53,6 +53,7 @@ import {
   verifyOemBuildContext,
   writeOemArtifactFiles,
 } from './oem-release-context.mjs';
+import { createReleaseSourceIdentity } from './release-source-identity.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -402,11 +403,16 @@ async function createBuildPlan(settings) {
   const releaseDir = resolveCargoReleaseDir(appRoot, cargoTargetDir);
   const binaryPath = path.join(releaseDir, BINARY_NAME);
   const knowledgebaseRpcBinaryPath = path.join(releaseDir, KNOWLEDGEBASE_RPC_BINARY_NAME);
-  const imageBuildDir = path.join(appRoot, IMAGE_BUILD_DIR);
-  const manifestPath = path.join(appRoot, IMAGE_MANIFEST_FILE);
-
   const metadata = await loadCargoMetadata();
   const databaseModules = resolveDatabaseAssetModulesFromMetadata(metadata);
+  const sourceIdentity = createReleaseSourceIdentity({ appRoot, version, metadata });
+  const imageBuildDir = path.join(
+    appRoot,
+    'dist',
+    `container-image-build-${sourceIdentity.fingerprint.slice(0, 12)}-${process.pid}`,
+  );
+  const databaseBaselineDir = path.join(appRoot, IMAGE_BUILD_DIR, 'database-modules');
+  const manifestPath = path.join(appRoot, IMAGE_MANIFEST_FILE);
 
   const plan = {
     schemaVersion: CONTAINER_IMAGE_MANIFEST_SCHEMA_VERSION,
@@ -424,6 +430,7 @@ async function createBuildPlan(settings) {
     imageTag: settings.tag,
     imageFile: path.join(appRoot, 'Dockerfile'),
     imageBuildDir,
+    databaseBaselineDir,
     manifestPath,
     binaryPath,
     binaryName: `bin/${BINARY_NAME}`,
@@ -442,6 +449,7 @@ async function createBuildPlan(settings) {
     // checksum-idempotent), and disables boot-time seeding in the staged
     // manifests so startup never touches the missing files.
     includeSeedsData: settings.withoutSeedsData !== true,
+    sourceIdentity,
     push: settings.push === true,
     force: settings.force === true,
     oemContext,
@@ -1023,13 +1031,10 @@ function createInstallManifest(plan) {
     },
     healthPath: '/healthz',
     readinessPath: '/readyz',
-    oem: plan.oem
-      ? {
-        key: plan.oem.key,
-        domain: plan.oem.domain,
-        bindingSha256: plan.oem.bindingSha256,
-      }
-      : null,
+    // Container images are application artifacts, not OEM artifacts. OEM
+    // identity is applied from the verified install bundle at deploy time, so
+    // one immutable image can safely produce bundles for multiple OEMs.
+    oem: null,
   };
 }
 
@@ -1045,13 +1050,7 @@ function createContainerMetadata(plan) {
     entrypoint: '/opt/sdkwork/api-gateway/container/entrypoint',
     healthPath: '/healthz',
     readinessPath: '/readyz',
-    oem: plan.oem
-      ? {
-        key: plan.oem.key,
-        domain: plan.oem.domain,
-        bindingSha256: plan.oem.bindingSha256,
-      }
-      : null,
+    oem: null,
   };
 }
 
@@ -1271,6 +1270,49 @@ async function imageIdentity(imageTag, repoDigest = null) {
   };
 }
 
+async function reusableExistingImage(plan) {
+  const known = await execFileAsync('docker', ['image', 'inspect', plan.imageTag], {
+    maxBuffer: 4 * 1024 * 1024,
+  }).then(() => true, () => false);
+  if (!known) {
+    return { reuse: false, reason: '' };
+  }
+  if (!existsSync(plan.manifestPath)) {
+    return {
+      reuse: false,
+      reason: `immutable image tag already exists without recorded source identity: ${plan.imageTag}`,
+    };
+  }
+  let recorded = null;
+  try {
+    recorded = JSON.parse(await readFile(plan.manifestPath, 'utf8'));
+  } catch {
+    recorded = null;
+  }
+  const identity = await imageIdentity(plan.imageTag, recorded?.repoDigest ?? null);
+  if (
+    recorded?.imageTag !== plan.imageTag
+    || recorded?.version !== plan.package.version
+    || recorded?.imageId !== identity.imageId
+    || recorded?.sourceIdentity?.fingerprint !== plan.sourceIdentity.fingerprint
+  ) {
+    return {
+      reuse: false,
+      reason:
+        `immutable image tag ${plan.imageTag} already exists from different source inputs or a different image`,
+    };
+  }
+  if (recorded?.oem !== null) {
+    return {
+      reuse: false,
+      reason:
+        `image ${plan.imageTag} carries legacy embedded OEM identity; `
+        + 'publish a new immutable version with the OEM-neutral container image format',
+    };
+  }
+  return { reuse: true, reason: '', manifest: recorded };
+}
+
 function humanSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return 'n/a';
@@ -1297,18 +1339,11 @@ async function writeImageManifest(plan, identity) {
     sizeBytes: identity.sizeBytes,
     sizeHuman: humanSize(identity.sizeBytes),
     buildDate: new Date().toISOString(),
-    oem: plan.oem
-      ? {
-        key: plan.oem.key,
-        domain: plan.oem.domain,
-        primaryDomain: plan.oem.primaryDomain,
-        bindingSha256: plan.oem.bindingSha256,
-        surfaceId: plan.oem.surfaceId,
-        runtimeTarget: plan.oem.runtimeTarget,
-        surfaceConfigFile: plan.oem.surfaceConfigFile,
-        surfaceConfigSha256: plan.oem.surfaceConfigSha256,
-      }
-      : null,
+    sourceIdentity: plan.sourceIdentity,
+    // The image bytes are OEM-neutral. Keep the build selection only as audit
+    // metadata in this host-side record; the install bundle is OEM-bound.
+    buildSelection: plan.oem,
+    oem: null,
   };
   await writeFile(plan.manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   return manifest;
@@ -1369,6 +1404,23 @@ async function main(argv = process.argv.slice(2)) {
     `[container-image-build] docker architecture: ${daemonArchitecture.token} (${daemonArchitecture.raw}) ${plan.architectureSource === 'workflow' ? 'matches the declared workflow target' : 'resolved from the daemon (agent.workflow.json declares no container target; bin channel)'}`,
   );
 
+  const reusable = await reusableExistingImage(plan);
+  if (reusable.reuse) {
+    console.log(
+      `[container-image-build] reusing immutable image ${plan.imageTag} `
+      + `(source ${plan.sourceIdentity.fingerprint.slice(0, 12)}, image ${reusable.manifest.imageId})`,
+    );
+    if (settings.json) {
+      console.log(JSON.stringify({ ok: true, reused: true, manifest: reusable.manifest }, null, 2));
+    }
+    return 0;
+  }
+  if (reusable.reason) {
+    throw new Error(
+      `${reusable.reason}; bump agent.app.config.json release.currentVersion and publish a new immutable tag`,
+    );
+  }
+
   if (!plan.skipBuild) {
     console.log('[container-image-build] building release binary...');
     await runCargoBuild(plan);
@@ -1382,6 +1434,17 @@ async function main(argv = process.argv.slice(2)) {
 
   await assembleBuildContext(plan);
   await buildImage(plan);
+  // Keep the stable database-module snapshot as the migration baseline for
+  // the next preflight, while the actual Docker context lived in a fresh,
+  // process-unique staging directory and is removed after a successful build.
+  await mkdir(path.dirname(plan.databaseBaselineDir), { recursive: true });
+  await rm(plan.databaseBaselineDir, { recursive: true, force: true });
+  await cp(
+    path.join(plan.imageBuildDir, 'database-modules'),
+    plan.databaseBaselineDir,
+    { recursive: true, preserveTimestamps: false },
+  );
+  await rm(plan.imageBuildDir, { recursive: true, force: true });
   const repoDigest = plan.push ? await pushImage(plan) : null;
   const identity = await imageIdentity(plan.imageTag, repoDigest);
   const manifest = await writeImageManifest(plan, identity);

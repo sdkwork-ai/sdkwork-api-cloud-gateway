@@ -8,6 +8,7 @@ identity and delegation.
 
 | Script | Purpose |
 | --- | --- |
+| `docker-release.sh` | **canonical OEM production release**: explicit `--oem-domain`, unit/schema/database preflight, immutable image reuse/build, fresh domain-isolated bundle, readback, installer-only backup, deploy, health/readiness |
 | `docker-image.sh` | build / push / save / load / update / inspect `registry.sdkwork.com/apps/sdkwork-api-cloud-gateway:<version>` |
 | `docker-deploy.sh` | install / upgrade / rollback / status / logs / down / start / stop / restart the Docker bundle on `wsl` or `ssh://[user@]host` |
 | `apps-build.sh` | build `server` (cargo release) |
@@ -17,9 +18,29 @@ identity and delegation.
 Declared app types: `server`. Default image tag comes from
 `agent.app.config.json` → `release.currentVersion`.
 
+## One-command OEM release
+
+```sh
+# Plan only — no build, package, backup, transfer, or remote mutation.
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version 0.1.247 --build-container sdkwork-gateway-build:bookworm-tools-0.1.23 --dry-run
+
+# Complete production release (immutable version already committed and pushed).
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version 0.1.247 --build-container sdkwork-gateway-build:bookworm-tools-0.1.23 --yes
+```
+
+The CLI domain is mandatory for OEM-hosting modules. The script resolves one binding, prints the
+ordered phases, runs fast tests/schema/database preflight before building, reuses verified immutable
+artifacts on an identical retry, isolates bundles under
+`dist/docker-install/<domain>/sdkwork-api-cloud-gateway-<domain>-<version>.bundle`, and refuses a
+same-tag source/OEM mismatch. The OEM pre-change backup is installer-package-only (no database or
+runtime volume) and keeps the newest five packages. Use the low-level entries below only for
+diagnosis or day-2 actions.
+
 ## Sub-layout (`MODULE_BIN_SPEC.md` §2.1)
 
-Only the nine entrypoints above are the operator surface. Everything else under
+Only the entrypoints above are the operator surface. Everything else under
 `bin/` is library, asset, or build input — invoked by the entrypoints, never by
 hand:
 
@@ -122,4 +143,7 @@ bin/docker-deploy.sh logs --environment <env> [--instance N] [--service <s>] [--
 `config.sh` reads the live bundle configuration on the target, redacts secrets,
 and backs up before mutating. `doctor.sh` is read-only and exits 70 when a
 check fails. `backup.sh` writes checksummed sets to
-`/opt/deploy/<module>/backups/` on the target. Runbooks: `docs/runbooks/`.
+`/opt/deploy/<module>/backups/` on the target. For this gateway module the module
+profile makes every `backup.sh create` an installer-package-only capture (no database or volumes),
+retaining the newest five; `restore` verifies and refuses unsafe in-place application, directing
+recovery through release rollback/redeploy. Runbooks: `docs/runbooks/`.

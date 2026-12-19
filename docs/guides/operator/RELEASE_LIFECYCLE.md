@@ -2,16 +2,21 @@
 
 > 适用对象：需要在 Docker 主机上**发布新版本、升级、回滚、查状态**的运维/开发人员。
 > 前置阅读：[Docker 傻瓜式安装指南](docker-install.md)（首次安装用那份；日常发布用本文档）。
-> 唯一操作通道：`bin/` 九入口（`MODULE_BIN_SPEC.md`）。所有发布动作（含目标机上的滚动 apply、健康门禁、台账记录）都由 `bin/docker-deploy.sh` 驱动完成；bundle 内的执行器是 `bin/` 的内部实现，操作员**不需要也不应该**手动调用任何脚本。
+> 唯一操作通道：`bin/` 入口族（`MODULE_BIN_SPEC.md`）。完整 OEM 发布只需 `bin/docker-release.sh`；底层 `bin/docker-deploy.sh` 负责目标机上的滚动 apply、健康门禁和台账，bundle 内执行器仍属于内部实现，操作员不需要手动调用。
 
 ## 一句话总结
 
-日常发布只需要记住两条命令：
+日常 OEM 发布只需要记住一个命令：
 
 ```bash
-bin/docker-image.sh build                                          # 构建规范镜像（tag 取自 agent.app.config.json）
-bin/docker-deploy.sh upgrade --environment production --image-tag <版本号>   # 升级（含健康门禁 + 失败自动回滚 + 台账）
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <新的不可变版本号> --yes
 ```
+
+加 `--dry-run` 会打印完整阶段计划但不构建、不备份、不传输、不修改远端。主机缺少
+OpenSSL/Opus 头文件时追加
+`--build-container sdkwork-gateway-build:bookworm-tools-0.1.23`，脚本会把同一个 `bin/` 构建入口放进固定
+Linux 工具链容器执行，并保持 `/home/<oem-domain>/cargo-target` 缓存路径。
 
 出问题时只需要记住另一条：
 
@@ -19,36 +24,35 @@ bin/docker-deploy.sh upgrade --environment production --image-tag <版本号>   
 bin/docker-deploy.sh rollback --environment production             # 秒级回到上一个成功版本
 ```
 
-远程主机加 `--host ssh://[user@]host[:port]`；全部变更类命令可先加 `--dry-run` 打印计划；production 必须显式 `--yes`。
+OEM 远程目标由 `--oem-domain` 派生为 `ubuntu@api.<domain>`（测试/预发等按环境加后缀），不要传入其他 `--host`；全部变更类命令可先加 `--dry-run` 打印计划；production 必须显式 `--yes`。
 
 ## 0. 快速且安全的容器发布流程（OEM）
 
-发布前先把 `agent.app.config.json` 的 `release.currentVersion` 提升到**新的不可变版本号**并提交、推送，同时确保依赖已同步，再执行两道标准命令：
+发布前先把 `agent.app.config.json` 的 `release.currentVersion` 提升到**新的不可变版本号**并提交、推送，同时确保依赖已同步，然后只执行一个脚本：
 
 ```bash
-# 1. 快速门禁：代码输入/数据库迁移/契约校验/Node 单测（不触发全量 Rust 编译）
-pnpm check:release:preflight -- --oem-domain birdcoder.com
+# 先看解析结果和阶段计划
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <新的不可变版本号> --dry-run
 
-# 2. 全新镜像 + 安装包（内部仍经 bin/docker-image.sh 构建）
-pnpm gateway:package:container -- --oem-domain birdcoder.com
+# 一次完成：快速门禁 → 镜像 → OEM 隔离安装包 → 回读 → 备份 → 部署 → 健康/就绪
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <新的不可变版本号> --yes
 ```
 
 这套流程的安全与速度约束：
 
 - **固定 Cargo 缓存**：OEM 构建默认且强制使用 `/home/<oem-domain>/cargo-target`；若显式 `CARGO_TARGET_DIR` 指向其他目录（如旧容器挂载的跨 OEM 缓存）会直接失败，避免多套缓存导致冷编译。
-- **不可变 tag**：`gateway:package:container` 检测到同 tag 镜像已存在会立即失败，要求提升 `release.currentVersion`；不会静默覆盖已发布镜像。
+- **不可变但幂等**：同 tag 只有在 source fingerprint、OCI image id 和 OEM-neutral 身份完全一致时才复用；源码、OEM 或制品身份不一致立即失败，要求新版本。不会覆盖已发布镜像。
 - **代码输入检查**：preflight 通过 `cargo metadata --locked` 解析实际生产依赖闭包，检查网关及所有构建输入仓库是否有未提交变更、是否落后 `origin/main`；网关本地提交未推送默认阻止发布。
 - **数据库更新检查**：解析实际打入镜像的全部数据库模块，校验 manifest、PostgreSQL baseline、迁移文件命名与 LF 行尾；与 `dist/container-image-build/database-modules`（或 `--db-baseline <dir>`）比较，新增迁移会列出，修改或删除历史迁移/基线直接失败。
 - **快速契约/单测**：运行配置、API 闭包、拓扑、数据库池、CORS、模型目录、API operation/envelope、依赖完整性、`cargo fmt --check` 和 Node 单元测试；不会运行 `pnpm check` 中的三套全 feature Cargo 编译。
-- **Docker 层缓存**：默认复用与代码无关的基础层（如 `apt-get`），只有需要严格冷构建时才追加 `--no-cache`。可执行权限在全新 staging 目录预置，不再对 500MB 级二进制做后置 `chmod` 拷贝层。
+- **全新 staging**：每次构建使用新的 staging 目录，复制不保留源时间戳，成功后原子发布不可变目录。OEM 安装包位于 `dist/docker-install/<domain>/`，部署按 `(domain, version)` 精确选择，绝不按“最新 mtime”猜测另一个 OEM 的包。
 - **Skills catalog 复用**：`bin/docker-image.sh build` 在 catalog 源文件未变化时复用现有 bundle；`SDKWORK_SKILLS_CATALOG_REFRESH=true` 可强制 gzip-9 重建。
 
-发布后的部署仍只经 `bin/docker-deploy.sh`：
-
-```bash
-bin/docker-deploy.sh upgrade --environment production \
-  --oem-domain birdcoder.com --image-tag <version> --yes
-```
+- **自动备份**：部署前只备份当前 Docker 安装包，不执行数据库 dump、不备份运行卷、不复制实时 env；校验和通过后只保留最近 5 份。
+- **不切换仓库文件**：容器发布环境直接从绑定渲染，`--release-context` 校验所选 OEM 和域命名配置；不需要为了切换 OEM 改写已跟踪的拓扑文件。
+- **重复执行**：同 OEM、版本、源码和安装包摘要且目标已健康时直接验证为 no-op，不重启服务。
 
 完整 Rust 测试、clippy 与三套 Cargo feature check 仍属于合并前/发布后门禁（`pnpm check` / `pnpm verify`），不放在每次打包的快速前置路径中。
 

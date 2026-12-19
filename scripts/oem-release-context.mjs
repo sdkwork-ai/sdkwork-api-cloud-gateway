@@ -10,12 +10,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -59,38 +54,6 @@ export function oemBindingSha256(binding) {
   return sha256Bytes(Buffer.from(canonicalOemBindingText(binding), 'utf8'));
 }
 
-function readTopologyProfile(appRoot, environment) {
-  const profileId = `standalone.${environment}`;
-  const profilePath = path.join(appRoot, 'etc', 'topology', `${profileId}.env`);
-  if (!existsSync(profilePath)) {
-    throw new Error(`materialized OEM topology profile is missing: ${profilePath}`);
-  }
-  const lines = readFileSync(profilePath, 'utf8')
-    .replace(/\r\n/gu, '\n')
-    .split('\n')
-    .filter((line) => {
-      const key = line.split('=', 1)[0];
-      // The binding still carries this non-secret reference for operator
-      // bookkeeping, but the process environment is forbidden from carrying
-      // non-workspace `_DATABASE_` keys; the workspace database contract is
-      // authoritative at runtime.
-      if (key === 'SDKWORK_OEM_DATABASE_PROFILE_REF') {
-        return false;
-      }
-      return key === 'SDKWORK_OEM'
-        || key.startsWith('SDKWORK_OEM_')
-        || key.startsWith('SDKWORK_DEPLOY_APPLICATION_ID');
-    });
-  const values = new Map();
-  for (const line of lines) {
-    const separator = line.indexOf('=');
-    if (separator > 0) {
-      values.set(line.slice(0, separator), line.slice(separator + 1));
-    }
-  }
-  return { profileId, profilePath, lines, values };
-}
-
 function applicationBaseUrl(environmentEntry) {
   const configured = String(environmentEntry.applicationBaseUrl ?? '').trim();
   if (configured) {
@@ -101,6 +64,49 @@ function applicationBaseUrl(environmentEntry) {
     throw new Error('OEM environment must declare applicationBaseUrl or publicHosts');
   }
   return `https://${firstHost}`;
+}
+
+function resolveSpecsRoot(root) {
+  const candidate = path.resolve(root, '..', 'sdkwork-specs');
+  if (!existsSync(path.join(candidate, 'tools', 'oem-release-env.mjs'))) {
+    throw new Error(`SDKWork OEM release environment renderer is missing under ${candidate}`);
+  }
+  return candidate;
+}
+
+/**
+ * Render the binding-owned runtime environment without reading or rewriting a
+ * checked-in topology profile. This keeps one release from changing the
+ * developer carrier materialized for another OEM.
+ */
+export function renderOemReleaseEnvironment({ appRoot, oemDomain }) {
+  const root = path.resolve(appRoot);
+  const tool = path.join(resolveSpecsRoot(root), 'tools', 'oem-release-env.mjs');
+  const result = spawnSync(
+    process.execPath,
+    [tool, '--root', root, '--oem-domain', oemDomain],
+    { cwd: root, encoding: 'utf8', windowsHide: true },
+  );
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `OEM release environment rendering failed: ${String(result.stderr || result.stdout).trim()}`,
+    );
+  }
+  let rendered;
+  try {
+    rendered = JSON.parse(result.stdout);
+  } catch (error) {
+    throw new Error(
+      `OEM release environment renderer returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (rendered?.kind !== 'sdkwork.oem.release-environment') {
+    throw new Error('OEM release environment renderer returned an unsupported document');
+  }
+  return rendered;
 }
 
 /**
@@ -177,6 +183,17 @@ export function resolveOemReleaseContext({ appRoot, oemDomain }) {
   }
 
   const environments = {};
+  const rendered = renderOemReleaseEnvironment({ appRoot: root, oemDomain: domain });
+  if (
+    rendered?.oem?.key !== key
+    || rendered?.oem?.domain !== domain
+    || rendered?.oem?.bindingSha256 !== bindingSha256
+  ) {
+    throw new Error(
+      `OEM release environment renderer resolved ${rendered?.oem?.key}/${rendered?.oem?.domain}, `
+      + `expected ${key}/${domain}`,
+    );
+  }
   for (const environment of OEM_ENVIRONMENTS) {
     const entry = binding?.environments?.[environment];
     if (!entry || typeof entry !== 'object') {
@@ -197,6 +214,9 @@ export function resolveOemReleaseContext({ appRoot, oemDomain }) {
       iamBaseUrl: String(entry.iamBaseUrl ?? '').trim(),
       tenantId: String(entry.tenantId ?? '').trim(),
       organizationId: String(entry.organizationId ?? '').trim(),
+      runtimeEnv: Object.freeze({
+        ...(rendered.profiles?.[`standalone.${environment}`] ?? {}),
+      }),
     };
   }
 
@@ -219,14 +239,20 @@ export function resolveOemReleaseContext({ appRoot, oemDomain }) {
 
 export function verifyOemBuildContext({ appRoot, oemDomain }) {
   const root = path.resolve(appRoot);
-  const tool = path.resolve(root, '..', 'sdkwork-specs', 'tools', 'oem-build-context.mjs');
+  const context = resolveOemReleaseContext({ appRoot: root, oemDomain });
+  const tool = path.resolve(root, '..', 'sdkwork-specs', 'tools', 'check-oem-binding-standard.mjs');
   if (!existsSync(tool)) {
-    throw new Error(`OEM build-context verifier is missing: ${tool}`);
+    throw new Error(`OEM binding verifier is missing: ${tool}`);
   }
   const result = spawnSync(
     process.execPath,
-    [tool, '--root', root, '--oem-domain', oemDomain, '--check'],
-    { cwd: root, encoding: 'utf8', windowsHide: true },
+    [tool, '--root', root, '--oem', context.key, '--release-context'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, SDKWORK_OEM: '', SDKWORK_OEM_DOMAIN: '' },
+      windowsHide: true,
+    },
   );
   if (result.error) {
     throw result.error;
@@ -243,7 +269,7 @@ export function renderOemRuntimeEnv({ appRoot, context, environment }) {
   if (!expected) {
     throw new Error(`OEM release context has no environment '${environment}'`);
   }
-  const profile = readTopologyProfile(appRoot, environment);
+  const values = expected.runtimeEnv;
   const checks = [
     ['SDKWORK_OEM', context.key],
     ['SDKWORK_OEM_DOMAIN', context.domain],
@@ -251,16 +277,28 @@ export function renderOemRuntimeEnv({ appRoot, context, environment }) {
     ['SDKWORK_OEM_BINDING_SHA256', context.bindingSha256],
   ];
   for (const [key, value] of checks) {
-    if (profile.values.get(key) !== value) {
-      throw new Error(
-        `materialized profile ${profile.profilePath} does not record ${key}=${value}; `
-        + `run oem-build-context.mjs --oem-domain ${context.domain}`,
-      );
+    if (values?.[key] !== value) {
+      throw new Error(`OEM runtime environment for ${context.domain} does not record ${key}=${value}`);
     }
   }
+  const serializeValue = (value) => {
+    const text = String(value ?? '');
+    return text.length === 0 || /[\s#'"]/u.test(text) ? JSON.stringify(text) : text;
+  };
+  // The binding still carries this non-secret reference for operator
+  // bookkeeping, but process environments are forbidden from carrying
+  // non-workspace `_DATABASE_` keys; the workspace database contract wins.
+  const keys = Object.keys(values)
+    .filter((key) => key !== 'SDKWORK_OEM_DATABASE_PROFILE_REF')
+    .sort();
+  const lines = [
+    '# OEM runtime environment generated from the selected binding.',
+    `# OEM: ${context.key}/${context.domain}`,
+    ...keys.map((key) => `${key}=${serializeValue(values[key])}`),
+  ];
   return {
-    profileId: profile.profileId,
-    content: `${profile.lines.join('\n')}\n`,
+    profileId: `standalone.${environment}`,
+    content: `${lines.join('\n')}\n`,
   };
 }
 
@@ -279,7 +317,21 @@ export function artifactOemMetadata(context) {
     runtimeTarget: context.runtimeTarget,
     surfaceConfigFile: context.surfaceConfigFile,
     surfaceConfigSha256: context.surfaceConfigSha256,
-    environments: context.environments,
+    environments: Object.fromEntries(
+      Object.entries(context.environments).map(([environment, value]) => [
+        environment,
+        {
+          profileId: value.profileId,
+          publicHosts: value.publicHosts,
+          apiBaseUrl: value.apiBaseUrl,
+          applicationBaseUrl: value.applicationBaseUrl,
+          deployBaseUrl: value.deployBaseUrl,
+          iamBaseUrl: value.iamBaseUrl,
+          tenantId: value.tenantId,
+          organizationId: value.organizationId,
+        },
+      ]),
+    ),
   };
 }
 

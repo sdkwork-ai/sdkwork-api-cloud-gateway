@@ -19,6 +19,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { normalizeOemDomain } from './cargo-build-target.mjs';
+import { verifyReleaseSourceIdentity } from './release-source-identity.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -127,15 +128,70 @@ function imageExists(ref) {
   }).status === 0;
 }
 
-export function assertImmutableReleaseIdentity({ imageTag, imageExists: exists }) {
+export function assertImmutableReleaseIdentity({ imageTag, imageExists: exists, reusable = false }) {
   const tag = assertImageVersion(imageTag, 'image tag');
-  if (exists) {
+  if (exists && !reusable) {
     throw new Error(
       `immutable image tag already exists: ${IMAGE_REPOSITORY}:${tag}; `
       + 'bump agent.app.config.json release.currentVersion to a new tag before packaging',
     );
   }
   return tag;
+}
+
+function existingImageAssessment({ ref, version }) {
+  if (!imageExists(ref)) {
+    return { exists: false, reusable: false, detail: 'new tag' };
+  }
+  const manifestPath = path.join(appRoot, 'dist', 'container-image.json');
+  if (!existsSync(manifestPath)) {
+    return {
+      exists: true,
+      reusable: false,
+      detail: 'existing tag has no verified source identity',
+    };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/u, ''));
+  } catch {
+    return { exists: true, reusable: false, detail: 'existing image manifest is unreadable' };
+  }
+  const idResult = spawnSync('docker', ['image', 'inspect', '--format', '{{.Id}}', ref], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  const imageId = idResult.status === 0 ? idResult.stdout.trim() : '';
+  const source = verifyReleaseSourceIdentity({
+    appRoot,
+    version,
+    identity: manifest?.sourceIdentity,
+  });
+  const reusable = manifest?.imageTag === ref
+    && manifest?.imageId === imageId
+    && manifest?.oem === null
+    && source.ok;
+  return {
+    exists: true,
+    reusable,
+    detail: reusable
+      ? `verified reusable image ${imageId}`
+      : `BLOCKED (${source.ok ? 'image/source record changed' : source.reason})`,
+  };
+}
+
+function bundleDirectory({ version, oemDomain }) {
+  const stem = 'sdkwork-api-cloud-gateway';
+  if (!oemDomain) {
+    return path.join(appRoot, 'dist', 'docker-install', `${stem}-install-${version}.bundle`);
+  }
+  return path.join(
+    appRoot,
+    'dist',
+    'docker-install',
+    oemDomain,
+    `${stem}-${oemDomain}-${version}.bundle`,
+  );
 }
 
 function run(command, args, env = process.env) {
@@ -165,12 +221,7 @@ function main(argv = process.argv.slice(2)) {
   const version = assertImageVersion(settings.version || appVersion(), 'version');
   const imageTag = assertImageVersion(settings.imageTag || version, 'image tag');
   const ref = `${IMAGE_REPOSITORY}:${imageTag}`;
-  const bundleDir = path.join(
-    appRoot,
-    'dist',
-    'docker-install',
-    `sdkwork-api-cloud-gateway-install-${version}.bundle`,
-  );
+  const bundleDir = bundleDirectory({ version, oemDomain });
   const preflightArgs = [path.join(appRoot, 'scripts', 'release-preflight.mjs')];
   if (oemDomain) preflightArgs.push('--oem-domain', oemDomain);
   if (settings.dbBaseline) preflightArgs.push('--db-baseline', settings.dbBaseline);
@@ -199,14 +250,14 @@ function main(argv = process.argv.slice(2)) {
   console.log(`[release-package] image      : ${ref}`);
   console.log(`[release-package] bundle     : ${bundleDir}`);
   if (settings.dryRun) {
-    console.log(`[release-package] immutability: ${imageExists(ref) ? 'BLOCKED (tag already exists)' : 'OK (new tag)'}`);
+    const existing = existingImageAssessment({ ref, version });
+    console.log(`[release-package] immutability: ${existing.detail}`);
     console.log('[release-package] dry-run: preflight -> bin/docker-image.sh build -> install bundle');
     console.log(`[release-package] preflight : node ${preflightArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     console.log(`[release-package] image cmd : ${imageArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     console.log(`[release-package] bundle cmd: node ${packageArgs.map((value) => JSON.stringify(value)).join(' ')}`);
     return 0;
   }
-  assertImmutableReleaseIdentity({ imageTag, imageExists: imageExists(ref) });
 
   run(process.execPath, preflightArgs);
   const buildEnv = {

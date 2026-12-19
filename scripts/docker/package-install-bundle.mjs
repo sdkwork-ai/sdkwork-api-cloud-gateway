@@ -22,8 +22,8 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -44,6 +44,7 @@ import {
   verifyOemBuildContext,
   writeOemArtifactFiles,
 } from '../oem-release-context.mjs';
+import { verifyReleaseSourceIdentity } from '../release-source-identity.mjs';
 
 // `copyFileSync`/`copyFile` route through `copy_file_range`, which overlayfs
 // rejects with EPERM while staging a release bundle. Fall back to the `cp`
@@ -66,6 +67,7 @@ function copyBundleFile(source, destination) {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_OUTPUT_ROOT = path.join(REPO_ROOT, 'dist', 'docker-install');
 const DEFAULT_IMAGE_REPOSITORY = 'registry.sdkwork.com/apps/sdkwork-api-cloud-gateway';
+let activeStageDir = '';
 
 function appVersion() {
   const manifest = JSON.parse(
@@ -174,6 +176,14 @@ function imageExists(ref) {
   }).status === 0;
 }
 
+function inspectedImageId(ref) {
+  const result = spawnSync('docker', ['image', 'inspect', '--format', '{{.Id}}', ref], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  return result.status === 0 ? result.stdout.trim() : '';
+}
+
 function buildImage(settings, ref) {
   if (imageExists(ref)) {
     console.log(`image already present: ${ref}`);
@@ -198,10 +208,7 @@ function buildImage(settings, ref) {
   }
 }
 
-function assertBuiltImageOemIdentity(ref, oemContext) {
-  if (!oemContext) {
-    return;
-  }
+function assertBuiltImageIdentity(ref, oemContext, version) {
   const manifestPath = path.join(REPO_ROOT, 'dist', 'container-image.json');
   if (!existsSync(manifestPath)) {
     throw new Error(`container image identity manifest is missing: ${manifestPath}`);
@@ -212,16 +219,75 @@ function assertBuiltImageOemIdentity(ref, oemContext) {
       `container image manifest ${manifestPath} records ${manifest?.imageTag ?? '<none>'}, expected ${ref}`,
     );
   }
-  if (
-    manifest?.oem?.key !== oemContext.key
-    || manifest?.oem?.domain !== oemContext.domain
-    || manifest?.oem?.bindingSha256 !== oemContext.bindingSha256
-  ) {
+  if (manifest?.imageId !== inspectedImageId(ref)) {
+    throw new Error(`container image ${ref} does not match recorded immutable image id`);
+  }
+  if (manifest?.oem !== null) {
     throw new Error(
-      `container image ${ref} is not built for OEM ${oemContext.key}/${oemContext.domain}; `
-      + 'rebuild from the selected OEM build context',
+      `container image ${ref} still embeds OEM identity; only OEM-neutral images can be shared by install bundles`,
     );
   }
+  const source = verifyReleaseSourceIdentity({
+    appRoot: REPO_ROOT,
+    version,
+    identity: manifest?.sourceIdentity,
+  });
+  if (!source.ok) {
+    throw new Error(`container image ${ref} source identity is stale: ${source.reason}`);
+  }
+  return manifest;
+}
+
+function bundleDirectory(settings, oemContext) {
+  const stem = 'sdkwork-api-cloud-gateway';
+  if (!oemContext) {
+    return path.join(settings.outputRoot, `${stem}-install-${settings.version}.bundle`);
+  }
+  return path.join(
+    settings.outputRoot,
+    oemContext.domain,
+    `${stem}-${oemContext.domain}-${settings.version}.bundle`,
+  );
+}
+
+function reusableBundle({ bundleDir, ref, oemContext, version, imageManifest }) {
+  const manifestPath = path.join(bundleDir, 'manifest.json');
+  if (!existsSync(manifestPath)) {
+    return { reuse: false, reason: '' };
+  }
+  let recorded;
+  try {
+    recorded = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/u, ''));
+  } catch {
+    return { reuse: false, reason: `existing bundle manifest is unreadable: ${manifestPath}` };
+  }
+  const expectedOem = oemContext ? artifactOemMetadata(oemContext) : null;
+  const sameOem = (recorded?.oem?.key ?? null) === (expectedOem?.key ?? null)
+    && (recorded?.oem?.domain ?? null) === (expectedOem?.domain ?? null)
+    && (recorded?.oem?.bindingSha256 ?? null) === (expectedOem?.bindingSha256 ?? null);
+  const imagePath = path.join(bundleDir, 'image.tar.gz');
+  const checksumPath = path.join(bundleDir, 'image.sha256');
+  const sizeMatches = existsSync(imagePath)
+    && Number.isSafeInteger(recorded?.imageBytes)
+    && statSync(imagePath).size === recorded.imageBytes;
+  if (
+    !sameOem
+    || recorded?.version !== version
+    || recorded?.image !== ref
+    || recorded?.imageTag !== imageManifest.imageTag
+    || recorded?.imageId !== imageManifest.imageId
+    || recorded?.sourceIdentity?.fingerprint !== imageManifest.sourceIdentity?.fingerprint
+    || !sizeMatches
+    || !existsSync(checksumPath)
+    || readFileSync(checksumPath, 'utf8').trim().split(/\s+/u)[0] !== recorded?.imageSha256
+  ) {
+    return {
+      reuse: false,
+      reason:
+        `bundle directory already exists for ${version} but does not match the current OEM/image/source identity: ${bundleDir}`,
+    };
+  }
+  return { reuse: true, manifest: recorded };
 }
 
 async function saveImage(ref, destination) {
@@ -367,10 +433,7 @@ async function main() {
   if (oemContext) {
     verifyOemBuildContext({ appRoot: REPO_ROOT, oemDomain: oemContext.domain });
   }
-  const bundleDir = path.join(
-    settings.outputRoot,
-    `sdkwork-api-cloud-gateway-install-${settings.version}.bundle`,
-  );
+  const bundleDir = bundleDirectory(settings, oemContext);
   console.log(`bundle directory: ${bundleDir}`);
   console.log(`image: ${ref}`);
   console.log(`OEM: ${oemContext ? `${oemContext.key}/${oemContext.domain}` : '<none>'}`);
@@ -385,65 +448,72 @@ async function main() {
   }
 
   buildImage(settings, ref);
-  assertBuiltImageOemIdentity(ref, oemContext);
-
-  // Preserve operator-maintained env files across repacks. docker-install.md
-  // §2.1 promises "repeated packaging never loses server configuration":
-  // once prepare-envs.sh generated env/<environment>.env and the operator
-  // filled it in, those files are the single live configuration source. The
-  // bundle rebuild below replaces templates but MUST NOT delete live env
-  // files (any env/*.env except the *.env.example templates, including
-  // per-instance overrides like development.i1.env).
-  const envDir = path.join(bundleDir, 'env');
-  const preservedLiveEnvFiles = new Map();
-  if (existsSync(envDir)) {
-    for (const entry of readdirSync(envDir)) {
-      if (entry.endsWith('.env') && !entry.endsWith('.env.example')) {
-        preservedLiveEnvFiles.set(entry, readFileSync(path.join(envDir, entry)));
-      }
+  const imageManifest = assertBuiltImageIdentity(ref, oemContext, settings.version);
+  const existingBundle = reusableBundle({
+    bundleDir,
+    ref,
+    oemContext,
+    version: settings.version,
+    imageManifest,
+  });
+  if (existingBundle.reuse) {
+    const actualDigest = await sha256File(path.join(bundleDir, 'image.tar.gz'));
+    if (actualDigest !== existingBundle.manifest.imageSha256) {
+      throw new Error(`existing bundle image checksum mismatch: ${bundleDir}`);
     }
+    console.log(`reusing verified immutable bundle: ${bundleDir}`);
+    return;
+  }
+  if (existingBundle.reason) {
+    throw new Error(`${existingBundle.reason}; publish a new immutable version`);
   }
 
-  rmSync(bundleDir, { recursive: true, force: true });
-  mkdirSync(path.join(bundleDir, 'compose'), { recursive: true });
-  mkdirSync(path.join(bundleDir, 'env'), { recursive: true });
-  mkdirSync(path.join(bundleDir, 'postgres'), { recursive: true });
+  const stageDir = `${bundleDir}.staging-${process.pid}-${Date.now()}`;
+  activeStageDir = stageDir;
+
+  // Every release gets a genuinely fresh staging tree. Live operator env files
+  // belong to the target host's deployed bundle and are never copied from one
+  // local build into another OEM/release artifact.
+  mkdirSync(path.join(stageDir, 'compose'), { recursive: true });
+  mkdirSync(path.join(stageDir, 'env'), { recursive: true });
+  mkdirSync(path.join(stageDir, 'postgres'), { recursive: true });
 
   console.log(`saving image ${ref} (gzip, this can take several minutes)...`);
-  const imageTgz = path.join(bundleDir, 'image.tar.gz');
+  const imageTgz = path.join(stageDir, 'image.tar.gz');
   await saveImage(ref, imageTgz);
   const digest = await sha256File(imageTgz);
-  writeFileSync(path.join(bundleDir, 'image.sha256'), `${digest}  image.tar.gz\n`);
+  const imageBytes = statSync(imageTgz).size;
+  writeFileSync(path.join(stageDir, 'image.sha256'), `${digest}  image.tar.gz\n`);
 
   writeFileSync(
-    path.join(bundleDir, 'image.env'),
+    path.join(stageDir, 'image.env'),
     `SDKWORK_API_CLOUD_GATEWAY_IMAGE_TAG=${settings.tag}\n`,
   );
 
   copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.yml'),
-    path.join(bundleDir, 'compose', 'docker-compose.bundle.yml'),
+    path.join(stageDir, 'compose', 'docker-compose.bundle.yml'),
   );
   copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.embedded.yml'),
-    path.join(bundleDir, 'compose', 'docker-compose.bundle.embedded.yml'),
+    path.join(stageDir, 'compose', 'docker-compose.bundle.embedded.yml'),
   );
   // Attach-contract override (SDKWORK_WEBSERVER_SPEC §17.3): the webserver
   // public edge dials `sdkwork-api-cloud-gateway:8080`, so every instance
   // project must be composed with this override or module API proxying breaks.
   copyBundleFile(
     path.join(REPO_ROOT, 'docker-compose.bundle.attach-override.yml'),
-    path.join(bundleDir, 'compose', 'docker-compose.bundle.attach-override.yml'),
+    path.join(stageDir, 'compose', 'docker-compose.bundle.attach-override.yml'),
   );
   // Embedded-mode PostgreSQL assets: TLS-generating entrypoint + schema init
   // (deploy.sh exports POSTGRES_ASSETS_DIR at deploy time).
   copyBundleFile(
     path.join(REPO_ROOT, 'bin', 'container', 'postgres', 'entrypoint.sh'),
-    path.join(bundleDir, 'postgres', 'entrypoint.sh'),
+    path.join(stageDir, 'postgres', 'entrypoint.sh'),
   );
   cpSync(
     path.join(REPO_ROOT, 'bin', 'container', 'postgres', 'init'),
-    path.join(bundleDir, 'postgres', 'init'),
+    path.join(stageDir, 'postgres', 'init'),
     { recursive: true },
   );
   for (const environment of ENVIRONMENTS) {
@@ -451,22 +521,18 @@ async function main() {
     if (!existsSync(source)) {
       throw new Error(`env template missing: ${source}`);
     }
-    copyBundleFile(source, path.join(bundleDir, 'env', `${environment}.env.example`));
-  }
-  for (const [name, content] of preservedLiveEnvFiles) {
-    writeFileSync(path.join(bundleDir, 'env', name), content);
-    console.log(`preserved operator env: env/${name}`);
+    copyBundleFile(source, path.join(stageDir, 'env', `${environment}.env.example`));
   }
   // Source names are flat (MODULE_BIN_SPEC.md §2.2); the bundle root names are
   // fixed by DOCKER_SPEC.md §4.1 / APPLICATION_DEPLOY_LAYOUT_SPEC.md §9.1.
-  const deployScript = path.join(bundleDir, 'deploy.sh');
+  const deployScript = path.join(stageDir, 'deploy.sh');
   copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-deploy.sh'), deployScript);
-  const prepareEnvsScript = path.join(bundleDir, 'prepare-envs.sh');
+  const prepareEnvsScript = path.join(stageDir, 'prepare-envs.sh');
   copyBundleFile(
     path.join(REPO_ROOT, 'bin', 'docker-bundle-prepare-envs.sh'),
     prepareEnvsScript,
   );
-  const releaseScript = path.join(bundleDir, 'release.sh');
+  const releaseScript = path.join(stageDir, 'release.sh');
   copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-release.sh'), releaseScript);
   const chmod = spawnSync('chmod', ['0755', deployScript, prepareEnvsScript, releaseScript], { stdio: 'ignore' });
   if (chmod.status !== 0) {
@@ -474,7 +540,7 @@ async function main() {
   }
 
   writeFileSync(
-    path.join(bundleDir, 'manifest.json'),
+    path.join(stageDir, 'manifest.json'),
     `${JSON.stringify(
       {
         kind: 'sdkwork.component-deployment-bundle',
@@ -483,13 +549,18 @@ async function main() {
         version: settings.version,
         image: ref,
         imageTag: settings.tag,
+        imageId: imageManifest.imageId,
         imageSha256: digest,
+        imageBytes,
+        sourceIdentity: imageManifest.sourceIdentity,
         environments: ENVIRONMENTS,
         dependencyModes: ['external', 'embedded'],
         multiInstance: true,
         healthPath: '/healthz',
         readinessPath: '/readyz',
-        createdAt: new Date().toISOString(),
+        createdAt: process.env.SOURCE_DATE_EPOCH
+          ? new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000).toISOString()
+          : new Date().toISOString(),
         spec: [
           'DEPLOYMENT_SPEC.md#6',
           'OEM_DEPLOYMENT_SPEC.md#8',
@@ -505,15 +576,15 @@ async function main() {
   writeOemArtifactFiles({
     appRoot: REPO_ROOT,
     context: oemContext,
-    outDir: bundleDir,
+    outDir: stageDir,
   });
   if (oemContext) {
     verifyOemArtifactFiles({
       appRoot: REPO_ROOT,
-      outDir: bundleDir,
+      outDir: stageDir,
       oemDomain: oemContext.domain,
     });
-    const bundleManifest = JSON.parse(readFileSync(path.join(bundleDir, 'manifest.json'), 'utf8'));
+    const bundleManifest = JSON.parse(readFileSync(path.join(stageDir, 'manifest.json'), 'utf8'));
     if (
       bundleManifest?.oem?.key !== oemContext.key
       || bundleManifest?.oem?.domain !== oemContext.domain
@@ -522,7 +593,13 @@ async function main() {
       throw new Error('packaged bundle manifest OEM identity does not match the selected binding');
     }
   }
-  writeFileSync(path.join(bundleDir, 'README.md'), BUNDLE_README);
+  writeFileSync(path.join(stageDir, 'README.md'), BUNDLE_README);
+  mkdirSync(path.dirname(bundleDir), { recursive: true });
+  if (existsSync(bundleDir)) {
+    throw new Error(`bundle destination appeared during packaging; refusing to overwrite: ${bundleDir}`);
+  }
+  renameSync(stageDir, bundleDir);
+  activeStageDir = '';
 
   console.log(`packaged ${bundleDir}`);
   console.log(`  image:    ${ref}`);
@@ -534,6 +611,9 @@ async function main() {
 }
 
 main().catch((error) => {
+  if (activeStageDir && existsSync(activeStageDir)) {
+    rmSync(activeStageDir, { recursive: true, force: true });
+  }
   console.error(error.message);
   process.exit(1);
 });

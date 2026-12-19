@@ -915,20 +915,26 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(releaseScript, /image\.sha256/u);
   assert.match(releaseScript, /FORWARD-ONLY/u);
 
-  // The bin/ family is the only operator surface (MODULE_BIN_SPEC.md). The
-  // module wiring must NOT override the install-bundle resolution — the
-  // shared-library default (newest under dist/docker-install) applies — and
-  // must drive the canonical container build with the full registry reference;
-  // the legacy
+  // The bin/ family is the only operator surface (MODULE_BIN_SPEC.md). OEM
+  // modules override install-bundle resolution to select the exact
+  // (domain, version) directory rather than newest-by-mtime, and must drive
+  // the canonical container build with the full registry reference; the
+  // legacy
   // direct-entrypoint wrappers (pnpm release:*/deploy:apply:standalone:docker*,
   // scripts/docker/remote-deploy.sh) are removed — operators go through
   // bin/docker-deploy.sh. The bundle executors are authored flat in bin/
   // (§2.2); there is no source-tree bundle.
   const moduleWiring = readFileSync(path.join(appRoot, 'bin', 'lib', 'module.sh'), 'utf8');
-  assert.doesNotMatch(moduleWiring, /sdkwork_module_install_bundle_dir/u);
+  assert.match(moduleWiring, /sdkwork_module_install_bundle_dir/u);
+  assert.match(moduleWiring, /\$\{base\}\/\$\{domain\}\/sdkwork-api-cloud-gateway-\$\{domain\}-\$\{tag\}\.bundle/u);
   assert.doesNotMatch(moduleWiring, /scripts\/docker\/bundle/u);
   assert.match(moduleWiring, /build:container --tag "\$\{ref\}"/u);
   assert.match(moduleWiring, /sdkwork_module_health_port/u);
+  assert.match(moduleWiring, /sdkwork_module_backup_profile/u);
+  assert.match(moduleWiring, /printf 'installer-package'/u);
+  assert.match(moduleWiring, /sdkwork_release_container/u);
+  const oneCommandRelease = readFileSync(path.join(appRoot, 'bin', 'docker-release.sh'), 'utf8');
+  assert.match(oneCommandRelease, /SDKWORK_ENTRY="docker-release"/u);
   for (const envPort of ['3910', '3911', '3912', '3913', '3914']) {
     assert.match(moduleWiring, new RegExp(envPort, 'u'));
   }

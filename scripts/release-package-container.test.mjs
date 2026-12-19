@@ -17,6 +17,17 @@ test('release packaging refuses to overwrite an existing image tag', () => {
   );
 });
 
+test('release packaging accepts an existing tag only with verified source identity', () => {
+  assert.equal(
+    assertImmutableReleaseIdentity({
+      imageTag: '0.1.242',
+      imageExists: true,
+      reusable: true,
+    }),
+    '0.1.242',
+  );
+});
+
 test('release packaging refuses latest or non-tag identity values', () => {
   assert.throws(
     () => assertImmutableReleaseIdentity({ imageTag: 'latest', imageExists: false }),

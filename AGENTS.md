@@ -183,35 +183,31 @@ version pinning, WSL bridging, and the evidence trap.
 Full reference: [`bin/README.md`](bin/README.md). Entrypoint contract:
 `sdkwork-specs/MODULE_BIN_SPEC.md`.
 
-### Release workflow (build → deploy → verify)
+### Release workflow (one idempotent OEM command)
 
 ```sh
-# 0. Bump release.currentVersion in agent.app.config.json FIRST (tag source of truth).
-# 0b. Build the skills marketplace catalog bundle (../sdkwork-skills) so the image
-#     carries the mirrored SkillHub catalog, not just its schema and nine seeds.
-(cd ../sdkwork-skills && node scripts/skillhub/build-catalog-bundle.mjs --out dist/skills-catalog)
-# 1. Build the container image (cargo release + docker build, runs in WSL; 10-30 min).
-bin/docker-image.sh build --image-tag 0.1.3
-# 2. Verify + deploy per environment (deployment mutations in production require --yes).
-bin/docker-deploy.sh install --environment development
-bin/docker-deploy.sh install --environment test
-bin/docker-deploy.sh install --environment staging
-bin/docker-deploy.sh install --environment demo
-bin/docker-deploy.sh install --environment production --yes
-# 3. Verify after each environment: containers healthy + healthz probe + status.
-bin/docker-deploy.sh status --environment <env>
-wsl -e bash -lc "curl -s -H 'Host: gateway' http://127.0.0.1:<port>/healthz"   # dev=3910 test=3911 staging=3912 demo=3914 prod=3913
+# 0. Bump release.currentVersion in agent.app.config.json, commit, and push.
+# 1. Show the resolved OEM/version/artifact/target plan without side effects.
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version 0.1.247 --build-container sdkwork-gateway-build:bookworm-tools-0.1.23 --dry-run
+# 2. Run the complete release: unit/schema/database preflight → immutable image
+#    build/reuse → fresh domain-isolated bundle → artifact readback → installer
+#    package backup → deploy → health/readiness gates.
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version 0.1.247 --build-container sdkwork-gateway-build:bookworm-tools-0.1.23 --yes
 ```
 
-Versioning rules: a behavior-change rebuild always gets a **new version tag** — bump
-`release.currentVersion` before building; never reuse or overwrite an existing tag so rollback
-targets stay addressable. If `cargo metadata --locked` fails with "cannot update the lock file",
-the lock is out of sync with the workspace manifests: regenerate it (run `cargo metadata
---format-version 1` with the same feature set) and commit `Cargo.lock` **before** rebuilding.
+The OEM domain is a mandatory CLI input (`SDKWORK_OEM_DOMAIN` is not accepted as an implicit
+release target). Switching OEMs must not require editing tracked topology files: the package
+renderer reads the binding directly and writes OEM env only into the domain-isolated artifact.
+Repeat execution for the same healthy OEM/version is a verified no-op. A source change under an
+existing immutable tag fails and requires a new version. The pre-deploy backup contains only the
+Docker installer package (no database or volume dump) and retains the newest five packages.
 
 ### Operational entrypoints
 
 ```sh
+bin/docker-release.sh --environment <env> --oem-domain <domain> [--version <v>] [--yes] [--dry-run]
 bin/docker-image.sh <build|push|save|load|update|inspect> [--image-tag <v>]
 bin/docker-deploy.sh <install|upgrade|rollback|status|logs|down|start|stop|restart|check-config|doctor> --environment <env>
                      [--image-tag <v>] [--deps external|embedded] [--to <version>] [--yes] [--dry-run]
@@ -428,7 +424,7 @@ go through them (or the repository pnpm scripts they delegate to):
 
 | `bin/config.sh` | `ops-config.sh` — deployed-configuration `list/show/get/set/diff/validate/edit`, secrets redacted, backup + validate before mutation (`OPERATIONS_SPEC.md` §3) |
 | `bin/doctor.sh` | `ops-observe.sh` — read-only environment diagnostics (9 checks, exit 70 on FAIL, `--json`/`--export`) |
-| `bin/backup.sh` | `ops-backup.sh` — backup/list/verify/restore into `/opt/deploy/sdkwork-api-cloud-gateway/backups/` (`OPERATIONS_SPEC.md` §5); the database dump uses the `GATEWAY_POSTGRES_*` keys |
+| `bin/backup.sh` | `ops-backup.sh` — this module selects the §5.4 installer-package profile: Docker installer/control files only, checksummed, newest five retained; no database dump or volume archive |
 | `bin/docker-deploy.sh logs` | `--instance/--service/--tail/--since/--follow/--export` (bounded read by default) |
 - App types declared: `server`; environments: `development`, `test`,
   `staging`, `demo`, `production`.
@@ -695,11 +691,22 @@ Rules (the linked specs remain authoritative):
 
 - Release, package, and public-token generation MUST pass `--oem-domain <domain>` or
   `SDKWORK_OEM_DOMAIN`; the catalog default is never a release input.
-- Before building, packaging, creating an image/installer, or deploying, materialize/verify the
-  selected domain's build context:
+- For a client architecture build, materialize/verify the selected domain's build context:
   `node ../sdkwork-specs/tools/oem-build-context.mjs --root . --oem-domain <domain>`
   (add `--check` in a read-only gate). This writes the canonical carriers and the
   domain-named OEM env set `etc/oem/<key>/config/<domain>/<domain>.<surfaceId>.<profileId>.<env|json>`.
+- For a server/container release, do not switch OEMs by rewriting tracked topology carriers. Use
+  `oem-release-env.mjs --root . --oem-domain <domain>` to render binding-owned runtime env into
+  isolated package inputs and run the binding gate with `--release-context`. The canonical
+  container image is OEM-neutral; the domain-isolated install bundle carries and verifies the OEM
+  identity.
+- OEM-hosting container modules expose one idempotent release command:
+  `bin/docker-release.sh --environment <env> --oem-domain <domain> [--version <v>] --yes`.
+  The explicit domain selects one binding for preflight, image/package identity, backup, deploy,
+  and health verification. Repeated execution for the same healthy identity reuses verified
+  artifacts and is a no-op; mismatched source/OEM under an existing tag fails closed.
+- OEM container pre-change backups contain Docker installer packages only, with no database dump
+  or runtime volume archive, and retain the newest five verified packages.
 - The OEM env file is the build input. It carries the selected binding's API base URL, application
   entry base URL, and public application token. Build, package, and deploy MUST use the file for
   the same domain; never build from the canonical default-brand env and rewrite its base URL or

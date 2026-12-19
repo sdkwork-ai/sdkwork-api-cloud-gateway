@@ -3,6 +3,19 @@
 Environments: `development|test|staging|demo|production`. Commands default to the local WSL target; add
 `--host ssh://[user@]host[:port]` for a remote host.
 
+## 0. One-command OEM release (recommended)
+
+```bash
+bin/docker-release.sh --environment production --oem-domain birdcoder.com \
+  --version <new-immutable-version> --yes
+```
+
+The explicit domain selects one OEM. The script runs fast unit/schema/migration preflight,
+immutable image build or verified reuse, fresh OEM-isolated packaging, artifact readback,
+installer-only backup (newest five, no database), deploy, and health checks. Add `--dry-run` for
+the plan. Repeating the same healthy release is a no-op; no tracked profile edits or mtime-based
+bundle guessing are involved.
+
 ## 1. Build and package
 
 ```bash

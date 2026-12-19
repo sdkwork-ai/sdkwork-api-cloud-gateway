@@ -14,12 +14,6 @@ import {
 } from './oem-release-context.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const canonicalProfile = readFileSync(
-  path.join(appRoot, 'etc', 'topology', 'standalone.production.env'),
-  'utf8',
-);
-const canonicalDomain = /^SDKWORK_OEM_DOMAIN=(.+)$/mu.exec(canonicalProfile)?.[1]?.trim() ?? '';
-const canonicalKey = /^SDKWORK_OEM=(.+)$/mu.exec(canonicalProfile)?.[1]?.trim() ?? '';
 
 test('birdcoder release context carries the complete four-domain OEM family', () => {
   const context = resolveOemReleaseContext({ appRoot, oemDomain: 'birdcoder.com' });
@@ -43,26 +37,24 @@ test('OEM release context refuses an unknown or foreign domain', () => {
 });
 
 test('OEM build context verification is read-only and succeeds for the selected binding', () => {
-  assert.ok(canonicalDomain, 'canonical topology must declare SDKWORK_OEM_DOMAIN');
-  assert.doesNotThrow(() => verifyOemBuildContext({ appRoot, oemDomain: canonicalDomain }));
+  assert.doesNotThrow(() => verifyOemBuildContext({ appRoot, oemDomain: 'birdcoder.com' }));
 });
 
 test('OEM artifact files round-trip all lifecycle profiles', () => {
   const outDir = mkdtempSync(path.join(tmpdir(), 'sdkwork-oem-release-'));
   try {
-    assert.ok(canonicalDomain, 'canonical topology must declare SDKWORK_OEM_DOMAIN');
-    const context = resolveOemReleaseContext({ appRoot, oemDomain: canonicalDomain });
+    const context = resolveOemReleaseContext({ appRoot, oemDomain: 'birdcoder.com' });
     const written = writeOemArtifactFiles({ appRoot, context, outDir });
-    assert.equal(written.key, canonicalKey);
-    const verified = verifyOemArtifactFiles({ appRoot, outDir, oemDomain: canonicalDomain });
+    assert.equal(written.key, 'birdcoder');
+    const verified = verifyOemArtifactFiles({ appRoot, outDir, oemDomain: 'birdcoder.com' });
     assert.equal(verified.bindingSha256, context.bindingSha256);
     assert.equal(existsSync(path.join(outDir, 'oem', 'manifest.json')), true);
     for (const environment of OEM_ENVIRONMENTS) {
       const envPath = path.join(outDir, 'oem', `${environment}.env`);
       assert.equal(existsSync(envPath), true);
       const contents = readFileSync(envPath, 'utf8');
-      assert.match(contents, new RegExp(`^SDKWORK_OEM=${canonicalKey}$`, 'mu'));
-      assert.match(contents, new RegExp(`^SDKWORK_OEM_DOMAIN=${canonicalDomain.replaceAll('.', '\\.')}$`, 'mu'));
+      assert.match(contents, /^SDKWORK_OEM=birdcoder$/mu);
+      assert.match(contents, /^SDKWORK_OEM_DOMAIN=birdcoder\.com$/mu);
       assert.doesNotMatch(contents, /^SDKWORK_OEM_DATABASE_PROFILE_REF=/mu);
     }
   } finally {
