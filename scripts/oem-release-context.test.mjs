@@ -56,6 +56,7 @@ test('OEM artifact files round-trip all lifecycle profiles', () => {
       assert.match(contents, /^SDKWORK_OEM=birdcoder$/mu);
       assert.match(contents, /^SDKWORK_OEM_DOMAIN=birdcoder\.com$/mu);
       assert.doesNotMatch(contents, /^SDKWORK_OEM=aidaxuesheng$/mu);
+      assert.doesNotMatch(contents, /^SDKWORK_OEM_DATABASE_PROFILE_REF=/mu);
     }
   } finally {
     rmSync(outDir, { recursive: true, force: true });

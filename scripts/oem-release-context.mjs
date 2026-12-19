@@ -70,6 +70,13 @@ function readTopologyProfile(appRoot, environment) {
     .split('\n')
     .filter((line) => {
       const key = line.split('=', 1)[0];
+      // The binding still carries this non-secret reference for operator
+      // bookkeeping, but the process environment is forbidden from carrying
+      // non-workspace `_DATABASE_` keys; the workspace database contract is
+      // authoritative at runtime.
+      if (key === 'SDKWORK_OEM_DATABASE_PROFILE_REF') {
+        return false;
+      }
       return key === 'SDKWORK_OEM'
         || key.startsWith('SDKWORK_OEM_')
         || key.startsWith('SDKWORK_DEPLOY_APPLICATION_ID');
