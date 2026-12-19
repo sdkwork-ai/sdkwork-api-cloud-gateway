@@ -1113,8 +1113,12 @@ async function buildImage(plan) {
     plan.imageTag,
     plan.imageBuildDir,
   ];
+  const dockerEnv = plan.dockerEnv ?? process.env;
   const { stdout, stderr } = await execFileAsync('docker', args, {
-    env: plan.dockerEnv ?? process.env,
+    env: {
+      ...dockerEnv,
+      DOCKER_BUILDKIT: dockerEnv.DOCKER_BUILDKIT ?? '1',
+    },
     maxBuffer: 64 * 1024 * 1024,
   });
   if (stdout.trim()) {
