@@ -28,6 +28,7 @@
 # Common options (forwarded to deploy.sh where applicable):
 #   --image-tag <tag>   deploy target version (deploy only; default: bundle
 #                       image.env / env-file GATEWAY_IMAGE)
+#   --oem-domain <d>    explicit OEM domain for an OEM-bound bundle
 #   --to <version>      explicit rollback target (rollback only; default:
 #                       previous successful version from the ledger)
 #   --replicas <N>      gateway instances (default: env-file GATEWAY_REPLICAS / 1)
@@ -91,6 +92,7 @@ ROLLBACK_TO=""
 REPLICAS=""
 DEPS_MODE_FLAG=""
 OPT_ENV_FILE=""
+OEM_DOMAIN=""
 HEALTH_TIMEOUT="${SDKWORK_RELEASE_HEALTH_TIMEOUT:-180}"
 AUTO_ROLLBACK="1"
 SKIP_VERIFY="0"
@@ -108,6 +110,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --environment)     ENVIRONMENT="$2"; shift 2 ;;
     --image-tag)       IMAGE_TAG="$2"; shift 2 ;;
+    --oem-domain)      OEM_DOMAIN="$2"; shift 2 ;;
     --to)              ROLLBACK_TO="$2"; shift 2 ;;
     --replicas)        REPLICAS="$2"; shift 2 ;;
     --embedded)        DEPS_MODE_FLAG="embedded"; shift ;;
@@ -310,6 +313,7 @@ deploy_sh() {
   # deploy_sh <deploy-args...> — runs the co-located deploy.sh
   local args=(--environment "${ENVIRONMENT}")
   if [ -n "${OPT_ENV_FILE}" ]; then args+=(--env-file "${OPT_ENV_FILE}"); fi
+  if [ -n "${OEM_DOMAIN}" ]; then args+=(--oem-domain "${OEM_DOMAIN}"); fi
   "$DEPLOY_SCRIPT" "${args[@]}" "$@"
 }
 
@@ -379,7 +383,7 @@ action_deploy() {
     info "dry-run plan:"
     info "  action: deploy ${from_version:-<none>} -> ${target_tag}"
     info "  image: ${target_ref}"
-    info "  deploy.sh: $(basename "${DEPLOY_SCRIPT}") --environment ${ENVIRONMENT} $( [ -n "${DEPS_MODE_FLAG}" ] && printf -- '--%s' "${DEPS_MODE_FLAG}" )$( [ -n "${REPLICAS}" ] && printf ' --replicas %s' "${REPLICAS}" ) --image-tag ${target_tag}"
+    info "  deploy.sh: $(basename "${DEPLOY_SCRIPT}") --environment ${ENVIRONMENT} $( [ -n "${OEM_DOMAIN}" ] && printf -- '--oem-domain %s ' "${OEM_DOMAIN}" )$( [ -n "${DEPS_MODE_FLAG}" ] && printf -- '--%s ' "${DEPS_MODE_FLAG}" )$( [ -n "${REPLICAS}" ] && printf ' --replicas %s' "${REPLICAS}" ) --image-tag ${target_tag}"
     info "  health gate: /healthz on ports ${HOST_PORT_BASE} (+10 per instance), budget ${HEALTH_TIMEOUT}s"
     info "  on failure: $([ "${AUTO_ROLLBACK}" = 1 ] && echo "auto-rollback to ${from_version:-<none>}" || echo "keep failed deployment (--no-auto-rollback)")"
     info "  state: ${ENV_STATE_DIR}"

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.brand-domains",
+  "primary": "birdcoder.com",
+  "bases": [
+    "birdcoder.com",
+    "sdkwork.com",
+    "birdcoder.cn",
+    "sdkwork.cn",
+    "aidaxuesheng.com",
+    "dtupay.com",
+    "noaper.com",
+    "dtupay.cn",
+    "noaper.cn",
+    "skubc.com",
+    "skubc.cn",
+    "zowalk.com",
+    "zowalk.cn",
+    "offer86.com",
+    "offer86.cn",
+    "86offer.com",
+    "86offer.cn"
+  ]
+}

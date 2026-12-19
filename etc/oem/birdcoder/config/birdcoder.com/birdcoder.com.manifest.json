@@ -4,7 +4,7 @@
   "oem": {
     "key": "birdcoder",
     "domain": "birdcoder.com",
-    "bindingSha256": "2ee338f50a8ed5b1de07626179126a0e5f29c05d2e0ac862c0570bce4f1dd3a5",
+    "bindingSha256": "412cf1aa83740fb49eab4a064dce58fa0ea14482ad5a0fb5e48ce5c7d5c6b37f",
     "bindingPath": "etc/oem/birdcoder/oem.json"
   },
   "files": []

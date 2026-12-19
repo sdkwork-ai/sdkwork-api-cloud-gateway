@@ -46,6 +46,13 @@ import {
   resolveDatabaseAssetModulesFromMetadata,
   resolveModelsCatalogSourceRoot,
 } from './package-server.mjs';
+import {
+  artifactOemMetadata,
+  resolveOemReleaseContext,
+  verifyOemArtifactFiles,
+  verifyOemBuildContext,
+  writeOemArtifactFiles,
+} from './oem-release-context.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -167,6 +174,7 @@ Options:
   --version <value>    Package version (default from package.json).
   --tag <name>         Image tag (default ${DEFAULT_IMAGE_TAG}).
   --deployment-profile <value>  Fixed profile (standalone or cloud).
+  --oem-domain <domain>  Explicit OEM domain (required for OEM-hosting roots).
   --push               Push the image and record its verified repository digest.
   --require-repo-digest  Reject a local-only image manifest during validation.
   --skip-build         Reuse an existing release binary (no cargo build).
@@ -191,6 +199,7 @@ function parseArgs(argv = process.argv.slice(2)) {
     help: false,
     json: false,
     noCache: false,
+    oemDomain: String(process.env.SDKWORK_OEM_DOMAIN ?? '').trim(),
     skipBuild: false,
     withoutSeedsData: false,
     push: false,
@@ -246,6 +255,10 @@ function parseArgs(argv = process.argv.slice(2)) {
         break;
       case '--deployment-profile':
         settings.deploymentProfile = requireValue(argv, index, arg);
+        index += 1;
+        break;
+      case '--oem-domain':
+        settings.oemDomain = requireValue(argv, index, arg);
         index += 1;
         break;
       default:
@@ -363,11 +376,28 @@ async function createBuildPlan(settings) {
   const declaredArchitecture = workflowArchitecture
     || await resolveBinChannelArchitecture(deploymentProfile);
   const packageId = resolveContainerPackageId(deploymentProfile, declaredArchitecture);
+  const catalogPath = path.join(appRoot, 'etc', 'oem', 'oem.catalog.json');
+  if (!settings.oemDomain && existsSync(catalogPath)) {
+    throw new Error('OEM hosting is enabled; pass --oem-domain <domain> (or SDKWORK_OEM_DOMAIN)');
+  }
+  const oemContext = settings.oemDomain
+    ? resolveOemReleaseContext({ appRoot, oemDomain: settings.oemDomain })
+    : null;
+  if (oemContext) {
+    verifyOemBuildContext({ appRoot, oemDomain: oemContext.domain });
+  }
   // The container image is a Linux artifact, so the release build runs inside
   // WSL. When the repository sits on a Windows passthrough mount the target
   // directory is relocated to the guest's native cache filesystem; see
   // scripts/cargo-build-target.mjs for the measurement behind this.
-  const cargoTarget = resolveCargoBuildTargetDir({ appRoot, appId: APP_ID });
+  const cargoTarget = resolveCargoBuildTargetDir({
+    appRoot,
+    appId: APP_ID,
+    env: {
+      ...process.env,
+      ...(oemContext ? { SDKWORK_OEM_DOMAIN: oemContext.domain } : {}),
+    },
+  });
   const cargoTargetDir = cargoTarget.targetDir;
   const releaseDir = resolveCargoReleaseDir(appRoot, cargoTargetDir);
   const binaryPath = path.join(releaseDir, BINARY_NAME);
@@ -414,6 +444,8 @@ async function createBuildPlan(settings) {
     includeSeedsData: settings.withoutSeedsData !== true,
     push: settings.push === true,
     force: settings.force === true,
+    oemContext,
+    oem: oemContext ? artifactOemMetadata(oemContext) : null,
   };
   plan.issues = await validateBuildPlan(plan);
   return plan;
@@ -487,6 +519,7 @@ function renderBuildPlan(plan) {
     `[container-image-build]   package id: ${plan.package.id} (${plan.package.platform}-${plan.package.architecture} v${plan.package.version})`,
     `[container-image-build]   architecture source: ${plan.architectureSource}`,
     `[container-image-build]   image tag: ${plan.imageTag}`,
+    `[container-image-build]   OEM: ${plan.oem ? `${plan.oem.key}/${plan.oem.domain} (${plan.oem.bindingSha256})` : '<none>'}`,
     `[container-image-build]   push: ${plan.push}`,
     `[container-image-build]   Dockerfile: ${plan.imageFile}`,
     `[container-image-build]   image build dir: ${plan.imageBuildDir}`,
@@ -610,6 +643,15 @@ export function validateImageManifestRecord(manifest, expected = {}) {
   if (manifest?.seedsDataIncluded !== undefined && typeof manifest.seedsDataIncluded !== 'boolean') {
     issues.push('seedsDataIncluded must be a boolean when present');
   }
+  if (manifest?.oem !== undefined && manifest?.oem !== null) {
+    if (
+      !String(manifest.oem.key ?? '').trim()
+      || !String(manifest.oem.domain ?? '').trim()
+      || !/^[a-f0-9]{64}$/u.test(String(manifest.oem.bindingSha256 ?? ''))
+    ) {
+      issues.push('oem metadata must carry key, domain, and a lowercase bindingSha256');
+    }
+  }
   return issues;
 }
 
@@ -731,6 +773,18 @@ async function assembleBuildContext(plan) {
     `${JSON.stringify(createContainerMetadata(plan), null, 2)}\n`,
     'utf8',
   );
+  writeOemArtifactFiles({
+    appRoot,
+    context: plan.oemContext,
+    outDir: plan.imageBuildDir,
+  });
+  if (plan.oemContext) {
+    verifyOemArtifactFiles({
+      appRoot,
+      outDir: plan.imageBuildDir,
+      oemDomain: plan.oemContext.domain,
+    });
+  }
 
   // Packaged database modules (46 workspaces resolved from cargo metadata).
   for (const module of plan.databaseModules) {
@@ -969,6 +1023,13 @@ function createInstallManifest(plan) {
     },
     healthPath: '/healthz',
     readinessPath: '/readyz',
+    oem: plan.oem
+      ? {
+        key: plan.oem.key,
+        domain: plan.oem.domain,
+        bindingSha256: plan.oem.bindingSha256,
+      }
+      : null,
   };
 }
 
@@ -984,6 +1045,13 @@ function createContainerMetadata(plan) {
     entrypoint: '/opt/sdkwork/api-gateway/container/entrypoint',
     healthPath: '/healthz',
     readinessPath: '/readyz',
+    oem: plan.oem
+      ? {
+        key: plan.oem.key,
+        domain: plan.oem.domain,
+        bindingSha256: plan.oem.bindingSha256,
+      }
+      : null,
   };
 }
 
@@ -1229,6 +1297,18 @@ async function writeImageManifest(plan, identity) {
     sizeBytes: identity.sizeBytes,
     sizeHuman: humanSize(identity.sizeBytes),
     buildDate: new Date().toISOString(),
+    oem: plan.oem
+      ? {
+        key: plan.oem.key,
+        domain: plan.oem.domain,
+        primaryDomain: plan.oem.primaryDomain,
+        bindingSha256: plan.oem.bindingSha256,
+        surfaceId: plan.oem.surfaceId,
+        runtimeTarget: plan.oem.runtimeTarget,
+        surfaceConfigFile: plan.oem.surfaceConfigFile,
+        surfaceConfigSha256: plan.oem.surfaceConfigSha256,
+      }
+      : null,
   };
   await writeFile(plan.manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   return manifest;

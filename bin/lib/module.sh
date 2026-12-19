@@ -9,10 +9,11 @@ SDKWORK_IMAGE_NAME="sdkwork-api-cloud-gateway"
 SDKWORK_APP_TYPES="server"
 
 # Operations wiring (OPERATIONS_SPEC.md): the compose service carrying the
-# health probe, the probe path (the gateway publishes /readyz), and the
+# liveness probe, the probe path used by the container healthcheck and release
+# gate (/readyz remains the dependency-readiness endpoint), and the
 # per-environment host port it is published on (DOCKER_SPEC.md §3).
 SDKWORK_PRIMARY_SERVICE="gateway"
-SDKWORK_HEALTH_PATH="/readyz"
+SDKWORK_HEALTH_PATH="/healthz"
 SDKWORK_CONFIG_ENV_SUBDIR="env"
 
 # Install/upgrade resolve the newest packaged install bundle via the shared
@@ -58,6 +59,43 @@ sdkwork_module_expected_image_tag() {
 sdkwork_module_config_validate() {
   local env_file="$1"
   sdkwork_local_run node scripts/validate-docker-deployment.mjs --env-file "${env_file}"
+}
+
+# Verify that the local install bundle selected for deployment carries the
+# explicitly requested OEM identity before any backup, push, SSH, or container
+# mutation. The shared docker-deploy entrypoint invokes this hook when present.
+sdkwork_module_verify_oem_bundle() {
+  local bundle="$1" environment="$2" selected="${3:-}"
+  local oem_env key domain binding manifest
+  if [ ! -d "${bundle}" ]; then
+    return 0
+  fi
+  [ -f "${SDKWORK_MODULE_ROOT}/etc/oem/oem.catalog.json" ] || return 0
+  oem_env="${bundle}/oem/${environment}.env"
+  manifest="${bundle}/oem/manifest.json"
+  if [ ! -f "${oem_env}" ] || [ ! -f "${manifest}" ]; then
+    sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+      "install bundle is missing OEM release identity (${oem_env}); repackage the selected OEM before deploying"
+  fi
+  [ -n "${selected}" ] || sdkwork_die "${SDKWORK_BIN_E_ENV}" \
+    "OEM deployment requires --oem-domain <domain> before bundle verification"
+  selected="$(printf '%s' "${selected}" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  key="$(sed -n 's/^SDKWORK_OEM=//p' "${oem_env}" | tail -1 | tr -d '\r')"
+  domain="$(sed -n 's/^SDKWORK_OEM_DOMAIN=//p' "${oem_env}" | tail -1 | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  binding="$(sed -n 's/^SDKWORK_OEM_BINDING_SHA256=//p' "${oem_env}" | tail -1 | tr -d '\r')"
+  [ -n "${key}" ] && [ -n "${domain}" ] || sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+    "install bundle OEM identity is incomplete: ${oem_env}"
+  [[ "${binding}" =~ ^[a-f0-9]{64}$ ]] || sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+    "install bundle OEM binding digest is invalid: ${oem_env}"
+  [ "${selected}" = "${domain}" ] || sdkwork_die "${SDKWORK_BIN_E_ENV}" \
+    "OEM domain mismatch: requested ${selected}, local bundle is bound to ${domain}"
+  grep -Fq "\"key\": \"${key}\"" "${manifest}" \
+    && grep -Fq "\"domain\": \"${domain}\"" "${manifest}" \
+    && grep -Fq "\"bindingSha256\": \"${binding}\"" "${manifest}" \
+    || sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+      "install bundle OEM manifest does not match selected ${key}/${domain}: ${manifest}"
+  sdkwork_log "OEM bundle verified locally: ${key}/${domain} sha256=${binding}"
+  sdkwork_log "OEM env configuration: ${oem_env}"
 }
 
 # Backup wiring (OPERATIONS_SPEC.md §5): the gateway's PostgreSQL connection
@@ -298,6 +336,20 @@ sdkwork_deploy_app() {
                      "run: bin/apps-package.sh server ${environment}")"
           base="$(basename "${archive}")"
           stage_dir="${base%.tar.gz}"
+          if [ -f "${SDKWORK_MODULE_ROOT}/etc/oem/oem.catalog.json" ]; then
+            local selected_oem package_oem_manifest
+            selected_oem="${SDKWORK_BIN_OEM_DOMAIN:-${SDKWORK_OEM_DOMAIN:-}}"
+            [ -n "${selected_oem}" ] || sdkwork_die "${SDKWORK_BIN_E_ENV}" \
+              "OEM host-native deployment requires --oem-domain <domain>"
+            selected_oem="$(printf '%s' "${selected_oem}" | tr '[:upper:]' '[:lower:]')"
+            package_oem_manifest="$(tar -xOf "${archive}" "${stage_dir}/oem/manifest.json" 2>/dev/null || true)"
+            [ -n "${package_oem_manifest}" ] || sdkwork_die "${SDKWORK_BIN_E_STATE}" \
+              "host-native package is missing OEM release identity: ${archive}"
+            printf '%s' "${package_oem_manifest}" | grep -Fq "\"domain\": \"${selected_oem}\"" \
+              || sdkwork_die "${SDKWORK_BIN_E_ENV}" \
+                "host-native package OEM mismatch: requested ${selected_oem}"
+            sdkwork_log "OEM host-native package verified: ${selected_oem} (${stage_dir}/oem/manifest.json)"
+          fi
           # Requires a remote account with root privileges (systemd + /opt install).
           sdkwork_push_dir "${host}" "$(dirname "${archive}")" "${staging}"
           sdkwork_remote_in_dir "${host}" "${staging}" tar -xzf "${base}" -C "${staging}"

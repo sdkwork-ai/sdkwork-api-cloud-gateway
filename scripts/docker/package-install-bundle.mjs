@@ -37,6 +37,13 @@ import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 
 import { ENVIRONMENTS } from '../deployment-environments.mjs';
+import {
+  artifactOemMetadata,
+  resolveOemReleaseContext,
+  verifyOemArtifactFiles,
+  verifyOemBuildContext,
+  writeOemArtifactFiles,
+} from '../oem-release-context.mjs';
 
 // `copyFileSync`/`copyFile` route through `copy_file_range`, which overlayfs
 // rejects with EPERM while staging a release bundle. Fall back to the `cp`
@@ -91,6 +98,7 @@ function parseArgs(argv) {
     skipImageBuild: false,
     dryRun: false,
     help: false,
+    oemDomain: String(process.env.SDKWORK_OEM_DOMAIN ?? '').trim(),
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -109,6 +117,8 @@ function parseArgs(argv) {
       settings.outputRoot = path.resolve(argv[++index]);
     } else if (argument === '--skip-image-build') {
       settings.skipImageBuild = true;
+    } else if (argument === '--oem-domain') {
+      settings.oemDomain = String(argv[++index] ?? '').trim();
     } else if (argument === '--dry-run') {
       settings.dryRun = true;
     } else if (argument === '--help' || argument === '-h') {
@@ -133,6 +143,7 @@ Options:
   --repository <repo>  Image repository (default: ${DEFAULT_IMAGE_REPOSITORY})
   --out <dir>          Output root (default: dist/docker-install)
   --skip-image-build   Require an already-built image; do not invoke the container build
+  --oem-domain <domain> Explicit OEM domain (required for OEM-hosting roots)
   --dry-run            Print the resolved plan only
   --help, -h           Show this help`);
 }
@@ -180,9 +191,36 @@ function buildImage(settings, ref) {
     settings.version,
     '--tag',
     ref,
+    ...(settings.oemDomain ? ['--oem-domain', settings.oemDomain] : []),
   ]);
   if (!imageExists(ref)) {
     throw new Error(`image was not produced: ${ref}`);
+  }
+}
+
+function assertBuiltImageOemIdentity(ref, oemContext) {
+  if (!oemContext) {
+    return;
+  }
+  const manifestPath = path.join(REPO_ROOT, 'dist', 'container-image.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`container image identity manifest is missing: ${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/u, ''));
+  if (manifest?.imageTag !== ref) {
+    throw new Error(
+      `container image manifest ${manifestPath} records ${manifest?.imageTag ?? '<none>'}, expected ${ref}`,
+    );
+  }
+  if (
+    manifest?.oem?.key !== oemContext.key
+    || manifest?.oem?.domain !== oemContext.domain
+    || manifest?.oem?.bindingSha256 !== oemContext.bindingSha256
+  ) {
+    throw new Error(
+      `container image ${ref} is not built for OEM ${oemContext.key}/${oemContext.domain}; `
+      + 'rebuild from the selected OEM build context',
+    );
   }
 }
 
@@ -244,17 +282,17 @@ Quick start on any Docker host:
     # bash prepare-envs.sh --dev-secrets-for-production
 
     # 2. Deploy — external PostgreSQL + Redis (default)
-    bash deploy.sh --environment development
+    bash deploy.sh --environment development --oem-domain <domain>
 
     # 2b. Deploy — built-in PostgreSQL + Redis instead (no external setup)
-    bash deploy.sh --environment development --embedded
+    bash deploy.sh --environment development --oem-domain <domain> --embedded
 
     # Production with 3 instances
-    bash deploy.sh --environment production --replicas 3
+    bash deploy.sh --environment production --oem-domain <domain> --replicas 3
 
     # Configuration check only (fail-closed env preflight + live external
     # PostgreSQL/Redis probes; deploys nothing)
-    bash deploy.sh --environment production --check-config
+    bash deploy.sh --environment production --oem-domain <domain> --check-config
 
     # Write one missing value into the env file (never rewrites an
     # already-configured value; --force-set replaces deliberately)
@@ -271,8 +309,8 @@ Quick start on any Docker host:
 
 Release lifecycle (deploy with health gate + auto rollback + version ledger):
 
-    bash release.sh deploy   --environment test                  # upgrade in place
-    bash release.sh deploy   --environment test --image-tag 0.1.2
+    bash release.sh deploy   --environment test --oem-domain <domain> # upgrade in place
+    bash release.sh deploy   --environment test --oem-domain <domain> --image-tag 0.1.2
     bash release.sh status   --environment test                  # version + health + drift
     bash release.sh rollback --environment test                  # one step back
     bash release.sh rollback --environment test --to 0.1.0
@@ -319,12 +357,23 @@ async function main() {
     return;
   }
   const ref = imageRef(settings.repository, settings.tag);
+  const catalogPath = path.join(REPO_ROOT, 'etc', 'oem', 'oem.catalog.json');
+  if (!settings.oemDomain && existsSync(catalogPath)) {
+    throw new Error('OEM hosting is enabled; pass --oem-domain <domain>');
+  }
+  const oemContext = settings.oemDomain
+    ? resolveOemReleaseContext({ appRoot: REPO_ROOT, oemDomain: settings.oemDomain })
+    : null;
+  if (oemContext) {
+    verifyOemBuildContext({ appRoot: REPO_ROOT, oemDomain: oemContext.domain });
+  }
   const bundleDir = path.join(
     settings.outputRoot,
     `sdkwork-api-cloud-gateway-install-${settings.version}.bundle`,
   );
   console.log(`bundle directory: ${bundleDir}`);
   console.log(`image: ${ref}`);
+  console.log(`OEM: ${oemContext ? `${oemContext.key}/${oemContext.domain}` : '<none>'}`);
   if (settings.dryRun) {
     console.log(`docker save ${ref} | gzip -> ${path.join(bundleDir, 'image.tar.gz')}`);
     console.log(`compose templates: docker-compose.bundle.yml + docker-compose.bundle.embedded.yml`);
@@ -336,6 +385,7 @@ async function main() {
   }
 
   buildImage(settings, ref);
+  assertBuiltImageOemIdentity(ref, oemContext);
 
   // Preserve operator-maintained env files across repacks. docker-install.md
   // §2.1 promises "repeated packaging never loses server configuration":
@@ -439,18 +489,47 @@ async function main() {
         multiInstance: true,
         healthPath: '/healthz',
         createdAt: new Date().toISOString(),
-        spec: ['DEPLOYMENT_SPEC.md#6', 'PNPM_SCRIPT_SPEC.md#4.4'],
+        spec: [
+          'DEPLOYMENT_SPEC.md#6',
+          'OEM_DEPLOYMENT_SPEC.md#8',
+          'OEM_SURFACE_CONFIG_SPEC.md#5',
+          'PNPM_SCRIPT_SPEC.md#4.4',
+        ],
+        oem: oemContext ? artifactOemMetadata(oemContext) : null,
       },
       null,
       2,
     )}\n`,
   );
+  writeOemArtifactFiles({
+    appRoot: REPO_ROOT,
+    context: oemContext,
+    outDir: bundleDir,
+  });
+  if (oemContext) {
+    verifyOemArtifactFiles({
+      appRoot: REPO_ROOT,
+      outDir: bundleDir,
+      oemDomain: oemContext.domain,
+    });
+    const bundleManifest = JSON.parse(readFileSync(path.join(bundleDir, 'manifest.json'), 'utf8'));
+    if (
+      bundleManifest?.oem?.key !== oemContext.key
+      || bundleManifest?.oem?.domain !== oemContext.domain
+      || bundleManifest?.oem?.bindingSha256 !== oemContext.bindingSha256
+    ) {
+      throw new Error('packaged bundle manifest OEM identity does not match the selected binding');
+    }
+  }
   writeFileSync(path.join(bundleDir, 'README.md'), BUNDLE_README);
 
   console.log(`packaged ${bundleDir}`);
   console.log(`  image:    ${ref}`);
   console.log(`  sha256:   ${digest}`);
-  console.log(`  deploy:   bash deploy.sh --environment <env> [--replicas N] [--embedded]`);
+  if (oemContext) {
+    console.log(`  OEM:      ${oemContext.key}/${oemContext.domain} (${oemContext.bindingSha256})`);
+  }
+  console.log(`  deploy:   bash deploy.sh --environment <env> --oem-domain ${oemContext?.domain ?? '<domain>'} [--replicas N] [--embedded]`);
 }
 
 main().catch((error) => {

@@ -32,7 +32,10 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "api-dev.birdcoder.com"
+        "api-dev.birdcoder.com",
+        "api-dev.sdkwork.com",
+        "api-dev.birdcoder.cn",
+        "api-dev.sdkwork.cn"
       ]
     },
     "test": {
@@ -42,7 +45,10 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "api-test.birdcoder.com"
+        "api-test.birdcoder.com",
+        "api-test.sdkwork.com",
+        "api-test.birdcoder.cn",
+        "api-test.sdkwork.cn"
       ]
     },
     "staging": {
@@ -52,7 +58,10 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "api-staging.birdcoder.com"
+        "api-staging.birdcoder.com",
+        "api-staging.sdkwork.com",
+        "api-staging.birdcoder.cn",
+        "api-staging.sdkwork.cn"
       ]
     },
     "demo": {
@@ -62,7 +71,10 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "api-demo.birdcoder.com"
+        "api-demo.birdcoder.com",
+        "api-demo.sdkwork.com",
+        "api-demo.birdcoder.cn",
+        "api-demo.sdkwork.cn"
       ]
     },
     "production": {
@@ -72,7 +84,10 @@
       "tenantId": "100001",
       "organizationId": "0",
       "publicHosts": [
-        "api.birdcoder.com"
+        "api.birdcoder.com",
+        "api.sdkwork.com",
+        "api.birdcoder.cn",
+        "api.sdkwork.cn"
       ]
     }
   },

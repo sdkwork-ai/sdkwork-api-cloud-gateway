@@ -191,6 +191,7 @@ function main(argv = process.argv.slice(2)) {
     version,
     '--tag',
     imageTag,
+    ...(oemDomain ? ['--oem-domain', oemDomain] : []),
   ];
 
   console.log(`[release-package] OEM domain : ${oemDomain || '<none>'}`);

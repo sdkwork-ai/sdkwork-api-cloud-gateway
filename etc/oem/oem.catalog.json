@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "sdkwork.oem.catalog",
-  "default": "aidaxuesheng",
+  "default": "birdcoder",
   "oems": {
     "aidaxuesheng": {
       "label": "爱大学生",

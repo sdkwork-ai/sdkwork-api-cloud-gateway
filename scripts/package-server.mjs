@@ -15,6 +15,12 @@ import {
 } from './cargo-build-target.mjs';
 import { needsPrebuiltWindowsOpus, resolveRustTargetTriple } from './ci/rust-host-target.mjs';
 import { resolveLinuxBuildPrerequisiteIssues } from './linux-build-prerequisites.mjs';
+import {
+  resolveOemReleaseContext,
+  verifyOemArtifactFiles,
+  verifyOemBuildContext,
+  writeOemArtifactFiles,
+} from './oem-release-context.mjs';
 
 const APP_ID = 'sdkwork-api-cloud-gateway';
 const BINARY_NAME = 'sdkwork-api-cloud-gateway';
@@ -137,6 +143,7 @@ Options:
   --arch <value>          Package architecture. Defaults to SDKWORK_PACKAGE_ARCHITECTURE or host arch.
   --format <value>        Package format. Only tar.gz is supported.
   --deployment-profile <value>  Deployment profile (standalone or cloud). Defaults to standalone.
+  --oem-domain <domain>   Explicit OEM domain (required for OEM-hosting roots).
   --package-id <value>    Package id. Defaults to SDKWORK_PACKAGE_ID or canonical id.
   --rust-target <value>   Optional cargo --target triple for cross-builds.
   --skip-build            Reuse an existing release binary.
@@ -171,6 +178,10 @@ function parseArgs(argv) {
         break;
       case '--deployment-profile':
         options.deploymentProfile = requireValue(argv, index, arg);
+        index += 1;
+        break;
+      case '--oem-domain':
+        options.oemDomain = requireValue(argv, index, arg);
         index += 1;
         break;
       case '--package-id':
@@ -231,6 +242,17 @@ async function createPackageContext(options) {
     process.env.SDKWORK_PACKAGE_ID ??
     `${platform}-${architecture}-${deploymentProfile}-${SERVER_PROFILE}-tar-gz`;
   const rustTarget = options.rustTarget ?? process.env.SDKWORK_RUST_TARGET ?? '';
+  const oemDomain = options.oemDomain ?? process.env.SDKWORK_OEM_DOMAIN ?? '';
+  const catalogPath = path.join(appRoot, 'etc', 'oem', 'oem.catalog.json');
+  if (!String(oemDomain).trim() && existsSync(catalogPath)) {
+    throw new Error('OEM hosting is enabled; pass --oem-domain <domain> (or SDKWORK_OEM_DOMAIN)');
+  }
+  const oemContext = String(oemDomain).trim()
+    ? resolveOemReleaseContext({ appRoot, oemDomain })
+    : null;
+  if (oemContext) {
+    verifyOemBuildContext({ appRoot, oemDomain: oemContext.domain });
+  }
 
   if (format !== SUPPORTED_FORMAT) {
     throw new Error(`Unsupported server package format ${format}; expected ${SUPPORTED_FORMAT}`);
@@ -255,7 +277,14 @@ async function createPackageContext(options) {
     KNOWLEDGEBASE_RPC_BINARY_NAME,
     platform,
   );
-  const cargoTarget = resolveCargoBuildTargetDir({ appRoot, appId: APP_ID });
+  const cargoTarget = resolveCargoBuildTargetDir({
+    appRoot,
+    appId: APP_ID,
+    env: {
+      ...process.env,
+      ...(oemContext ? { SDKWORK_OEM_DOMAIN: oemContext.domain } : {}),
+    },
+  });
   const cargoTargetDir = cargoTarget.targetDir;
   const releaseDir = resolveCargoReleaseDir(appRoot, cargoTargetDir, rustTarget);
   const binaryPath = path.join(releaseDir, binaryName);
@@ -276,6 +305,7 @@ async function createPackageContext(options) {
     hostArchitecture,
     hostPlatform,
     packageId,
+    oemContext,
     platform,
     rustTarget,
     skipBuild: options.skipBuild === true,
@@ -439,6 +469,18 @@ async function packageServer(context) {
   await copyIfExists('agent.app.config.json', path.join(context.stageRoot, 'agent.app.config.json'));
   await copyIfExists(path.join('specs', 'component.spec.json'), path.join(context.stageRoot, 'specs', 'component.spec.json'));
   await writeFile(path.join(context.stageRoot, 'INSTALL.md'), renderInstallGuide(context), 'utf8');
+  writeOemArtifactFiles({
+    appRoot,
+    context: context.oemContext,
+    outDir: context.stageRoot,
+  });
+  if (context.oemContext) {
+    verifyOemArtifactFiles({
+      appRoot,
+      outDir: context.stageRoot,
+      oemDomain: context.oemContext.domain,
+    });
+  }
   // Hash the stage tree once, before the manifest exists. `createInstallManifest`
   // declares `contentManifestExclusions: [install-manifest.json,
   // checksums.sha256]`, so the manifest must not describe itself; the checksum
@@ -847,6 +889,17 @@ async function createInstallManifest(context) {
     architecture: context.architecture,
     format: context.format,
     version: context.version,
+    oem: context.oemContext
+      ? {
+        key: context.oemContext.key,
+        domain: context.oemContext.domain,
+        bindingSha256: context.oemContext.bindingSha256,
+        surfaceId: context.oemContext.surfaceId,
+        runtimeTarget: 'server',
+        surfaceConfigFile: context.oemContext.surfaceConfigFile,
+        surfaceConfigSha256: context.oemContext.surfaceConfigSha256,
+      }
+      : null,
     binary: `bin/${context.binaryName}`,
     sidecars: [
       {
@@ -1007,6 +1060,14 @@ async function validateArchive(context) {
     ...MODELS_CATALOG_REQUIRED_FILES.map(
       (entry) => `${context.stageName}/${MODELS_CATALOG_INSTALL_DIR}/${entry}`,
     ),
+    ...(context.oemContext
+      ? [
+        `${context.stageName}/oem/manifest.json`,
+        ...['development', 'test', 'staging', 'demo', 'production'].map(
+          (environment) => `${context.stageName}/oem/${environment}.env`,
+        ),
+      ]
+      : []),
   ];
 
   for (const entry of requiredEntries) {
@@ -1026,7 +1087,15 @@ async function validateArchive(context) {
     run('tar', ['-xzf', archiveName, '-C', extractionRoot], {
       cwd: context.distRoot,
     });
-    await verifyStageChecksums(path.join(extractionRoot, context.stageName));
+    const extractedStage = path.join(extractionRoot, context.stageName);
+    await verifyStageChecksums(extractedStage);
+    if (context.oemContext) {
+      verifyOemArtifactFiles({
+        appRoot,
+        outDir: extractedStage,
+        oemDomain: context.oemContext.domain,
+      });
+    }
   } finally {
     await rm(extractionRoot, { recursive: true, force: true });
   }

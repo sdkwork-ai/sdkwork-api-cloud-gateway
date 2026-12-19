@@ -21,6 +21,7 @@
 #                        per-environment volumes; --down --purge removes it.
 #     --external         use external PostgreSQL + Redis (the DEFAULT; also
 #                        selectable with GATEWAY_DEPS_MODE=external)
+#     --oem-domain <d>   verify and run the OEM-bound bundle for domain <d>
 #     --image-tag <tag>  override GATEWAY_IMAGE tag
 #     --env-file <path>  absolute path of an external env file shared by all
 #                        instances (see remote-deploy.sh; the Ubuntu config
@@ -89,6 +90,11 @@ else
 fi
 COMPOSE_FILE="${COMPOSE_DIR}/docker-compose.bundle.yml"
 EMBEDDED_COMPOSE_FILE="${COMPOSE_DIR}/docker-compose.bundle.embedded.yml"
+BUNDLE_OEM_DIR=""
+if [ -d "${SCRIPT_DIR}/oem" ]; then
+  BUNDLE_OEM_DIR="${SCRIPT_DIR}/oem"
+fi
+REQUESTED_OEM_DOMAIN="${SDKWORK_OEM_DOMAIN:-}"
 
 # --- defaults --------------------------------------------------------------------
 ENVIRONMENT=""
@@ -96,6 +102,7 @@ REPLICAS=""
 ACTION="apply"
 PURGE="0"
 IMAGE_TAG=""
+OEM_DOMAIN=""
 OPT_ENV_FILE=""
 SET_KEY=""
 SET_VALUE=""
@@ -115,6 +122,7 @@ while [ $# -gt 0 ]; do
     --embedded)    DEPS_MODE_FLAG="embedded"; shift ;;
     --external)    DEPS_MODE_FLAG="external"; shift ;;
     --image-tag)   IMAGE_TAG="$2"; shift 2 ;;
+    --oem-domain)  OEM_DOMAIN="$2"; shift 2 ;;
     --env-file)    OPT_ENV_FILE="$2"; shift 2 ;;
     --down)        ACTION="down"; shift ;;
     --purge)       PURGE="1"; shift ;;
@@ -136,6 +144,10 @@ while [ $# -gt 0 ]; do
     *)             die "unsupported option: $1 (see --help)" ;;
   esac
 done
+
+if [ -n "${OEM_DOMAIN}" ]; then
+  REQUESTED_OEM_DOMAIN="${OEM_DOMAIN}"
+fi
 
 [ -n "${ENVIRONMENT}" ] || die "--environment is required (development|test|staging|demo|production)"
 case "${ENVIRONMENT}" in
@@ -173,6 +185,88 @@ fi
 env_key() {
   sed -n "s/^${1}=//p" "${ENV_FILE}" | tail -1 | tr -d '\r'
 }
+
+# --- OEM artifact identity verification --------------------------------------------
+# The install bundle carries oem/<environment>.env generated from the selected
+# build context and the immutable binding. Deployment selects the same domain
+# explicitly, verifies every expected public host is present in the live host
+# allow-list, and exports the OEM identity to the gateway container.
+load_bundle_oem_contract() {
+  local selected requested oem_env oem_manifest oem_key key domain binding public_hosts allowed oem_key_value
+  local origin host line
+  local -a expected_hosts=()
+  case "${ACTION}" in
+    apply|check-config) ;;
+    *) return 0 ;;
+  esac
+  if [ -z "${BUNDLE_OEM_DIR}" ]; then
+    requested="${OEM_DOMAIN:-${REQUESTED_OEM_DOMAIN:-}}"
+    if [ -n "${BUNDLE_IMAGE_ENV}" ] && [ -n "${requested}" ]; then
+      die "bundle has no oem/${ENVIRONMENT}.env identity; repackage with the OEM-aware packager"
+    fi
+    return 0
+  fi
+
+  oem_env="${BUNDLE_OEM_DIR}/${ENVIRONMENT}.env"
+  [ -f "${oem_env}" ] || die "bundle OEM env missing for ${ENVIRONMENT}: ${oem_env}"
+  oem_manifest="${BUNDLE_OEM_DIR}/manifest.json"
+  [ -f "${oem_manifest}" ] || die "bundle OEM manifest is missing: ${oem_manifest}"
+  requested="${OEM_DOMAIN:-${REQUESTED_OEM_DOMAIN:-}}"
+  [ -n "${requested}" ] || die "OEM-bound bundle requires --oem-domain <domain> (or SDKWORK_OEM_DOMAIN)"
+  selected="$(printf '%s' "${requested}" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+  oem_key="$(sed -n 's/^SDKWORK_OEM=//p' "${oem_env}" | tail -1 | tr -d '\r')"
+  key="$(sed -n 's/^SDKWORK_OEM_DOMAIN=//p' "${oem_env}" | tail -1 | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  binding="$(sed -n 's/^SDKWORK_OEM_BINDING_SHA256=//p' "${oem_env}" | tail -1 | tr -d '\r')"
+  public_hosts="$(sed -n 's/^SDKWORK_OEM_PUBLIC_HOSTS=//p' "${oem_env}" | tail -1 | tr -d '\r')"
+  [ -n "${oem_key}" ] || die "bundle OEM env does not record SDKWORK_OEM"
+  [ -n "${key}" ] || die "bundle OEM env does not record SDKWORK_OEM_DOMAIN"
+  [[ "${binding}" =~ ^[a-f0-9]{64}$ ]] \
+    || die "bundle OEM env has an invalid SDKWORK_OEM_BINDING_SHA256"
+  [ "${selected}" = "${key}" ] \
+    || die "OEM domain mismatch: requested ${selected}, bundle is bound to ${key}"
+  [ -n "${public_hosts}" ] || die "bundle OEM env does not record SDKWORK_OEM_PUBLIC_HOSTS"
+  grep -Fq "\"key\": \"${oem_key}\"" "${oem_manifest}" \
+    && grep -Fq "\"domain\": \"${key}\"" "${oem_manifest}" \
+    && grep -Fq "\"bindingSha256\": \"${binding}\"" "${oem_manifest}" \
+    || die "bundle OEM manifest does not match oem/${ENVIRONMENT}.env"
+
+  allowed=",$(env_key GATEWAY_ALLOWED_HOSTS),"
+  IFS=';' read -r -a expected_hosts <<< "${public_hosts}"
+  for host in "${expected_hosts[@]}"; do
+    [ -n "${host}" ] || continue
+    case "${allowed}" in
+      *",${host},"*) ;;
+      *) die "GATEWAY_ALLOWED_HOSTS is missing OEM public host ${host} for ${oem_key}/${key}" ;;
+    esac
+  done
+  for oem_key_value in SDKWORK_OEM_DEPLOY_BASE_URL SDKWORK_OEM_IAM_BASE_URL; do
+    origin="$(sed -n "s/^${oem_key_value}=//p" "${oem_env}" | tail -1 | tr -d '\r')"
+    case "${origin}" in
+      http://*|https://*)
+        host="$(printf '%s' "${origin}" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')"
+        case "${allowed}" in
+          *",${host},"*) ;;
+          *) die "GATEWAY_ALLOWED_HOSTS is missing ${host} from ${oem_key_value}" ;;
+        esac ;;
+    esac
+  done
+
+  while IFS= read -r line; do
+    case "${line}" in
+      ''|'#'*) continue ;;
+      SDKWORK_OEM*=*)
+        export "${line}"
+        ;;
+    esac
+  done < "${oem_env}"
+  export SDKWORK_OEM_DOMAIN="${key}"
+  info "OEM release binding verified: ${oem_key}/${key} sha256=${binding}"
+  info "OEM public hosts verified: ${public_hosts}"
+  info "OEM env configuration: ${oem_env}"
+}
+
+load_bundle_oem_contract
 
 # --- env preflight (fail-closed, collects ALL gaps) -------------------------------
 # The bundle env/<environment>.env is the single live configuration source

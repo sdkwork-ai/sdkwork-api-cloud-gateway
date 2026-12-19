@@ -80,6 +80,7 @@ const NODE_TEST_FILES = Object.freeze([
   'scripts/skills-catalog-staging.test.mjs',
   'scripts/release-preflight.test.mjs',
   'scripts/release-package-container.test.mjs',
+  'scripts/oem-release-context.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-cargo-env.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-dev-env.test.mjs',
   'scripts/dev/sdkwork-api-cloud-gateway-source-config.test.mjs',
@@ -93,6 +94,18 @@ const CONTRACT_GATES = Object.freeze([
   ['model-catalog-assets', 'pnpm', ['run', 'check:model-catalog-assets']],
   ['cors-carriers', 'pnpm', ['run', 'check:cors-carriers']],
   ['cors-standard', 'pnpm', ['run', 'check:cors-standard']],
+  ['brand-domains', 'node', ['../sdkwork-specs/tools/check-brand-domains.mjs', '--root', '.']],
+  [
+    'oem-binding-standard',
+    'node',
+    [
+      '../sdkwork-specs/tools/check-oem-binding-standard.mjs',
+      '--root',
+      '.',
+      '--all',
+      '--require-materialized',
+    ],
+  ],
   ['workflow', 'pnpm', ['run', 'workflow:validate']],
   ['api-operation-patterns', 'node', ['../sdkwork-specs/tools/check-api-operation-patterns.mjs', '--root', '.']],
   ['api-response-envelope', 'node', ['../sdkwork-specs/tools/check-api-response-envelope.mjs', '--root', '.']],
@@ -621,11 +634,27 @@ function checkDatabaseUpdates({ settings, databaseModules }) {
   };
 }
 
-function runContractGates(env, verbose) {
+function runContractGates(env, verbose, selection) {
   const results = [];
   for (const [name, command, args] of CONTRACT_GATES) {
     const result = runProcess(command, args, { env, timeoutMs: 180_000 });
     results.push({ name, ...result });
+    if (verbose && result.stdout.trim()) process.stdout.write(result.stdout);
+  }
+  if (selection.domain) {
+    const result = runProcess(
+      process.execPath,
+      [
+        path.join(appRoot, '..', 'sdkwork-specs', 'tools', 'oem-build-context.mjs'),
+        '--root',
+        appRoot,
+        '--oem-domain',
+        selection.domain,
+        '--check',
+      ],
+      { env, timeoutMs: 180_000 },
+    );
+    results.push({ name: 'oem-build-context', ...result });
     if (verbose && result.stdout.trim()) process.stdout.write(result.stdout);
   }
   return results;
@@ -708,7 +737,7 @@ export function runReleasePreflight(settings = parseArgs([])) {
   summary.issues.push(...database.issues);
   summary.warnings.push(...database.warnings);
 
-  summary.contractGates = runContractGates(env, settings.verbose);
+  summary.contractGates = runContractGates(env, settings.verbose, selection);
   summary.contractGates.push(runNodeTests(env, settings.verbose));
   for (const gate of summary.contractGates) {
     if (gate.status !== 0) {

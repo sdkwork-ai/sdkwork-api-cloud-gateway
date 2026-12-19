@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.243",
+    "currentVersion": "0.1.244",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.243"
+      "BETA": "0.1.244"
     },
     "notes": [
       {
-        "version": "0.1.243",
+        "version": "0.1.244",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.244",
+        "summary": "Completes the OEM deployment pipeline and the production regression cleanup. The gateway now declares birdcoder.com as the primary brand domain, keeps the required api.birdcoder.com/api.sdkwork.com/api.birdcoder.cn/api.sdkwork.cn host family in the selected binding, and materializes both release-enabled OEM build contexts. Release preflight verifies OEM binding, brand-domain alignment, and the selected build context; container builds, host packages, and Docker install bundles record and verify the selected OEM identity; bundle deployment requires the same explicit --oem-domain, checks public hosts and OEM origins against the live host allow-list, and injects the selected OEM environment into the container. Also fixes the 500 ms Cloud Router readiness timeout that produced false 503 responses under production traffic, aligns the gateway doctor probe with the actual /healthz liveness contract, restores tracked customerservice production OEM materializations, and prevents MCP live tests from creating schemas in a production database.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(oem): add etc/brand-domains.json with birdcoder.com primary, set the catalog default to birdcoder, and declare the four required API hosts in every lifecycle of the selected binding",
+          "feat(release): verify brand-domain/OEM-binding/build-context gates in release preflight and pass --oem-domain through image, host-package, bundle, release, and deploy entrypoints",
+          "feat(bundle): record oem/manifest.json and per-environment OEM env files in images and install bundles, verify artifact readback, and require the matching --oem-domain before remote mutation",
+          "fix(cloudrouter): raise the bounded readiness probe timeout from 500 ms to 2 s so a busy but healthy PostgreSQL pool no longer reports the gateway not-ready",
+          "fix(customerservice): materialize and track production OEM and topology profiles for both release-enabled bindings, and narrow the production-env gitignore rule to generated release inputs",
+          "fix(mcp): reject live PostgreSQL tests unless they target the disposable sdkwork_ai_test database, preventing test-only schemas from entering production"
+        ]
+      },
+      {
+        "version": "0.1.243",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.243",
         "summary": "Fixes production error-log regressions after the 0.1.242 rollout: membership catalog list APIs no longer return 503 on an existing single workspace schema because the current-schema migration adds membership_plan.visible_on_storefront and membership_catalog_visibility and the request-time cross-schema probe has been removed; Cloud Router official account-group initialization now stores valid empty JSON arrays for billing schedules; certificate archive retries no longer reclaim FAILED rows or write attempt_count 101, and legacy PUBLIC archive rows are settled as SKIPPED instead of looping. Also codifies the one-workspace-schema invariant in sdkwork-specs and synchronizes it into every independent repository and application AGENTS.md.",
         "content": "PENDING-VERIFICATION",
