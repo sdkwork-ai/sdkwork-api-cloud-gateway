@@ -1095,6 +1095,12 @@ function validateArchitectureMatch(plan, daemon) {
 }
 
 async function buildImage(plan) {
+  const baseEnv = plan.dockerEnv ?? process.env;
+  const buildxAvailable = spawnSync('docker', ['buildx', 'version'], {
+    env: baseEnv,
+    stdio: 'ignore',
+    windowsHide: true,
+  }).status === 0;
   const args = [
     'build',
     // The apt/runtime base layer is independent of the release payload and is
@@ -1113,11 +1119,12 @@ async function buildImage(plan) {
     plan.imageTag,
     plan.imageBuildDir,
   ];
-  const dockerEnv = plan.dockerEnv ?? process.env;
   const { stdout, stderr } = await execFileAsync('docker', args, {
     env: {
-      ...dockerEnv,
-      DOCKER_BUILDKIT: dockerEnv.DOCKER_BUILDKIT ?? '1',
+      ...baseEnv,
+      ...(buildxAvailable && baseEnv.DOCKER_BUILDKIT === undefined
+        ? { DOCKER_BUILDKIT: '1' }
+        : {}),
     },
     maxBuffer: 64 * 1024 * 1024,
   });
