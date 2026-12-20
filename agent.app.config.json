@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.251",
+    "currentVersion": "0.1.252",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.251"
+      "BETA": "0.1.252"
     },
     "notes": [
       {
-        "version": "0.1.251",
+        "version": "0.1.252",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.252",
+        "summary": "Rebuilds the immutable gateway release on the refreshed sdkwork-cloudrouter and sdkwork-agents heads while retaining the non-transactional migration fix and the validated birdcoder.com production upgrade path.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: bind the latest sdkwork-cloudrouter and sdkwork-agents origin/main heads into the immutable source identity",
+          "fix(database): retain non-transactional migration execution for cloudrouter 0073 and future concurrent indexes",
+          "release: rebuild and deploy 0.1.252 to the birdcoder.com production gateway"
+        ]
+      },
+      {
+        "version": "0.1.251",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.251",
         "summary": "Fixes the packaged migration runner to honor the migration header's transactional: false directive, allowing cloudrouter's concurrent admin dashboard indexes to apply outside a transaction block. This unblocks the production upgrade path with all latest sdkwork-space dependencies and the domain-only OEM release context.",
         "content": "PENDING-VERIFICATION",
