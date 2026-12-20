@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.248",
+    "currentVersion": "0.1.249",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.248"
+      "BETA": "0.1.249"
     },
     "notes": [
       {
-        "version": "0.1.248",
+        "version": "0.1.249",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.249",
+        "summary": "Supersedes the unpublished 0.1.248 build so the immutable container source identity records the pushed sdkwork-agents generation tool API alignment. The release carries all refreshed sdkwork-space dependencies, domain-only OEM validation, and the birdcoder.com production package.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(agents): align avatar, motion, transcription and translation tool builders with the latest sdkwork-generations API",
+          "release: 0.1.249 binds the committed dependency heads into the immutable image source identity",
+          "release: fresh staging and /home/birdcoder.com/cargo-target rebuild for the birdcoder.com production deployment"
+        ]
+      },
+      {
+        "version": "0.1.248",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.248",
         "summary": "Aligns the gateway release pipeline with the domain-only SDKWork OEM standard and ships the refreshed 2026-12-20 sdkwork-space dependency set. The release preflight, OEM release check and build-context verifier now pass --oem-domain to the canonical OEM binding gate, and the standards verifier resolves surface-config integrity from the selected binding domain. The birdcoder.com OEM production release carries the latest gateway route integration, fresh staging, installer-only backups and four-host gateway edge support.",
         "content": "PENDING-VERIFICATION",
