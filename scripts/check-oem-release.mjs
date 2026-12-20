@@ -43,7 +43,7 @@ const bindingArgs = [
 ];
 if (explicitDomain) {
   const context = resolveOemReleaseContext({ appRoot, oemDomain: explicitDomain });
-  bindingArgs.push('--oem', context.key, '--release-context');
+  bindingArgs.push('--oem-domain', context.domain, '--release-context');
 } else {
   // Repository-wide release checks are intentionally independent of whichever
   // OEM is currently materialized in the developer profile carriers.

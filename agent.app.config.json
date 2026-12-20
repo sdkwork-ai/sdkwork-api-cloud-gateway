@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.247",
+    "currentVersion": "0.1.248",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.247"
+      "BETA": "0.1.248"
     },
     "notes": [
       {
-        "version": "0.1.247",
+        "version": "0.1.248",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.248",
+        "summary": "Aligns the gateway release pipeline with the domain-only SDKWork OEM standard and ships the refreshed 2026-12-20 sdkwork-space dependency set. The release preflight, OEM release check and build-context verifier now pass --oem-domain to the canonical OEM binding gate, and the standards verifier resolves surface-config integrity from the selected binding domain. The birdcoder.com OEM production release carries the latest gateway route integration, fresh staging, installer-only backups and four-host gateway edge support.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(release): pass --oem-domain through preflight, OEM release checks and build-context verification",
+          "fix(specs): verify release-context surface configs by the selected binding domain",
+          "deps: refresh all sdkwork-space submodules to origin/main before packaging",
+          "release: 0.1.248 immutable tag built from fresh staging without preserved timestamps using /home/birdcoder.com/cargo-target"
+        ]
+      },
+      {
+        "version": "0.1.247",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.247",
         "summary": "Completes the account-centre wallet integration on the platform gateway and removes the retired commerce wallet debt. The sdkwork-account backend route manifest now registers all wallet read and billing-policy operations, eliminating the production 404 route-not-in-manifest responses after gateway composition. The retired promotion commerce-wallet HTTP surface and stale generated commerce transports are removed so sdkwork-account is the single wallet owner, and the deploy download-publication route is declared on the app surface.",
         "content": "PENDING-VERIFICATION",

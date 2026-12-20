@@ -246,7 +246,7 @@ export function verifyOemBuildContext({ appRoot, oemDomain }) {
   }
   const result = spawnSync(
     process.execPath,
-    [tool, '--root', root, '--oem', context.key, '--release-context'],
+    [tool, '--root', root, '--oem-domain', context.domain, '--release-context'],
     {
       cwd: root,
       encoding: 'utf8',
