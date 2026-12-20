@@ -801,6 +801,21 @@ export_instance_env() {
   local index="$1"
   export GATEWAY_INSTANCE_HOST_PORT=$((HOST_PORT_BASE + (index - 1) * 10))
   export GATEWAY_PROFILE_ID="standalone.${ENVIRONMENT}.i${index}"
+  # HTTP service registry advert: when the operator publishes the gateway on a
+  # host LAN IP (GATEWAY_ADVERTISE_IP), each replica's host port is
+  # GATEWAY_INSTANCE_HOST_PORT, not the container listener port. Registering
+  # `advertise_ip:container_port` produces a connection-refused endpoint for
+  # every generation/media consumer and makes multi-replica load balancing
+  # impossible. Derive the per-replica host origin unless the operator pinned
+  # GATEWAY_PRIVATE_HTTP_URL explicitly.
+  local registry_advertise_ip registry_private_url
+  registry_advertise_ip="$(env_key GATEWAY_ADVERTISE_IP)"
+  registry_private_url="$(env_key GATEWAY_PRIVATE_HTTP_URL)"
+  if [ -z "${registry_private_url}" ] && [ -n "${registry_advertise_ip}" ]; then
+    export GATEWAY_PRIVATE_HTTP_URL="http://${registry_advertise_ip}:${GATEWAY_INSTANCE_HOST_PORT}"
+  else
+    export GATEWAY_PRIVATE_HTTP_URL="${registry_private_url}"
+  fi
   # Unique node identity per instance (DEPLOYMENT_SPEC §6): instance 1 keeps
   # the env-file base node id; instances 2..N advance it by one so snowflake
   # id generation never collides between replicas of the same environment.

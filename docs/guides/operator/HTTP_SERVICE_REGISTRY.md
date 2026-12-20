@@ -83,7 +83,7 @@ before constructing SDK clients.
 | `SDKWORK_DISCOVERY_HTTP_REGISTRY_ENABLED` | `true` | `false` disables registration and registry-first resolution |
 | `SDKWORK_API_CLOUD_GATEWAY_PRIVATE_HTTP_URL` | auto-detected LAN IP | Authored LAN origin published to the cluster registry (`http://10.0.0.5:8080`). The public edge domain is not registered. |
 | `SDKWORK_API_CLOUD_GATEWAY_ADVERTISE_IP` | unset | Explicit LAN IP combined with the bound port when the private URL is empty. |
-| `SDKWORK_DISCOVERY_HTTP_REGISTRY_LOAD_BALANCER` | `priority` | `priority`, `round_robin`, `random`, or `weighted_random`. |
+| `SDKWORK_DISCOVERY_HTTP_REGISTRY_LOAD_BALANCER` | `round_robin` | `round_robin`, `priority`, `random`, or `weighted_random`. `round_robin` spreads traffic across equal-priority replicas. |
 | `SDKWORK_API_CLOUD_GATEWAY_REGISTRY_PRIORITY` | `100` | Registration priority; lower values are preferred tiers. |
 | `SDKWORK_API_CLOUD_GATEWAY_REGISTRY_WEIGHT` | `100` | Registration weight inside one priority tier. |
 | `SDKWORK_DISCOVERY_HTTP_REGISTRY_REFRESH_MS` | `5000` | Snapshot refresh interval |

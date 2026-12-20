@@ -55,7 +55,7 @@ x-gateway-common: &gateway-common
     SDKWORK_DISCOVERY_HTTP_REGISTRY_ENABLED: ${GATEWAY_DISCOVERY_HTTP_REGISTRY_ENABLED:-true}
     SDKWORK_API_CLOUD_GATEWAY_PRIVATE_HTTP_URL: ${GATEWAY_PRIVATE_HTTP_URL:-}
     SDKWORK_API_CLOUD_GATEWAY_ADVERTISE_IP: ${GATEWAY_ADVERTISE_IP:-}
-    SDKWORK_DISCOVERY_HTTP_REGISTRY_LOAD_BALANCER: ${GATEWAY_DISCOVERY_LOAD_BALANCER:-priority}
+    SDKWORK_DISCOVERY_HTTP_REGISTRY_LOAD_BALANCER: ${GATEWAY_DISCOVERY_LOAD_BALANCER:-round_robin}
     SDKWORK_API_CLOUD_GATEWAY_REGISTRY_PRIORITY: ${GATEWAY_REGISTRY_PRIORITY:-}
     SDKWORK_API_CLOUD_GATEWAY_REGISTRY_WEIGHT: ${GATEWAY_REGISTRY_WEIGHT:-}
     SDKWORK_API_CLOUD_GATEWAY_RUNTIME_TARGET: container
@@ -100,6 +100,14 @@ x-gateway-common: &gateway-common
     # loopback base URL; the in-process turn transport dispatches into the
     # mounted assembly, and the profile above (not this bind) selects that arm.
     SDKWORK_CLOUDROUTER_ROUTER_APPLICATION_PUBLIC_INGRESS_BIND: 0.0.0.0:${GATEWAY_CONTAINER_PORT:-3900}
+    # The generations media provider adapter reaches CloudRouter through the
+    # generated open-api SDK and resolves its open-api instances through the
+    # HTTP service registry (the gateway registers the in-process CloudRouter
+    # surface before dependency assemblies build clients). This authored local
+    # origin is only the no-healthy-registry-target fallback; do NOT set
+    # SDKWORK_GENERATIONS_MEDIA_GATEWAY_BASE_URL here, because that explicit
+    # override would bypass registry resolution and replica load balancing.
+    SDKWORK_GENERATIONS_PLATFORM_API_GATEWAY_HTTP_URL: http://127.0.0.1:${GATEWAY_CONTAINER_PORT:-3900}
     SDKWORK_API_CLOUD_GATEWAY_ALLOWED_HOSTS: ${GATEWAY_ALLOWED_HOSTS:-}
     # Accept raw IP literal Host headers when the deployment must stay
     # reachable directly through the host IP (security.allowIpHosts).

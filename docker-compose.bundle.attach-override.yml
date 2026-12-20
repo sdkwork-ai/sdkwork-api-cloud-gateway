@@ -39,6 +39,7 @@ services:
       # published for diagnostics and must track the listener, but it is never
       # turned into a loopback base URL (the profile above selects the arm).
       SDKWORK_CLOUDROUTER_ROUTER_APPLICATION_PUBLIC_INGRESS_BIND: 0.0.0.0:8080
+      SDKWORK_GENERATIONS_PLATFORM_API_GATEWAY_HTTP_URL: http://127.0.0.1:8080
     networks:
       sdkwork:
         aliases:

@@ -1115,3 +1115,53 @@ test('membership token plan catalog is a startup seed in every environment', () 
     assert.match(seed, new RegExp(`'${planId}'`, 'u'), `missing token plan ${planId}`);
   }
 });
+
+test('standalone gateway resolves generations media dispatch through the registry with a local fallback', () => {
+  // Regression: the standalone profile composes CloudRouter in-process and the
+  // generations provider adapter cannot derive a media gateway base URL. With no
+  // explicit override every provider registry boots empty and every image,
+  // video, music, voice and sound-effect create answers 50201.
+  for (const file of ['docker-compose.yml', 'docker-compose.bundle.yml']) {
+    const compose = readFileSync(path.join(appRoot, file), 'utf8');
+    assert.match(
+      compose,
+      /SDKWORK_GENERATIONS_PLATFORM_API_GATEWAY_HTTP_URL: http:\/\/127\.0\.0\.1:\$\{GATEWAY_CONTAINER_PORT:-3900\}/u,
+      `${file} must provide the generations registry fallback origin at the container listener`,
+    );
+    assert.doesNotMatch(
+      compose,
+      /SDKWORK_GENERATIONS_MEDIA_GATEWAY_BASE_URL:/u,
+      `${file} must not bypass the registry with an explicit media gateway base URL`,
+    );
+    assert.match(
+      compose,
+      /SDKWORK_DISCOVERY_HTTP_REGISTRY_LOAD_BALANCER: \$\{GATEWAY_DISCOVERY_LOAD_BALANCER:-round_robin\}/u,
+      `${file} must default to round-robin across equal-priority registry replicas`,
+    );
+  }
+  const attach = readFileSync(
+    path.join(appRoot, 'docker-compose.bundle.attach-override.yml'),
+    'utf8',
+  );
+  assert.match(
+    attach,
+    /SDKWORK_GENERATIONS_PLATFORM_API_GATEWAY_HTTP_URL: http:\/\/127\.0\.0\.1:8080/u,
+    'the 8080 attach override must keep the generations registry fallback on the overridden listener',
+  );
+  for (const file of [
+    ...environments.map((environment) => path.join(appRoot, 'docker', 'env', `${environment}.env.example`)),
+    path.join(appRoot, 'docker', '.env.example'),
+  ]) {
+    assert.equal(
+      parseDotEnv(readFileSync(file, 'utf8')).GATEWAY_DISCOVERY_LOAD_BALANCER,
+      'round_robin',
+      `${path.relative(appRoot, file)} must default registry load balancing to round_robin`,
+    );
+  }
+  const deploy = readFileSync(path.join(appRoot, 'bin', 'docker-bundle-deploy.sh'), 'utf8');
+  assert.match(
+    deploy,
+    /export GATEWAY_PRIVATE_HTTP_URL="http:\/\/\$\{registry_advertise_ip\}:\$\{GATEWAY_INSTANCE_HOST_PORT\}"/u,
+    'the deploy script must register each replica at its published host port when GATEWAY_ADVERTISE_IP is set',
+  );
+});
