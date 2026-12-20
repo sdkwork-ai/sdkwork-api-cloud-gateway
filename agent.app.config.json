@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.249",
+    "currentVersion": "0.1.250",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.249"
+      "BETA": "0.1.250"
     },
     "notes": [
       {
-        "version": "0.1.249",
+        "version": "0.1.250",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.250",
+        "summary": "Fresh release aligned to the latest 2026-12-20 sdkwork-space heads, including the sdkwork-collections repeated tag filter fix, domain-only OEM validation, and the sdkwork-agents generation tool API alignment. Built for fast birdcoder.com production deployment.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(collections): include repeated tag query filter parity",
+          "fix(agents): align generation tool builders with the latest sdkwork-generations API",
+          "release: 0.1.250 immutable image from fresh staging with /home/birdcoder.com/cargo-target"
+        ]
+      },
+      {
+        "version": "0.1.249",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.249",
         "summary": "Supersedes the unpublished 0.1.248 build so the immutable container source identity records the pushed sdkwork-agents generation tool API alignment. The release carries all refreshed sdkwork-space dependencies, domain-only OEM validation, and the birdcoder.com production package.",
         "content": "PENDING-VERIFICATION",
