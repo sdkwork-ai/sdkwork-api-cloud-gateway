@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.246",
+    "currentVersion": "0.1.247",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.246"
+      "BETA": "0.1.247"
     },
     "notes": [
       {
-        "version": "0.1.246",
+        "version": "0.1.247",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.247",
+        "summary": "Completes the account-centre wallet integration on the platform gateway and removes the retired commerce wallet debt. The sdkwork-account backend route manifest now registers all wallet read and billing-policy operations, eliminating the production 404 route-not-in-manifest responses after gateway composition. The retired promotion commerce-wallet HTTP surface and stale generated commerce transports are removed so sdkwork-account is the single wallet owner, and the deploy download-publication route is declared on the app surface.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(account): register wallet accounts, ledger entries, points lots and billing policy operations in the gateway route manifest",
+          "test(account): guard full OpenAPI-to-route-manifest parity for every backend operation",
+          "refactor(promotion): remove retired commerce wallet endpoints, exchange SQL, route manifest entries and service-contract operations",
+          "refactor(gateway): drop the duplicate promotion /app/v3/api/wallet surface and declare the deploy download_publications route",
+          "chore(sdk): prune stale commerce-server-openapi output from cloudrouter SDKs and regenerate the promotion app SDK"
+        ]
+      },
+      {
+        "version": "0.1.246",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.246",
         "summary": "Aidaxuesheng.com OEM production alignment. The canonical OEM build context is selected and materialized for aidaxuesheng.com; release preflight now verifies the explicitly selected OEM binding instead of assuming the catalog default, making multi-OEM builds deterministic. This release brings the single-workspace-schema membership migration and the 0.1.243-0.1.245 production error fixes to api.aidaxuesheng.com, with OEM identity recorded in image/bundle artifacts, deployment-time OEM and host verification, and readiness-gated releases.",
         "content": "PENDING-VERIFICATION",

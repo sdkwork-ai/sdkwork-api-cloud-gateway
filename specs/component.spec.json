@@ -2075,6 +2075,13 @@
     },
     {
       "surface": "app",
+      "prefix": "/app/v3/api/download_publications",
+      "dependencyServiceId": "sdkwork-deploy-app-api",
+      "routeGeneration": "dependency-surface-prefix-route",
+      "ownership": "dependency"
+    },
+    {
+      "surface": "app",
       "prefix": "/app/v3/api/scaffold_categories",
       "dependencyServiceId": "sdkwork-deploy-app-api",
       "routeGeneration": "dependency-surface-prefix-route",
@@ -2230,13 +2237,6 @@
     {
       "surface": "app",
       "prefix": "/app/v3/api/promotions",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-promotion-app-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "app",
-      "prefix": "/app/v3/api/wallet",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-promotion-app-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -3506,6 +3506,7 @@
         "/app/v3/api/upload_sessions",
         "/app/v3/api/usage_events",
         "/app/v3/api/downloads",
+        "/app/v3/api/download_publications",
         "/app/v3/api/updates"
       ],
       "coverage": "sdkwork-deploy-app-api-embedded-assembly-routes",
@@ -4219,8 +4220,7 @@
       "apiAuthority": "sdkwork-promotion-app-api",
       "sdkFamily": "sdkwork-promotion-app-sdk",
       "apiPrefixes": [
-        "/app/v3/api/promotions",
-        "/app/v3/api/wallet"
+        "/app/v3/api/promotions"
       ],
       "cargoFeature": "foundation-promotion",
       "cargoDependency": "sdkwork-api-promotion-assembly",
