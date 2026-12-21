@@ -912,6 +912,7 @@ fn im_and_cloudrouter_use_their_api_assemblies() {
         "/backend/v3/api/control",
         "/backend/v3/api/audit",
         "/backend/v3/api/ops",
+        "/backend/v3/api/admin/cloud/applications",
     ]);
     assert_eq!(im_prefixes, expected_im_prefixes);
     let im_service_ids = im
