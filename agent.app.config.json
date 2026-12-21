@@ -198,12 +198,11 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.253",
-        "summary": "Birdcoder.com production release built from the fully refreshed sdkwork-space workspace (all sibling repositories fast-forwarded to origin/main, agents/birdcoder2 dirty states merged forward, memory 0002 checksum restored and mcp migration 0013 added as forward-only database fixes). Carries the GitHub workflow OEM package tooling and the immutable docker image for the api.birdcoder.com production gateway behind the four-host nginx edge (api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, api.sdkwork.cn).",
+        "summary": "Birdcoder.com production release built from the fully refreshed sdkwork-space workspace (all sibling repositories fast-forwarded to origin/main, agents/birdcoder2 dirty states merged forward, memory 0002 checksum restored and mcp migration 0013 added as forward-only database fixes). Ships the immutable docker image for the api.birdcoder.com production gateway behind the four-host nginx edge (api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, api.sdkwork.cn).",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "fix(ci): align agent.workflow.json toolchains pin to packageManager 12.29.0 so the package-manager action setup no longer fails with a multiple-version error",
           "fix(release): point all six workflow artifactPath carriers, release.defaultVersion, and package.json at 0.1.253 so evidence creation resolves the packaged artifact",
-          "feat(release): add scripts/workflow_release_packages.mjs as the one-command OEM GitHub workflow packaging entrypoint with failed-job-only reruns",
           "deps: refresh every sdkwork-space sibling to origin/main (110 pulled); merge agents (expert lane fix) and birdcoder2 (plugin pins) forward over their dirty states",
           "fix(database): restore sdkwork-memory 0002 migration bytes to the prod-applied checksum and add sdkwork-mcp forward migration 0013 converging catalog tables after the baseline dedup",
           "release: 0.1.253 immutable docker image from fresh staging without preserved timestamps using /home/birdcoder.com/cargo-target, deployed to birdcoder.com production with installer-only backups (newest five retained)"
