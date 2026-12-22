@@ -187,17 +187,17 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.254",
+    "currentVersion": "0.1.255",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.254"
+      "BETA": "0.1.255"
     },
     "notes": [
       {
-        "version": "0.1.254",
+        "version": "0.1.255",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.254",
+        "title": "sdkwork-api-cloud-gateway-v0.1.255",
         "summary": "Production reliability release for the api.birdcoder.com gateway: repairs the datacenter audit queries that failed against the immutable audit-log schema, restores public app runtime metadata and IAM runtime routing, accepts the numeric deploy application anchor on channel-release and app-scoped repository lookups, lets tenant-scope operators load publisher administration, and restores typed JSON responses across the cloudrouter open SDK family after fixing binary-response classification in the generator.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
