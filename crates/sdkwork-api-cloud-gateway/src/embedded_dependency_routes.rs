@@ -573,9 +573,25 @@ pub async fn bootstrap_embedded_dependency_contributions(
 
     #[cfg(feature = "foundation-generations")]
     if workspace_surface_enabled(config, "sdkwork-generations") {
-        let module = sdkwork_api_generations_assembly::web_module_with_pool(pool.clone())
-            .await
-            .map_err(|message| workspace_build_error(config, "sdkwork-generations", message))?;
+        // The pricing engine is owned by Cloud Router. A platform gateway mounts
+        // Generations as its own module while composing Cloud Router in the same
+        // process, so the shared estimator Cloud Router built must be injected
+        // here; otherwise `pricing/estimate` answers 501 on every deployment
+        // that follows the standard platform composition.
+        #[cfg(feature = "foundation-cloudrouter")]
+        let generations_pricing_port = workspace_surface_enabled(config, "sdkwork-cloudrouter")
+            .then(sdkwork_api_cloudrouter_assembly::generations_pricing_port)
+            .flatten();
+        #[cfg(not(feature = "foundation-cloudrouter"))]
+        let generations_pricing_port: Option<
+            std::sync::Arc<dyn sdkwork_api_generations_assembly::GenerationPricingPort>,
+        > = None;
+        let module = sdkwork_api_generations_assembly::web_module_with_pool_and_pricing(
+            pool.clone(),
+            generations_pricing_port.clone(),
+        )
+        .await
+        .map_err(|message| workspace_build_error(config, "sdkwork-generations", message))?;
         // APPLICATION_GATEWAY_SPEC §2.3 / APP_SDK_INTEGRATION_SPEC §5.2: the
         // generations MCP tools reach the generations app-api exactly the way
         // the chat turn reaches CloudRouter — through the surface this
@@ -586,7 +602,12 @@ pub async fn bootstrap_embedded_dependency_contributions(
         // from the shared pool for this in-process consumer only.
         #[cfg(feature = "foundation-agents-generations-embedded")]
         let generations_app_surface =
-            match sdkwork_api_generations_assembly::served_router_with_pool(pool.clone()).await {
+            match sdkwork_api_generations_assembly::served_router_with_pool_and_pricing(
+                pool.clone(),
+                generations_pricing_port,
+            )
+            .await
+            {
                 Ok(router) => Some(router),
                 Err(message) => {
                     warn!(
@@ -1064,6 +1085,18 @@ mod tests {
     #[cfg(any(feature = "foundation-community", feature = "foundation-collections"))]
     use super::bootstrap_embedded_dependency_contributions;
     use super::workspace_surface_enabled;
+
+    /// The platform gateway mounts Generations as its own module while Cloud
+    /// Router owns the credit estimator. Without this injection every
+    /// `POST /app/v3/api/generations/pricing/estimate` answered 501 in
+    /// production even though Cloud Router was composed in the same process.
+    #[test]
+    fn generations_module_receives_the_cloudrouter_pricing_port() {
+        let source = include_str!("embedded_dependency_routes.rs");
+        assert!(source.contains("web_module_with_pool_and_pricing"));
+        assert!(source.contains("served_router_with_pool_and_pricing"));
+        assert!(source.contains("generations_pricing_port"));
+    }
 
     #[test]
     fn contribution_selection_uses_declared_workspace_ownership() {
