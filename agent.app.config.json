@@ -187,16 +187,33 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.253",
+    "currentVersion": "0.1.254",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.253"
+      "BETA": "0.1.254"
     },
     "notes": [
       {
-        "version": "0.1.253",
+        "version": "0.1.254",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.254",
+        "summary": "Production reliability release for the api.birdcoder.com gateway: repairs the datacenter audit queries that failed against the immutable audit-log schema, restores public app runtime metadata and IAM runtime routing, accepts the numeric deploy application anchor on channel-release and app-scoped repository lookups, lets tenant-scope operators load publisher administration, and restores typed JSON responses across the cloudrouter open SDK family after fixing binary-response classification in the generator.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): stop filtering immutable dc_audit_log by the missing deleted_at column, repairing datacenter overview and audit list/count 500s",
+          "fix(web-core): allow the contract-declared app_id selector only on the anonymous app.runtime.retrieve route so public runtime metadata loads without widening the guard",
+          "fix(cloudrouter): route the cloudrouter-owned /app/v3/api/iam/auth/runtime metadata endpoint to the embedded app router instead of the open-api key gateway",
+          "fix(deploy): resolve repository application identity by uuid or numeric deploy application anchor, repairing channel-release and app-scoped list 404s",
+          "fix(appstore): use the tenant-default organization bucket for operator publisher administration so tenant-scope admins are not rejected with 401",
+          "fix(sdk-generator): classify an operation as binary only when its success responses are binary-only, regenerate all cloudrouter-open-sdk languages, and pass the models.list channel argument explicitly in the agents integration",
+          "fix(cloudrouter-pc): page application-center listings at 200 per page with bounded hasMore pagination and deduplication"
+        ]
+      },
+      {
+        "version": "0.1.253",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.253",
         "summary": "Birdcoder.com production release built from the fully refreshed sdkwork-space workspace (all sibling repositories fast-forwarded to origin/main, agents/birdcoder2 dirty states merged forward, memory 0002 checksum restored and mcp migration 0013 added as forward-only database fixes). Ships the immutable docker image for the api.birdcoder.com production gateway behind the four-host nginx edge (api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, api.sdkwork.cn).",
         "content": "PENDING-VERIFICATION",
