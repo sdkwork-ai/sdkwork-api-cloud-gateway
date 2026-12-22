@@ -798,140 +798,105 @@
     },
     {
       "surface": "open",
-      "prefix": "/anthropic/v1",
+      "prefix": "/anthropic",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/google/v1beta",
+      "prefix": "/api",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/vidu/ent",
+      "prefix": "/bytedance",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/suno/v1",
+      "prefix": "/dream-machine",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/volcengine/api",
+      "prefix": "/ent",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/kling/v1",
+      "prefix": "/jimeng",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/minimax/v1",
+      "prefix": "/kling",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/typesafe/v1",
+      "prefix": "/minimax",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/elevenlabs/v1",
+      "prefix": "/motion-control",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/alibaba/api",
+      "prefix": "/openapi",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/black_forest_labs/v1",
+      "prefix": "/runway",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/bytedance/api",
+      "prefix": "/v1beta",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/jimeng/v1",
+      "prefix": "/v2beta",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/luma_ai/dream-machine",
+      "prefix": "/volcengine",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
       "surface": "open",
-      "prefix": "/pixverse/openapi",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/runway/v1",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/stability_ai/v2beta",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/zhipu/api",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/mureka/v1",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/xai/v1",
+      "prefix": "/xai",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -2675,27 +2640,22 @@
       "apiAuthority": "sdkwork-cloudrouter-open-api",
       "sdkFamily": "cloudrouter-open-sdk",
       "apiPrefixes": [
-        "/anthropic/v1",
-        "/google/v1beta",
-        "/vidu/ent",
-        "/suno/v1",
-        "/volcengine/api",
-        "/kling/v1",
-        "/minimax/v1",
-        "/elevenlabs/v1",
-        "/typesafe/v1",
-        "/alibaba/api",
-        "/black_forest_labs/v1",
-        "/bytedance/api",
-        "/jimeng/v1",
-        "/luma_ai/dream-machine",
-        "/pixverse/openapi",
-        "/runway/v1",
-        "/stability_ai/v2beta",
-        "/zhipu/api",
-        "/mureka/v1",
-        "/xai/v1",
-        "/v1"
+        "/anthropic",
+        "/api",
+        "/bytedance",
+        "/dream-machine",
+        "/ent",
+        "/jimeng",
+        "/kling",
+        "/minimax",
+        "/motion-control",
+        "/openapi",
+        "/runway",
+        "/v1",
+        "/v1beta",
+        "/v2beta",
+        "/volcengine",
+        "/xai"
       ],
       "coverage": "sdkwork-cloudrouter-open-api-embedded-assembly-routes",
       "runtimeModes": [

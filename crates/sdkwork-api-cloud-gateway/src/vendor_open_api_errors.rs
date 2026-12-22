@@ -41,7 +41,7 @@ pub(crate) enum VendorErrorProtocol {
     AnthropicMessages,
     /// OpenAI `/v1/...` (chat completions, responses, models, files, ...).
     OpenAiV1,
-    /// Google Generative Language (`/google/v1beta/...`).
+    /// Google Generative Language (`/v1beta/...`, legacy `/google/v1beta/...`).
     GoogleGenerativeAi,
 }
 
@@ -52,7 +52,7 @@ pub(crate) fn vendor_error_protocol(path: &str) -> Option<VendorErrorProtocol> {
     if path_under(path, "/anthropic/v1") {
         return Some(VendorErrorProtocol::AnthropicMessages);
     }
-    if path_under(path, "/google/v1beta") {
+    if path_under(path, "/v1beta") || path_under(path, "/google/v1beta") {
         return Some(VendorErrorProtocol::GoogleGenerativeAi);
     }
     if path_under(path, "/v1") {
@@ -324,6 +324,10 @@ mod tests {
         assert_eq!(
             Some(VendorErrorProtocol::OpenAiV1),
             vendor_error_protocol("/v1/chat/completions")
+        );
+        assert_eq!(
+            Some(VendorErrorProtocol::GoogleGenerativeAi),
+            vendor_error_protocol("/v1beta/models/x:generateContent")
         );
         assert_eq!(
             Some(VendorErrorProtocol::GoogleGenerativeAi),
