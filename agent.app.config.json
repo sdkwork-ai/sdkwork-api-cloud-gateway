@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.255",
+    "currentVersion": "0.1.256",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.255"
+      "BETA": "0.1.256"
     },
     "notes": [
       {
-        "version": "0.1.255",
+        "version": "0.1.256",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.256",
+        "summary": "Production refresh for the api.birdcoder.com gateway built from the latest sdkwork-space dependency wave. Includes the cloudrouter open-api official-root surface alignment, regenerated assembly route manifest, and refreshed IAM, agents, appstore, membership, and related service fixes.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: refresh all behind sdkwork-space modules to origin/main, including cloudrouter, IAM, agents, appstore, membership, and specs",
+          "fix(gateway): align cloudrouter open-api apiSurfaces and vendor error handling with the official root contracts",
+          "fix(cloudrouter): regenerate the assembly route manifest so runtime manifest/OpenAPI inventory validation succeeds",
+          "release: build immutable 0.1.256 from fresh staging using /home/birdcoder.com/cargo-target; deploy to production with installer-only backups"
+        ]
+      },
+      {
+        "version": "0.1.255",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.255",
         "summary": "Production reliability release for the api.birdcoder.com gateway: repairs the datacenter audit queries that failed against the immutable audit-log schema, restores public app runtime metadata and IAM runtime routing, accepts the numeric deploy application anchor on channel-release and app-scoped repository lookups, lets tenant-scope operators load publisher administration, and restores typed JSON responses across the cloudrouter open SDK family after fixing binary-response classification in the generator.",
         "content": "PENDING-VERIFICATION",
