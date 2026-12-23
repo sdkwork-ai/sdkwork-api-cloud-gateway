@@ -187,22 +187,37 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.259",
+    "currentVersion": "0.1.260",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.259"
+      "BETA": "0.1.260"
     },
     "notes": [
       {
-        "version": "0.1.259",
+        "version": "0.1.260",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.260",
+        "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Keeps the offline bin packager path, verifies the canonical sdkwork_ai_prod database schema with zero cross-schema table duplicates, and validates the four-domain production nginx edge before a fresh immutable image release.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: fast-forward all sdkwork-space repositories to origin/main; refresh CloudRouter, Membership, Enterprise Admin, and Webserver build inputs",
+          "release: drive the canonical container packager directly from bin so offline builds do not depend on package-manager self-bootstrapping inside the build container",
+          "database: production and local prod-parity databases both use canonical sdkwork_ai_prod schema with no public or secondary business schema tables and zero cross-schema duplicate table names",
+          "edge: production nginx routes api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, and api.sdkwork.cn to 127.0.0.1:3913 with valid wildcard certificates",
+          "release: build immutable 0.1.260 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally with sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.259",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.259",
         "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Keeps the offline bin packager path, verifies the canonical sdkwork_ai_prod database schema with zero cross-schema table duplicates, and validates the four-domain production nginx edge before a fresh immutable image release.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "deps: fast-forward all sdkwork-space repositories to origin/main; refresh CloudRouter, Membership, Enterprise Admin, and Webserver build inputs",
-          "release: drive the canonical container packager directly from bin so offline builds do not depend on pnpm bootstrapping itself inside the build container",
+          "release: drive the canonical container packager directly from bin so offline builds do not depend on package-manager self-bootstrapping inside the build container",
           "database: production and local prod-parity databases both use canonical sdkwork_ai_prod schema with no public or secondary business schema tables and zero cross-schema duplicate table names",
           "edge: production nginx routes api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, and api.sdkwork.cn to 127.0.0.1:3913 with valid wildcard certificates",
           "release: build immutable 0.1.259 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally with sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
