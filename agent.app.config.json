@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.257",
+    "currentVersion": "0.1.258",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.257"
+      "BETA": "0.1.258"
     },
     "notes": [
       {
-        "version": "0.1.257",
+        "version": "0.1.258",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.258",
+        "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Refreshes the CloudRouter, Membership, Enterprise Admin, and Webserver build inputs, verifies the canonical sdkwork_ai_prod database schema with zero cross-schema table duplicates, and validates the four-domain production nginx edge before a fresh immutable image release.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: fast-forward all sdkwork-space repositories to origin/main; refresh CloudRouter, Membership, Enterprise Admin, and Webserver build inputs",
+          "database: production and local prod-parity databases both use canonical sdkwork_ai_prod schema with no public or secondary business schema tables and zero cross-schema duplicate table names",
+          "edge: production nginx routes api.birdcoder.com, api.sdkwork.com, api.birdcoder.cn, and api.sdkwork.cn to 127.0.0.1:3913 with valid wildcard certificates",
+          "release: build immutable 0.1.258 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target",
+          "deployment: validate the production-parity image locally with sdkwork_ai_prod before syncing the bundle for the production Docker upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.257",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.257",
         "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Adds per-account-group model filters, the CloudRouter-backed generations pricing bridge, localized pricing presentation, and the gateway embedded-generations pricing port injection with migration 0075 for upstream account-group member supported models.",
         "content": "PENDING-VERIFICATION",
