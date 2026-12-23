@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.264",
+    "currentVersion": "0.1.265",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.264"
+      "BETA": "0.1.265"
     },
     "notes": [
       {
-        "version": "0.1.264",
+        "version": "0.1.265",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.265",
+        "summary": "Audits the OAuth account menus (mini-program accounts, official accounts, provider connections, authorized accounts, scan-login settings) for remaining request fan-out and stale data: mini-program direct backend transport uses server-side kind paging and provider filters with one account PATCH per save; self-service official-account edits stop re-reading the account before partial updates; focused provider-connection saves reload only the integration list.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam-pc): mini-program backend transport pages with resourceAccountKind and reuses integrations with provider_code/provider_client_id filters",
+          "fix(iam-pc): remove the mini-program 200-row duplicate AppID scan and rely on backend create identity validation; profile/enable updates cascade from one account PATCH instead of extra integration PATCHes",
+          "fix(iam-pc): self-service official-account updates omit unchanged displayName so partial config/enabled/menu saves issue one update instead of retrieve-then-update",
+          "fix(iam-pc): provider connection page saves refresh only the integrations list instead of also reloading clients, secrets, and surfaces",
+          "release: build immutable 0.1.265 from fresh staging using /home/birdcoder.com/cargo-target and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.264",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.264",
         "summary": "Continues the OAuth admin request-fan-out cleanup: scan-login settings no longer reloads the static provider catalog after account/settings updates, webhook account binding options load official accounts through the server-side kind filter, and resource-account creation cascades reused-integration enabled/callback fields inside the create transaction so quick setup no longer sends a separate integration PATCH.",
         "content": "PENDING-VERIFICATION",
