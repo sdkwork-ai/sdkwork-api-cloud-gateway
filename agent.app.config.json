@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.263",
+    "currentVersion": "0.1.264",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.263"
+      "BETA": "0.1.264"
     },
     "notes": [
       {
-        "version": "0.1.263",
+        "version": "0.1.264",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.264",
+        "summary": "Continues the OAuth admin request-fan-out cleanup: scan-login settings no longer reloads the static provider catalog after account/settings updates, webhook account binding options load official accounts through the server-side kind filter, and resource-account creation cascades reused-integration enabled/callback fields inside the create transaction so quick setup no longer sends a separate integration PATCH.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam-pc): load providerCatalog once in scan-login settings instead of reloading it on every page refresh after create or section changes",
+          "fix(iam-pc): load official-account binding options through the backend resourceAccountKind filter instead of filtering the mixed first page client-side",
+          "fix(iam-pc): stop loading a mixed resource-account page on the OAuth inbound view solely for webhook binding options",
+          "fix(iam): cascade quick-setup enabled state and redirectUri to the reused integration/client/surface inside resourceAccounts.create so the client sends no second integration PATCH",
+          "release: build immutable 0.1.264 from fresh staging using /home/birdcoder.com/cargo-target and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.263",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.263",
         "summary": "Further removes OAuth admin request fan-out on top of 0.1.262: resource-account PATCH cascades display name, enabled state, and callback URI atomically to the linked integration/client/surface so editors send one write and no admin-list reloads; official-account page reloads are owned by the visible list instead of duplicate controller snapshots; domain verification reads are cached per capability; relying-party configuration loads through single installation retrieve; and quick-setup integration reuse uses server-side provider_code/provider_client_id filters instead of scanning 200 rows.",
         "content": "PENDING-VERIFICATION",
