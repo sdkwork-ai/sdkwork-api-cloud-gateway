@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.262",
+    "currentVersion": "0.1.263",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.262"
+      "BETA": "0.1.263"
     },
     "notes": [
       {
-        "version": "0.1.262",
+        "version": "0.1.263",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.263",
+        "summary": "Further removes OAuth admin request fan-out on top of 0.1.262: resource-account PATCH cascades display name, enabled state, and callback URI atomically to the linked integration/client/surface so editors send one write and no admin-list reloads; official-account page reloads are owned by the visible list instead of duplicate controller snapshots; domain verification reads are cached per capability; relying-party configuration loads through single installation retrieve; and quick-setup integration reuse uses server-side provider_code/provider_client_id filters instead of scanning 200 rows.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): cascade resource-account displayName/enabled/redirectUri to the linked integration, client, and web surface inside the same backend PATCH transaction",
+          "fix(iam): remove duplicate admin snapshot reloads from OAuth account create/update/delete/enable/QR-login mutations so shared official-account and mini-program controllers refresh only their visible page once",
+          "fix(iam): cache official-account domain verification reads per host capability so adding or editing a domain no longer re-requests every sibling domain",
+          "fix(iam): load relying-party OAuth configuration through the single installation retrieve with a tenant-scoped list fallback instead of scanning 200 installations",
+          "fix(iam): add server-side provider_code and provider_client_id filters to OAuth integration lists and regenerate the TypeScript backend SDK for two-row quick-setup reuse lookups",
+          "release: build immutable 0.1.263 from fresh staging using /home/birdcoder.com/cargo-target and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.262",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.262",
         "summary": "Fixes the OAuth flow-configurations admin list 50001 and removes the OAuth admin request fan-out: saving one resource no longer reloads all 19 OAuth admin lists, official-account message-push webhook sync runs inside the backend account create/PATCH transaction, resource-account lists support server-side kind/account-type/authorization-status/enabled filters, and the backend OAuth facade forwards pageSize plus filters to generated SDK list methods.",
         "content": "PENDING-VERIFICATION",
