@@ -297,8 +297,8 @@ sdkwork_skills_catalog_bundle() {
 
 sdkwork_image_build() {
   local ref="$1" tag="$2"
+  local domain="${SDKWORK_BIN_OEM_DOMAIN:-${SDKWORK_OEM_DOMAIN:-}}"
   if [ -n "${SDKWORK_IMAGE_BUILD_CONTAINER:-}" ]; then
-    local domain="${SDKWORK_BIN_OEM_DOMAIN:-${SDKWORK_OEM_DOMAIN:-}}"
     local inner=(
       bash "${SDKWORK_MODULE_ROOT}/bin/docker-image.sh" build
       --image-tag "${tag}"
@@ -307,16 +307,24 @@ sdkwork_image_build() {
     sdkwork_build_container_run "${SDKWORK_IMAGE_BUILD_CONTAINER}" "${inner[@]}"
     return 0
   fi
+  local build_args=(
+    scripts/build-api-cloud-gateway-container.mjs
+    --tag "${ref}"
+    --deployment-profile standalone
+    --version "${tag}"
+  )
+  if [ -n "${domain}" ]; then build_args+=(--oem-domain "${domain}"); fi
   if [[ "${SDKWORK_BIN_DRY_RUN:-0}" == "1" ]]; then
-    sdkwork_log "dry-run: pnpm build:container --tag \"${ref}\""
+    sdkwork_log "dry-run: node ${build_args[*]}"
     return 0
   fi
   sdkwork_skills_catalog_bundle
-  local build_args=(build:container --tag "${ref}" --deployment-profile standalone --version "${tag}")
+  # Call the packager directly so an offline build does not require pnpm to
+  # bootstrap its package-manager version inside an ephemeral build container.
   # The gateway container build takes the FULL image reference as --tag: its
   # own default ('sdkwork-api-cloud-gateway:local') carries no registry, so the
   # canonical ref is passed explicitly to satisfy DOCKER_SPEC.md §2.1.
-  sdkwork_local_run pnpm "${build_args[@]}"
+  sdkwork_local_run node "${build_args[@]}"
 }
 
 # One-command container/OEM release. The Node orchestrator owns phase
