@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.261",
+    "currentVersion": "0.1.262",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.261"
+      "BETA": "0.1.262"
     },
     "notes": [
       {
-        "version": "0.1.261",
+        "version": "0.1.262",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.262",
+        "summary": "Fixes the OAuth flow-configurations admin list 50001 and removes the OAuth admin request fan-out: saving one resource no longer reloads all 19 OAuth admin lists, official-account message-push webhook sync runs inside the backend account create/PATCH transaction, resource-account lists support server-side kind/account-type/authorization-status/enabled filters, and the backend OAuth facade forwards pageSize plus filters to generated SDK list methods.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): map flow-config list search columns to flow_kind and flow_purpose so GET /backend/v3/api/iam/oauth/flow_configs returns 200 instead of 50001",
+          "fix(iam): refresh only affected OAuth admin resource keys after mutations instead of reloading the full 19-list snapshot including flow_configs",
+          "fix(iam): cascade official-account message-push webhook rows from the backend resource-account create/PATCH transaction and remove the client-side 200-row webhook scan",
+          "fix(iam): add server-side resource_account_kind, account_type, authorization_status, and enabled filters to the resource-accounts list contract and regenerate the TypeScript backend SDK",
+          "fix(iam): hand generated OAuth list methods the camelCase pageSize plus filters instead of dropping page_size in the facade",
+          "release: build immutable 0.1.262 from fresh staging using /home/birdcoder.com/cargo-target and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.261",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.261",
         "summary": "Production fix for the OAuth flow-configurations admin list: GET /backend/v3/api/iam/oauth/flow_configs no longer fails with a 50001 internal error caused by searching the non-existent provider_code column. The embedded IAM backend now searches the flow_kind and flow_purpose columns, and the PostgreSQL integration suite covers every OAuth admin list route with and without a search query.",
         "content": "PENDING-VERIFICATION",
