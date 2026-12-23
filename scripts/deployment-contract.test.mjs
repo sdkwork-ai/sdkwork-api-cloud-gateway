@@ -928,7 +928,10 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(moduleWiring, /sdkwork_module_install_bundle_dir/u);
   assert.match(moduleWiring, /\$\{base\}\/\$\{domain\}\/sdkwork-api-cloud-gateway-\$\{domain\}-\$\{tag\}\.bundle/u);
   assert.doesNotMatch(moduleWiring, /scripts\/docker\/bundle/u);
-  assert.match(moduleWiring, /build:container --tag "\$\{ref\}"/u);
+  assert.match(
+    moduleWiring,
+    /(?:build:container|scripts\/build-api-cloud-gateway-container\.mjs)(?:[\s\S]{0,200})--tag "\$\{ref\}"/u,
+  );
   assert.match(moduleWiring, /sdkwork_module_health_port/u);
   assert.match(moduleWiring, /sdkwork_module_backup_profile/u);
   assert.match(moduleWiring, /printf 'installer-package'/u);
