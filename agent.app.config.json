@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.256",
+    "currentVersion": "0.1.257",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.256"
+      "BETA": "0.1.257"
     },
     "notes": [
       {
-        "version": "0.1.256",
+        "version": "0.1.257",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.257",
+        "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Adds per-account-group model filters, the CloudRouter-backed generations pricing bridge, localized pricing presentation, and the gateway embedded-generations pricing port injection with migration 0075 for upstream account-group member supported models.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(cloudrouter): support per-account-group model filters and expose the generations pricing bridge through the assembly surface",
+          "fix(gateway): inject CloudRouter's pricing port into embedded generations module and served router so production pricing estimates no longer return 501",
+          "fix(cloudrouter): honor unrestricted accounts in model-group membership and localize pricing labels and unit formatting",
+          "fix(cloudrouter-pc): keep row-actions menus inside the viewport and single-line",
+          "database: add forward migration 0075_upstream_account_group_member_supported_models; release: build immutable 0.1.257 from fresh staging using /home/birdcoder.com/cargo-target"
+        ]
+      },
+      {
+        "version": "0.1.256",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.256",
         "summary": "Production refresh for the api.birdcoder.com gateway built from the latest sdkwork-space dependency wave. Includes the cloudrouter open-api official-root surface alignment, regenerated assembly route manifest, and refreshed IAM, agents, appstore, membership, and related service fixes.",
         "content": "PENDING-VERIFICATION",
