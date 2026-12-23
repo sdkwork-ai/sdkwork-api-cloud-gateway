@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.260",
+    "currentVersion": "0.1.261",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.260"
+      "BETA": "0.1.261"
     },
     "notes": [
       {
-        "version": "0.1.260",
+        "version": "0.1.261",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.261",
+        "summary": "Production fix for the OAuth flow-configurations admin list: GET /backend/v3/api/iam/oauth/flow_configs no longer fails with a 50001 internal error caused by searching the non-existent provider_code column. The embedded IAM backend now searches the flow_kind and flow_purpose columns, and the PostgreSQL integration suite covers every OAuth admin list route with and without a search query.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): map flow-config list search columns to flow_kind and flow_purpose so GET /backend/v3/api/iam/oauth/flow_configs returns 200 instead of 50001",
+          "test(iam): cover every OAuth admin list route with and without ?q= search input against PostgreSQL",
+          "release: build immutable 0.1.261 from fresh staging using /home/birdcoder.com/cargo-target and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.260",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.260",
         "summary": "Production refresh for api.birdcoder.com built from the latest sdkwork-space dependency wave. Keeps the offline bin packager path, verifies the canonical sdkwork_ai_prod database schema with zero cross-schema table duplicates, and validates the four-domain production nginx edge before a fresh immutable image release.",
         "content": "PENDING-VERIFICATION",
