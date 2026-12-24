@@ -798,21 +798,7 @@
     },
     {
       "surface": "open",
-      "prefix": "/anthropic",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
       "prefix": "/api",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/bytedance",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -833,27 +819,6 @@
     },
     {
       "surface": "open",
-      "prefix": "/jimeng",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/kling",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/minimax",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
       "prefix": "/motion-control",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
@@ -868,13 +833,6 @@
     },
     {
       "surface": "open",
-      "prefix": "/runway",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
       "prefix": "/v1beta",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
@@ -883,20 +841,6 @@
     {
       "surface": "open",
       "prefix": "/v2beta",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/volcengine",
-      "ownership": "dependency",
-      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
-      "routeGeneration": "dependency-surface-prefix-route"
-    },
-    {
-      "surface": "open",
-      "prefix": "/xai",
       "ownership": "dependency",
       "dependencyServiceId": "sdkwork-cloudrouter-open-api",
       "routeGeneration": "dependency-surface-prefix-route"
@@ -2780,22 +2724,14 @@
       "apiAuthority": "sdkwork-cloudrouter-open-api",
       "sdkFamily": "cloudrouter-open-sdk",
       "apiPrefixes": [
-        "/anthropic",
         "/api",
-        "/bytedance",
         "/dream-machine",
         "/ent",
-        "/jimeng",
-        "/kling",
-        "/minimax",
         "/motion-control",
         "/openapi",
-        "/runway",
         "/v1",
         "/v1beta",
         "/v2beta",
-        "/volcengine",
-        "/xai",
         "/anthropic/v1",
         "/google/v1beta",
         "/vidu/ent",

@@ -81,14 +81,27 @@ function routesFromContract(contract) {
     for (const [method, operation] of Object.entries(pathItem ?? {})) {
       const normalizedMethod = method.toUpperCase();
       if (!HTTP_METHODS.has(normalizedMethod)) continue;
-      routes.push({
+      const route = {
         method: normalizedMethod,
         path: routePath,
         operationId: operation?.operationId,
         apiAuthority:
           operation?.["x-sdkwork-api-authority"] ??
           contract?.["x-sdkwork-api-authority"],
-      });
+      };
+      routes.push(route);
+      // An official-root vendor operation keeps its namespaced compatibility
+      // path as x-sdkwork-legacy-contract-path. The gateway dispatches both
+      // paths, so the closure inventory must count both when matching the
+      // configured dependency surface prefixes.
+      const legacyPath = operation?.["x-sdkwork-legacy-contract-path"];
+      if (
+        typeof legacyPath === "string" &&
+        legacyPath &&
+        legacyPath !== routePath
+      ) {
+        routes.push({ ...route, path: legacyPath });
+      }
     }
   }
   return routes;
