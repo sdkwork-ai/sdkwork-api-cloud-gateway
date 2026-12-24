@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.265",
+    "currentVersion": "0.1.266",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.265"
+      "BETA": "0.1.266"
     },
     "notes": [
       {
-        "version": "0.1.265",
+        "version": "0.1.266",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.266",
+        "summary": "Restores full vendor base-URL compatibility for Cloud Router open-api routes: the generated route manifest again registers every x-sdkwork-legacy-contract-path alias (for example /anthropic/v1/messages alongside /v1/messages), the gateway dependency surface keeps both the official-root and legacy vendor prefixes, and a new sdkwork-specs gate verifies official-root and namespaced path parity for every vendor operation.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): regenerate the open-api route manifest with both the official root path and the x-sdkwork-legacy-contract-path alias for every promoted vendor operation; /v1/messages and /anthropic/v1/messages now resolve to the same operation, auth profile and wire protocol",
+          "fix(gateway): keep the previous /anthropic/v1, /google/v1beta, /api/paas/v4 and other vendor prefixes in the cloudrouter dependency surface instead of replacing them with official roots",
+          "docs(specs): add OPEN_API_BASE_URL_COMPATIBILITY_SPEC.md and tools/check-openapi-base-url-compatibility.mjs, requiring both effective paths in the route manifest and covering future vendor onboarding",
+          "release: build immutable 0.1.266 and deploy to api.birdcoder.com with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.265",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.265",
         "summary": "Audits the OAuth account menus (mini-program accounts, official accounts, provider connections, authorized accounts, scan-login settings) for remaining request fan-out and stale data: mini-program direct backend transport uses server-side kind paging and provider filters with one account PATCH per save; self-service official-account edits stop re-reading the account before partial updates; focused provider-connection saves reload only the integration list.",
         "content": "PENDING-VERIFICATION",
@@ -1048,49 +1062,56 @@
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.205",
         "summary": "Certificate archive files are spooled to a local staging file before the Drive upload, with guaranteed cleanup.",
-        "content": "The archive uploaded certificate files straight from memory. Each file is now written to an owner-only staging file and uploaded from that path, so the object store reads it from disk rather than the worker carrying a second copy. The staging guard deletes the file on drop (success, Drive error, panic), and every archive pass sweeps files older than an hour so a killed process cannot accumulate leftovers. Only public certificate material is staged; the bundle policy refuses a private key before this code runs. This release also passes SDKWORK_DEPLOY_TRUST_ANCHOR_FILE through to the module (defaults to the image ISRG Root X1): without it a successful issuance is refused at material verification because the LE chain stops at the intermediate."
+        "content": "The archive uploaded certificate files straight from memory. Each file is now written to an owner-only staging file and uploaded from that path, so the object store reads it from disk rather than the worker carrying a second copy. The staging guard deletes the file on drop (success, Drive error, panic), and every archive pass sweeps files older than an hour so a killed process cannot accumulate leftovers. Only public certificate material is staged; the bundle policy refuses a private key before this code runs. This release also passes SDKWORK_DEPLOY_TRUST_ANCHOR_FILE through to the module (defaults to the image ISRG Root X1): without it a successful issuance is refused at material verification because the LE chain stops at the intermediate.",
+        "current": false
       },
       {
         "version": "0.1.204",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.204",
         "summary": "A manual order with a cached CA authorization no longer parks on an empty TXT panel, and the presentation list reports the order error code.",
-        "content": "Lets Encrypt caches a completed authorization for up to 30 days. A later order for the same name prepares with zero challenges and one already-valid authorization; the worker still parked it in CHALLENGE_PRESENTING, so the console waited for a TXT record that can never exist and the release command refused the incomplete presentation. The prepare pass now records the release itself when no challenge was returned, letting the completion pass finalize on its next claim. The challenge presentation list additionally echoes the order or challenge last_error_code so a failure is visible instead of an empty panel. Verification: the manual DNS-01 integration suite adds a cached-authorization case (zero records, released immediately, stored on the next pass) and passes 9/9."
+        "content": "Lets Encrypt caches a completed authorization for up to 30 days. A later order for the same name prepares with zero challenges and one already-valid authorization; the worker still parked it in CHALLENGE_PRESENTING, so the console waited for a TXT record that can never exist and the release command refused the incomplete presentation. The prepare pass now records the release itself when no challenge was returned, letting the completion pass finalize on its next claim. The challenge presentation list additionally echoes the order or challenge last_error_code so a failure is visible instead of an empty panel. Verification: the manual DNS-01 integration suite adds a cached-authorization case (zero records, released immediately, stored on the next pass) and passes 9/9.",
+        "current": false
       },
       {
         "version": "0.1.203",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.203",
         "summary": "Rebuild of the wildcard-only planning change after restoring the settings migration headers: the 0.1.202 image computed new checksums for unchanged CORS migrations and could not boot against the production history.",
-        "content": "The 0.1.202 image was built from a working tree where the sdkwork-settings CORS migrations had lost their sdkwork:migration header comment block. The SQL bodies were byte-identical, but the migration checksum changed, so the gateway refused to start against the production history (checksum_mismatch for settings 0001 and 0002) and crash-looped. The headers are restored so the module hashes match again, and this tag carries the same wildcard-only planning change: a wildcard request plans exactly the requested identifier. 0.1.202 was never deployed; production stayed on 0.1.201 throughout."
+        "content": "The 0.1.202 image was built from a working tree where the sdkwork-settings CORS migrations had lost their sdkwork:migration header comment block. The SQL bodies were byte-identical, but the migration checksum changed, so the gateway refused to start against the production history (checksum_mismatch for settings 0001 and 0002) and crash-looped. The headers are restored so the module hashes match again, and this tag carries the same wildcard-only planning change: a wildcard request plans exactly the requested identifier. 0.1.202 was never deployed; production stayed on 0.1.201 throughout.",
+        "current": false
       },
       {
         "version": "0.1.202",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.202",
         "summary": "A wildcard certificate request now plans exactly the requested identifier. '*.example.com' no longer silently adds 'example.com', so a manual DNS-01 wildcard order publishes one TXT value instead of two.",
-        "content": "plan_certificate_identifiers added every wildcard's apex as a second SAN. The intent was convenience (a wildcard SAN does not cover the bare domain), but the effect was that one requested name became two identifiers, two CA authorizations, and two TXT values at the same _acme-challenge owner — which the console then had to explain, and which reads as a duplicate record. The plan is now exactly the identifiers the caller named: '*.birdcoder.com' is one identifier and one TXT record, and a certificate for 'birdcoder.com' is requested separately. A caller that explicitly names both still gets both (each needs its own verified claim). Verification: the manual DNS-01 integration suite adds a wildcard-only case asserting one identifier and one TXT owner, and the contract planner tests assert the apex is never added implicitly."
+        "content": "plan_certificate_identifiers added every wildcard's apex as a second SAN. The intent was convenience (a wildcard SAN does not cover the bare domain), but the effect was that one requested name became two identifiers, two CA authorizations, and two TXT values at the same _acme-challenge owner — which the console then had to explain, and which reads as a duplicate record. The plan is now exactly the identifiers the caller named: '*.birdcoder.com' is one identifier and one TXT record, and a certificate for 'birdcoder.com' is requested separately. A caller that explicitly names both still gets both (each needs its own verified claim). Verification: the manual DNS-01 integration suite adds a wildcard-only case asserting one identifier and one TXT owner, and the contract planner tests assert the apex is never added implicitly.",
+        "current": false
       },
       {
         "version": "0.1.201",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.201",
         "summary": "Adds a read-only DNS check for manual certificate orders. POST /app/v3/api/certificates/{id}/challenge/check reports whether each TXT value is visible and returns the resolver evidence, without releasing the order or asking the CA to validate — so the console can offer a repeatable 'check my DNS' action next to the one-shot issue command.",
-        "content": "The Deployments module's release step already ran the DNS self-check before handing an order to the CA, but it was only reachable as part of that release: an operator whose record had not propagated could only retry the release, which re-checks and records. The new check operation uses the same CertificatePresentationInspectorPort, answers per TXT value with the resolver reports, records nothing, and does not touch the order lease or state. Wildcard orders report both the wildcard and apex values even though they share one _acme-challenge owner, which is what the console now explains. Verification: the manual DNS-01 integration suite grows a case proving a hidden record checks as not-visible without releasing, a visible one checks as visible without releasing, and only the release command starts validation; 7/7 pass."
+        "content": "The Deployments module's release step already ran the DNS self-check before handing an order to the CA, but it was only reachable as part of that release: an operator whose record had not propagated could only retry the release, which re-checks and records. The new check operation uses the same CertificatePresentationInspectorPort, answers per TXT value with the resolver reports, records nothing, and does not touch the order lease or state. Wildcard orders report both the wildcard and apex values even though they share one _acme-challenge owner, which is what the console now explains. Verification: the manual DNS-01 integration suite grows a case proving a hidden record checks as not-visible without releasing, a visible one checks as visible without releasing, and only the release command starts validation; 7/7 pass.",
+        "current": false
       },
       {
         "version": "0.1.200",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.200",
         "summary": "Makes the manual DNS-01 'issue certificate' step take effect immediately. The preparation pass claims a manual order with a 15-minute lease, parks it for the operator, and returned without dropping the lease; the release command recorded the operator's intent but the claim predicate skips a leased order, so the completion pass could not start until the lease lapsed — up to 15 minutes after the operator pressed the button, longer than the console's polling budget. The preparation pass now drops its own lease (fenced on the holder) when it parks, and the release command clears any lease still standing on a released order in CHALLENGE_PRESENTING, including one left by a preparation pass that died before parking. Completion, version storage, activation and the ZIP artifact then run on the next poll.",
-        "content": "Root cause in sdkwork-deployments: deploy_certificate_order carries a lease as the fence between workers, and claim_certificate_orders_repo only claims orders whose lease_expires_at is null or past. prepare_manual_presentation returned OrderFulfilment::Abandoned while still holding the lease from its own claim, and release_manual_order_for_certificate_repo set presentation_ready_at/next_attempt_at without touching the lease. The manual issuance integration suite had been hiding it by writing the lease expiry directly; it now asserts the preparation pass drops its lease, the release leaves no lease behind, and the very next worker pass stores the version and produces the ZIP artifact. Verification: 6/6 certificate_manual_dns01_postgres tests pass against PostgreSQL with no manual lease manipulation, printing the TXT record and the issued ZIP entries (cert.pem, chain.pem, root.pem, fullchain.pem, certificate.json, no private key)."
+        "content": "Root cause in sdkwork-deployments: deploy_certificate_order carries a lease as the fence between workers, and claim_certificate_orders_repo only claims orders whose lease_expires_at is null or past. prepare_manual_presentation returned OrderFulfilment::Abandoned while still holding the lease from its own claim, and release_manual_order_for_certificate_repo set presentation_ready_at/next_attempt_at without touching the lease. The manual issuance integration suite had been hiding it by writing the lease expiry directly; it now asserts the preparation pass drops its lease, the release leaves no lease behind, and the very next worker pass stores the version and produces the ZIP artifact. Verification: 6/6 certificate_manual_dns01_postgres tests pass against PostgreSQL with no manual lease manipulation, printing the TXT record and the issued ZIP entries (cert.pem, chain.pem, root.pem, fullchain.pem, certificate.json, no private key).",
+        "current": false
       },
       {
         "version": "0.1.199",
         "channel": "BETA",
         "title": "sdkwork-api-cloud-gateway-v0.1.199",
         "summary": "Makes Let's Encrypt certificate issuance reachable end to end. The Deployments module resolved the caller's CA-account scope by literal permission comparison, so the platform administrator's IAM `*` grant counted as no grant: POST /app/v3/api/certificates answered 400 CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED on a tenant whose ACTIVE default account already existed, while the route gate (which honors the wildcard) let the request through. Scope resolution and platform account registration now read the principal through has_permission, and CreateCertificateRequest accepts an optional acmeAccountId so the console can pin an account, verified server-side for tenant, ACTIVE status, and owner kind before the certificate row is written. The container environment also gains the missing certificate wiring: the ACME profile and contact, a durable certificate master key provisioned in the gateway-secrets volume, and a durable certificate live root. The module's own SDKWORK_DEPLOY_ENVIRONMENT stays an explicit opt-in, because its production posture additionally requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade. Previously the module stayed on the Let's Encrypt staging directory, kept CA account keys in memory (a restart registered a new account), and could not store an issued certificate at all.",
-        "content": "Root cause in sdkwork-deployments: certificate_issuance_scope::issuance_scope_for_caller and create_acme_account compared permission codes with ==, so a principal carrying the literal `*` grant resolved to User scope and was told it owned no CA account. Both call sites now use DeployAppRequestContext::has_permission, which the ownership reach already used for the same reason. Explicit account selection is new: acmeAccountId on create is checked against tenant ownership, ACTIVE status, and the caller's right to spend a PLATFORM/ORGANIZATION/USER account (CERTIFICATE_ACME_ACCOUNT_INACTIVE / CERTIFICATE_ACME_ACCOUNT_FORBIDDEN), then pinned before the first order. Deployment wiring: SDKWORK_DEPLOY_ENVIRONMENT is exposed as GATEWAY_DEPLOY_ENVIRONMENT rather than forced from GATEWAY_ENVIRONMENT, because the module's production posture also requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade, none of which this deployment supplies; SDKWORK_DEPLOY_ACME_PROFILE is settable per environment so production orders from the public directory instead of staging; SDKWORK_DEPLOY_ACME_CONTACT_EMAIL names the CA contact; the entrypoint provisions a durable 32-byte certificate master key in the gateway-secrets volume (GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY) and SDKWORK_DEPLOY_CERT_LIVE_ROOT points at the durable data volume. The admin console (sdkwork-cloudrouter) gains a CA-account selector in the issue dialog and maps the backend's CERTIFICATE_* refusal codes to actionable copy instead of the generic 40001 message."
+        "content": "Root cause in sdkwork-deployments: certificate_issuance_scope::issuance_scope_for_caller and create_acme_account compared permission codes with ==, so a principal carrying the literal `*` grant resolved to User scope and was told it owned no CA account. Both call sites now use DeployAppRequestContext::has_permission, which the ownership reach already used for the same reason. Explicit account selection is new: acmeAccountId on create is checked against tenant ownership, ACTIVE status, and the caller's right to spend a PLATFORM/ORGANIZATION/USER account (CERTIFICATE_ACME_ACCOUNT_INACTIVE / CERTIFICATE_ACME_ACCOUNT_FORBIDDEN), then pinned before the first order. Deployment wiring: SDKWORK_DEPLOY_ENVIRONMENT is exposed as GATEWAY_DEPLOY_ENVIRONMENT rather than forced from GATEWAY_ENVIRONMENT, because the module's production posture also requires the deploy secret-encryption key, a Snowflake database node lease, and a configured Web runtime facade, none of which this deployment supplies; SDKWORK_DEPLOY_ACME_PROFILE is settable per environment so production orders from the public directory instead of staging; SDKWORK_DEPLOY_ACME_CONTACT_EMAIL names the CA contact; the entrypoint provisions a durable 32-byte certificate master key in the gateway-secrets volume (GATEWAY_PROVISION_CERTIFICATE_MASTER_KEY) and SDKWORK_DEPLOY_CERT_LIVE_ROOT points at the durable data volume. The admin console (sdkwork-cloudrouter) gains a CA-account selector in the issue dialog and maps the backend's CERTIFICATE_* refusal codes to actionable copy instead of the generic 40001 message.",
+        "current": false
       },
       {
         "version": "0.1.198",
@@ -1112,7 +1133,8 @@
           "appstore: align scope matching with the canonical permission code rules",
           "account, database, iam, utils, web-framework: rustfmt-only passes that keep the shared formatting gate green",
           "release: fresh staging context, regenerated SkillHub catalog bundle and the previous image retained as the rollback target"
-        ]
+        ],
+        "current": false
       },
       {
         "version": "0.1.197",
