@@ -1262,6 +1262,146 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "open",
+      "prefix": "/anthropic/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/google/v1beta",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/vidu/ent",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/suno/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/volcengine/api",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/kling/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/minimax/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/typesafe/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/elevenlabs/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/alibaba/api",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/black_forest_labs/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/bytedance/api",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/jimeng/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/luma_ai/dream-machine",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/pixverse/openapi",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/runway/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/stability_ai/v2beta",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/zhipu/api",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/mureka/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
+      "surface": "open",
+      "prefix": "/xai/v1",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-cloudrouter-open-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "app",
       "prefix": "/app/v3/api/appstore/catalog",
       "ownership": "dependency",
@@ -2655,7 +2795,27 @@
         "/v1beta",
         "/v2beta",
         "/volcengine",
-        "/xai"
+        "/xai",
+        "/anthropic/v1",
+        "/google/v1beta",
+        "/vidu/ent",
+        "/suno/v1",
+        "/volcengine/api",
+        "/kling/v1",
+        "/minimax/v1",
+        "/elevenlabs/v1",
+        "/typesafe/v1",
+        "/alibaba/api",
+        "/black_forest_labs/v1",
+        "/bytedance/api",
+        "/jimeng/v1",
+        "/luma_ai/dream-machine",
+        "/pixverse/openapi",
+        "/runway/v1",
+        "/stability_ai/v2beta",
+        "/zhipu/api",
+        "/mureka/v1",
+        "/xai/v1"
       ],
       "coverage": "sdkwork-cloudrouter-open-api-embedded-assembly-routes",
       "runtimeModes": [
