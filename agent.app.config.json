@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.266",
+    "currentVersion": "0.1.267",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.266"
+      "BETA": "0.1.267"
     },
     "notes": [
       {
-        "version": "0.1.266",
+        "version": "0.1.267",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.267",
+        "summary": "Restores production startup for the CloudRouter vendor base-URL compatibility wave. The shared web contract now counts x-sdkwork-legacy-contract-path aliases in the OpenAPI route inventory, so the 715-route effective manifest and the OpenAPI authority reconcile while both official-root and legacy vendor paths remain executable with one operation identity.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(web-contract): expand x-sdkwork-legacy-contract-path operations into effective OpenAPI inventory entries for assembly parity validation without duplicating operationIds in the served document",
+          "fix(cloudrouter): keep legacy vendor path routes in generated manifests and the gateway dependency surface alongside their official-root paths",
+          "fix(gateway): count legacy vendor alias routes in the API closure and preserve the updated CloudRouter open-api surface",
+          "release: build immutable 0.1.267 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.266",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.266",
         "summary": "Restores full vendor base-URL compatibility for Cloud Router open-api routes: the generated route manifest again registers every x-sdkwork-legacy-contract-path alias (for example /anthropic/v1/messages alongside /v1/messages), the gateway dependency surface keeps both the official-root and legacy vendor prefixes, and a new sdkwork-specs gate verifies official-root and namespaced path parity for every vendor operation.",
         "content": "PENDING-VERIFICATION",
