@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.267",
+    "currentVersion": "0.1.268",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.267"
+      "BETA": "0.1.268"
     },
     "notes": [
       {
-        "version": "0.1.267",
+        "version": "0.1.268",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.268",
+        "summary": "Restores production startup after the CloudRouter vendor base-URL compatibility wave. The shared web contract now expands x-sdkwork-legacy-contract-path operations into effective OpenAPI route inventory entries and derives each alias surface from the alias path, reconciling the 715-route manifest while keeping official-root and legacy vendor paths executable with one operation identity.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(web-contract): include legacy OpenAPI alias paths in effective route inventory and infer each alias surface from the alias path",
+          "fix(cloudrouter): keep legacy vendor path routes in generated manifests and the gateway dependency surface alongside their official-root paths",
+          "fix(gateway): count legacy vendor alias routes in the API closure and preserve the updated CloudRouter open-api surface",
+          "release: build immutable 0.1.268 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.267",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.267",
         "summary": "Restores production startup for the CloudRouter vendor base-URL compatibility wave. The shared web contract now counts x-sdkwork-legacy-contract-path aliases in the OpenAPI route inventory, so the 715-route effective manifest and the OpenAPI authority reconcile while both official-root and legacy vendor paths remain executable with one operation identity.",
         "content": "PENDING-VERIFICATION",
