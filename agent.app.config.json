@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.274",
+    "currentVersion": "0.1.275",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.274"
+      "BETA": "0.1.275"
     },
     "notes": [
       {
-        "version": "0.1.274",
+        "version": "0.1.275",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.275",
+        "summary": "Combines the verified-login Knowledgebase personal-space fixes with the latest sdkwork-space dependency wave, checksum-safe production upgrade, and complete fresh-install database baselines across membership, knowledgebase, company, deployments, generations, IAM, and IM.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(knowledgebase): resolve execution organization from verified login scope and provision Drive source roots before creator authorization and OKF initialization",
+          "fix(database): fold missing schema into fresh-install baselines for membership, knowledgebase, company, deployments, generations, IAM, and IM",
+          "fix(membership): preserve applied historical migration checksums while keeping schema-safety repair in the consolidated baseline",
+          "deps: latest sdkwork-space cloudrouter, agents, appstore, mcp, skills, plugins, specs, and webserver changes",
+          "release: build immutable 0.1.275 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.274",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.274",
         "summary": "Fixes Knowledgebase space creation for verified login scopes: the execution organization now follows the credential-resolved TENANT (0) or ORGANIZATION (positive) lane instead of the deployment runtime organization, and new spaces provision their Drive source root scope with the authenticated creator before creator authorization and OKF initialization.",
         "content": "PENDING-VERIFICATION",
