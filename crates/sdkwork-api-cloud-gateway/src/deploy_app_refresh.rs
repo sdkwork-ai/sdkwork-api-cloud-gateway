@@ -332,8 +332,8 @@ impl RedisRefreshBackend {
             .await
             .map_err(|_| "deploy status cache Redis command timed out".to_owned())?
             .map_err(|_| "deploy status cache Redis command failed".to_owned())?;
-        let value = value.extract_error().map_err(|_| "deploy status cache Redis command failed".to_owned())?;
-        <T as redis::FromRedisValue>::from_owned_redis_value(value).map_err(|_| "deploy status cache Redis response failed".to_owned())
+        let kind = match &value { redis::Value::Int(_) => "int", redis::Value::SimpleString(_) => "status", redis::Value::BulkString(_) => "bytes", redis::Value::Array(_) => "array", redis::Value::Nil => "null", _ => "other" };
+        redis::from_redis_value::<T>(value).map_err(|error| format!("deploy status cache Redis response failed {kind}: {error:?}"))
     }
     async fn command<T: redis::FromRedisValue>(
         &self,
