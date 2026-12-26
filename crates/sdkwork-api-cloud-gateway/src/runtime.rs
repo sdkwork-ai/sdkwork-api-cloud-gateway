@@ -457,9 +457,21 @@ async fn build_embedded_router(
             external_protocol_prefixes,
         );
     let mut framework = if config.deploy_app.enabled {
-        framework.deploy_credential_validator(
-            sdkwork_iam_web_adapter::IamDeployPairValidator::new(config.deploy_app.trusted_issuers.clone()),
-        )
+        framework
+            .credential_verifier(
+                sdkwork_iam_web_adapter::IamDeployPairValidator::with_resolver(
+                    config.deploy_app.trusted_issuers.clone(), iam_resolver.clone(),
+                ),
+            )
+            .deploy_credential_validator(
+                sdkwork_iam_web_adapter::IamDeployPairValidator::with_resolver(
+                    config.deploy_app.trusted_issuers.clone(), iam_resolver.clone(),
+                ),
+            )
+            .operation_admission(
+                admission.clone().ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() })?,
+                config.deploy_app.trusted_issuers.clone(),
+            )
     } else { framework };
     // The platform Web Framework rate-limits every request before the route
     // runs, one bucket per `tenant|credential|anonymous` + path key, and its

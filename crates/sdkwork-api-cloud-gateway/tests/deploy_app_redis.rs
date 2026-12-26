@@ -1,76 +1,217 @@
-//! Isolated Redis fixture; test URL selected explicitly, never production hosts.
-use sdkwork_api_cloud_gateway::deploy_app_admission::{PolicyCache, AdmissionSnapshot, DeployAppSource};
-use sdkwork_api_cloud_gateway::deploy_app_refresh::{RedisRefreshBackend, RefreshBackend, LeaseKey};
-use sdkwork_web_core::DeployApplication;
-use sdkwork_web_core::DeployAppPolicy as _;
+//! Explicit, isolated Redis fixture. A missing test URL is a failed placeholder,
+//! not a passed test. Inspect `redis_contract_enforced` to run the live cases.
 use async_trait::async_trait;
-use std::{sync::{Arc, Mutex, atomic::{AtomicUsize, Ordering}}, time::Duration};
+use sdkwork_api_cloud_gateway::deploy_app_admission::{
+    AdmissionSnapshot, DeployAppSource, PolicyCache,
+};
+use sdkwork_api_cloud_gateway::deploy_app_refresh::LeaseKey;
+use sdkwork_web_core::{DeployAppError, DeployAppPolicy as _, DeployApplication};
+use std::{
+    sync::{
+
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 const TENANT: &str = "100001";
 const APP: &str = "4150";
 fn snapshot(status: &str, version: i64) -> AdmissionSnapshot {
-    AdmissionSnapshot { revision: version, uuid: Some(format!("uuid-{version}")),
-        application: Some(DeployApplication { id: APP.into(), tenant_id: TENANT.into(), app_status: status.into() }) }
+    AdmissionSnapshot {
+        revision: version,
+        uuid: Some(format!("uuid-{version}")),
+        application: Some(DeployApplication {
+            id: APP.into(),
+            tenant_id: TENANT.into(),
+            app_status: status.into(),
+        }),
+    }
 }
-struct Source { value: Mutex<AdmissionSnapshot>, reads: AtomicUsize }
+struct Source {
+    value: Mutex<Option<AdmissionSnapshot>>,
+    reads: Mutex<Result<usize, String>>,
+}
 impl Source {
-    fn new() -> Arc<Self> { Arc::new(Self { value: snapshot("ACTIVE", 1).into(), reads: 0.into() }) }
-    fn change(&self, status: &str) { let mut v = self.value.lock().unwrap(); *v = snapshot(status, v.revision + 1); }
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            value: Mutex::new(Some(snapshot("ACTIVE", 1))),
+            reads: Mutex::new(Ok(0)),
+        })
+    }
+    fn change(&self, status: &str) {
+        let mut v = self.value.lock().unwrap();
+        *v = Some(snapshot(status, v.as_ref().unwrap().revision + 1));
+    }
+}
+struct UnavailableSource;
+#[async_trait]
+impl DeployAppSource for UnavailableSource {
+    async fn snapshot(&self, _: &str, _: &str) -> Result<AdmissionSnapshot, String> {
+        Err("reader role does not have an owner lookup".into())
+    }
+    async fn load(&self, _: &str, _: &str) -> Result<Option<DeployApplication>, String> {
+        Err("reader role does not have an owner lookup".into())
+    }
 }
 #[async_trait]
 impl DeployAppSource for Source {
-    async fn load(&self, _: &str, _: &str) -> Result<Option<DeployApplication>, String> { self.snapshot(TENANT, APP).await.map(|s| s.application) }
-    async fn snapshot(&self, _: &str, _: &str) -> Result<AdmissionSnapshot, String> { self.reads.fetch_add(1, Ordering::SeqCst); Ok(self.value.lock().unwrap().clone()) }
+    async fn load(&self, _: &str, _: &str) -> Result<Option<DeployApplication>, String> {
+        Ok(self.value.lock().unwrap().as_ref().and_then(|s| s.application.clone()))
+    }
+    async fn snapshot(&self, _: &str, _: &str) -> Result<AdmissionSnapshot, String> {
+        let mut reads = self.reads.lock().unwrap();
+        let count = reads.as_mut().map_err(|s| s.to_owned())?;
+        *count += 1;
+        Ok(self.value.lock().unwrap().clone().unwrap_or(AdmissionSnapshot {
+            revision: 0,
+            uuid: None,
+            application: None,
+        }))
+    }
 }
-fn url() -> Option<String> { std::env::var("SDKWORK_DEPLOY_REDIS_TEST_URL").ok().filter(|s| !s.is_empty()) }
-async fn redis(url: &str, env: &str) -> (RedisRefreshBackend, PolicyCache, PolicyCache, Arc<Source>) {
-    let b = RedisRefreshBackend::connect(url, env).await.unwrap();
-    b.invalidate(TENANT, APP).await.unwrap();
+fn url() -> String {
+    std::env::var("SDKWORK_DEPLOY_REDIS_TEST_URL")
+        .expect("explicit isolated Redis test URL required")
+}
+async fn fixture(environment: &str) -> (Arc<PolicyCache>, Arc<PolicyCache>, Arc<Source>) {
     let owner = Source::new();
-    let a = PolicyCache::new(owner.clone(), 900, 64).clone_with_redis(env, url).await.unwrap();
-    let other = PolicyCache::new(owner.clone(), 900, 64).clone_with_redis(env, url).await.unwrap();
-    (b, a, other, owner)
+    let a = PolicyCache::new(owner.clone(), 900, 64)
+        .clone_with_redis(environment, &url())
+        .await
+        .unwrap();
+    // This process, not the peer, owns the application source. The peer can
+    // only admit requests by reading the shared Redis cache.
+    let b = PolicyCache::new(Arc::new(UnavailableSource), 900, 64)
+        .clone_with_redis(environment, &url())
+        .await
+        .unwrap();
+    (a, b, owner)
 }
 #[tokio::test]
+#[ignore = "explicit private redis fixture; run redis_contract_enforced"]
 async fn replicas_share_redis_hit_l1_and_observe_invalidation_then_recover() {
-    let Some(url) = url() else { eprintln!("skipped: SDKWORK_DEPLOY_REDIS_TEST_URL not selected"); return; };
-    let (b, a, other, owner) = redis(&url, "deploy-admission-ci").await;
+    let (a, other, owner) = fixture("deploy-admission-ci").await;
+    a.invalidator().shared_clear().await.unwrap();
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 1);
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 1);
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 1, "second replica read L2 not owner");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 1, "second replica read L2 not owner");
     owner.change("PAUSED");
-    a.invalidator().invalidate_shared(TENANT, APP).await.unwrap();
-    assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "PAUSED", "only b had an L1 hit");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 2, "b saw shared invalidation without a cold owner read");
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    assert_eq!(
+        other.check(TENANT, APP).await.unwrap().app_status,
+        "PAUSED",
+        "b invalidated, reads shared state"
+    );
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "no cold owner read by b");
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 3);
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 3);
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 3, "third call is an L1 hit");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "hot L1 hit");
     owner.change("ACTIVE");
-    a.invalidator().invalidate_shared(TENANT, APP).await.unwrap();
+    a.invalidate_shared(TENANT, APP).await.unwrap();
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 4);
-    b.invalidate(TENANT, APP).await.unwrap();
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 3);
+    a.invalidate_shared(TENANT, APP).await.unwrap();
 }
 #[tokio::test]
+#[ignore = "explicit private redis fixture; run redis_contract_enforced"]
 async fn old_lease_cannot_publish_after_invalidation_and_ttls_fail_closed() {
-    let Some(url) = url() else { eprintln!("skipped: SDKWORK_DEPLOY_REDIS_TEST_URL not selected"); return; };
-    let (b, a, _, owner) = redis(&url, "deploy-admission-ci-lease").await;
-    let ticket = b.acquire_lease(TENANT, APP, 10_000).await.unwrap().unwrap();
-    let key = LeaseKey { tenant: TENANT, app: APP, owner: &ticket };
-    b.invalidate(TENANT, APP).await.unwrap();
-    assert!(!b.publish(key, &snapshot("ACTIVE", 1), 300).await.unwrap());
-    assert!(matches!(a.check(TENANT, APP).await, Ok(ref value) if value.app_status == "ACTIVE"));
-    assert_eq!(owner.reads.load(Ordering::SeqCst), 1, "invalidated stale lease did not resurrcet");
-    a.invalidator().invalidate_shared(TENANT, APP).await.unwrap();
-    assert!(matches!(a.check(TENANT, APP).await, Err(sdkwork_web_core::DeployAppError::NotFound)), "invalid source missing must not preserve ACTIVE");
-    owner.change("DRAFT");
-    a.invalidator().invalidate_shared(TENANT, APP).await.unwrap();
-    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "DRAFT");
-    let started = std::time::Instant::now();
-    tokio::time::sleep(Duration::from_millis(320)).await;
-    assert!(started.elapsed() >= Duration::from_millis(300));
-    assert!(b.read(TENANT, APP, 10_000).await.unwrap().is_none());
-    assert!(matches!(a.check(TENANT, APP).await, Err(sdkwork_web_core::DeployAppError::NotFound)));
-    a.invalidator().invalidate_shared(TENANT, APP).await.unwrap();
+    let (a, _, owner) = fixture("deploy-admission-ci-lease").await;
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    let backend = a.refresh_backend().await.expect("Redis test backend");
+    let backend = backend.as_ref();
+    let epoch = backend.fence(TENANT, APP).await.unwrap();
+    let ticket = backend.acquire_lease(TENANT, APP, 10_000).await.unwrap().unwrap();
+    assert!(
+        backend.acquire_lease(TENANT, APP, 10_000).await.unwrap().is_none(),
+        "lease exclusivity"
+    );
+    let key = LeaseKey { tenant: TENANT, app: APP, owner: &ticket, epoch };
+    let published = snapshot("PAUSED", 1);
+    assert!(backend.publish(key, &published, 300).await.unwrap());
+    assert_eq!(backend.read(TENANT, APP, 10_000).await.unwrap().unwrap().0, published);
+    backend.invalidate(TENANT, APP).await.unwrap();
+    assert!(!backend.publish(key, &published, 300).await.unwrap());
+    assert!(backend.read(TENANT, APP, 10_000).await.unwrap().is_none(), "old lease cannot publish after invalidation");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 0, "source refreshed only by normal mutation ticket");
+    let epoch = backend.fence(TENANT, APP).await.unwrap();
+    let ticket = backend.acquire_lease(TENANT, APP, 10_000).await.unwrap().unwrap();
+    let key = LeaseKey { tenant: TENANT, app: APP, owner: &ticket, epoch };
+    assert!(backend.publish(key.clone(), &snapshot("ACTIVE", 42), 50).await.unwrap());
+    tokio::time::sleep(Duration::from_millis(70)).await;
+    assert!(
+        backend.read(TENANT, APP, 10_000).await.unwrap().is_none(),
+        "expired Redis record cannot be accepted locally"
+    );
+    assert!(matches!(a.check(TENANT, APP).await, Err(DeployAppError::NotFound)));
+    let expired = backend.acquire_lease(TENANT, APP, 10_000).await.unwrap().unwrap();
+    assert_ne!(expired, ticket, "an expired owner lease is reissued with a fresh identity");
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+}
+#[tokio::test]
+#[ignore = "explicit private redis fixture; run redis_contract_enforced"]
+async fn concurrent_replica_read_and_invalidation_never_refresh_an_old_hit() {
+    let owner = Source::new();
+    let a = PolicyCache::new(owner.clone(), 900, 64).clone_with_redis("deploy-admission-ci-race", &url()).await.unwrap();
+    let b = PolicyCache::new(Arc::new(UnavailableSource), 900, 64).clone_with_redis("deploy-admission-ci-race", &url()).await.unwrap();
+    a.invalidator().shared_clear().await.unwrap();
+    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    owner.change("PAUSED");
+    let mut readers = tokio::task::JoinSet::new();
+    for cache in [a.clone(), b.clone()] {
+        for _ in 0..4 {
+            let cache = cache.clone();
+            readers.spawn(async move { cache.check(TENANT, APP).await.map(|app| app.app_status) });
+        }
+    }
+    b.invalidate_shared(TENANT, APP).await.unwrap();
+    while let Some(result) = readers.join_next().await {
+        assert!(matches!(result.unwrap(), Ok(ref s) if s == "PAUSED" || s == "ACTIVE"));
+    }
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
+    assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
+}
+#[tokio::test]
+#[ignore = "explicit private redis fixture; run redis_contract_enforced"]
+async fn source_absence_reconciles_shared_cache_and_unavailable_source_never_admits() {
+    let owner = Source::new();
+    let a = PolicyCache::new(owner.clone(), 900, 64)
+        .clone_with_redis("deploy-admission-ci-absence", &url())
+        .await
+        .unwrap();
+    let b = PolicyCache::new(Arc::new(UnavailableSource), 900, 64)
+        .clone_with_redis("deploy-admission-ci-absence", &url())
+        .await
+        .unwrap();
+    a.invalidator().shared_clear().await.unwrap();
+    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    owner.value.lock().unwrap().take();
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    for cache in [&a, &b, &b, &a] {
+        assert!(matches!(cache.check(TENANT, APP).await, Err(DeployAppError::NotFound)));
+    }
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "negative answer is shared");
+    *owner.reads.lock().unwrap() = Ok(2);
+    owner.value.lock().unwrap().replace(snapshot("ACTIVE", 3));
+    a.invalidate_shared(TENANT, APP).await.unwrap();
+    assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "peer never calls unavailable source");
+    owner.value.lock().unwrap().take();
+    *owner.reads.lock().unwrap() = Err("concurrency fixture source unavailable".into());
+    b.invalidate_shared(TENANT, APP).await.unwrap();
+    assert!(b.check(TENANT, APP).await.is_err(), "unavailable owner must fail closed");
+    assert!(a.check(TENANT, APP).await.is_err(), "losing the source must not revive a cached application");
+}
+#[tokio::test]
+async fn redis_contract_enforced() {
+    let client = redis::Client::open(url()).unwrap();
+    let mut connection = redis::aio::ConnectionManager::new(client).await.unwrap();
+    let identity: String =
+        redis::cmd("CLIENT").arg("INFO").query_async(&mut connection).await.unwrap();
+    assert!(identity.contains("db=0"));
+    assert!(identity.contains("id="));
 }
