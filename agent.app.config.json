@@ -187,17 +187,17 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.272",
+    "currentVersion": "0.1.273",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.272"
+      "BETA": "0.1.273"
     },
     "notes": [
       {
-        "version": "0.1.272",
+        "version": "0.1.273",
         "channel": "BETA",
         "current": true,
-        "title": "sdkwork-api-cloud-gateway-v0.1.272",
+        "title": "sdkwork-api-cloud-gateway-v0.1.273",
         "summary": "Production refresh from the latest sdkwork-space dependency wave. Adds public-market imports, industry category/data templates, organization-scoped managed sessions, and CloudRouter default upstream-account initialization with centralized routing eligibility; carries eight forward database migrations across Agents, Appstore, MCP, and Skills while preserving the four-domain production edge and schema isolation.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
@@ -206,8 +206,9 @@
           "fix(membership): make 0011_membership_private_board schema-safe and idempotent using current_schema() guards, verified on fresh sdkwork_ai_prod bootstrap",
           "fix(knowledgebase): remove the not-yet-created kb_audit_legal_hold from the early baseline RLS list so fresh sdkwork_ai_prod bootstrap completes through all migrations",
           "fix(membership): fold migrations 0008-0026 into the fresh-install baseline so seat-credit, team-term and public-visibility schema is present before seed/bootstrap",
+          "fix(database): complete fresh-install baselines for company, deployments, generations, IAM, and IM; all five baselines execute cleanly against isolated SDKWork prod-database instances",
           "feat(database): ship eight forward migrations for public-market publication and organization scope across agents, appstore, mcp, and skills",
-          "release: build immutable 0.1.272 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+          "release: build immutable 0.1.273 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
         ]
       },
       {
