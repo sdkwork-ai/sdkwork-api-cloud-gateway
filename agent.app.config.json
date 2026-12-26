@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.276",
+    "currentVersion": "0.1.277",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.276"
+      "BETA": "0.1.277"
     },
     "notes": [
       {
-        "version": "0.1.276",
+        "version": "0.1.277",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.277",
+        "summary": "Refreshes the immutable production bundle after synchronizing every sdkwork-space submodule, including the latest daxuedazi desktop development-script update and enterprise-admin page cleanup, while retaining the 0.1.276 CloudRouter cashier, Agents timestamp, and Documents API reference changes.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: refresh the complete sdkwork-space submodule snapshot after the 0.1.276 image was built, including sdkwork-daxuedazi and sdkwork-enterprise-admin",
+          "feat(workspace): preserve the latest all-submodule source identity in a new immutable bundle instead of overwriting the healthy 0.1.276 bundle",
+          "release: build immutable 0.1.277 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate the exact image locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.276",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.276",
         "summary": "Production refresh from the synchronized sdkwork-space recursive dependency snapshot. Adds the CloudRouter standalone cashier and runtime-entry changes, Agents category timestamp fix, and Documents API reference disambiguation while retaining the checksum-safe database upgrade path and four-domain production edge.",
         "content": "PENDING-VERIFICATION",
