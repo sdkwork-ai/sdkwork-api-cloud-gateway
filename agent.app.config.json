@@ -198,6 +198,20 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.274",
+        "summary": "Fixes Knowledgebase space creation for verified login scopes: the execution organization now follows the credential-resolved TENANT (0) or ORGANIZATION (positive) lane instead of the deployment runtime organization, and new spaces provision their Drive source root scope with the authenticated creator before creator authorization and OKF initialization.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(knowledgebase): resolve knowledge-engine execution organization from the verified login scope (TENANT=0, ORGANIZATION=positive id), unblocking personal space creation without weakening tenant matching",
+          "fix(knowledgebase): ensure the Drive source root scope exists before creator access and OKF initialization, attributed to the authenticated creator instead of the process service operator",
+          "test(knowledgebase): cover TENANT None/Some(0) and ORGANIZATION positive-organization creation against PostgreSQL and keep team-space creation rejected for TENANT",
+          "release: build immutable 0.1.274 from the pinned build container and deploy to api.birdcoder.com with a health gate and installer-package backups"
+        ]
+      },
+      {
+        "version": "0.1.273",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.273",
         "summary": "Production refresh from the latest sdkwork-space dependency wave. Adds public-market imports, industry category/data templates, organization-scoped managed sessions, and CloudRouter default upstream-account initialization with centralized routing eligibility; carries eight forward database migrations across Agents, Appstore, MCP, and Skills while preserving the four-domain production edge and schema isolation.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
