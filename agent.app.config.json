@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.275",
+    "currentVersion": "0.1.276",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.275"
+      "BETA": "0.1.276"
     },
     "notes": [
       {
-        "version": "0.1.275",
+        "version": "0.1.276",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.276",
+        "summary": "Production refresh from the synchronized sdkwork-space recursive dependency snapshot. Adds the CloudRouter standalone cashier and runtime-entry changes, Agents category timestamp fix, and Documents API reference disambiguation while retaining the checksum-safe database upgrade path and four-domain production edge.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: synchronize all sdkwork-space top-level submodules and recursive submodule pointers to their audited upstream snapshots",
+          "feat(cloudrouter): add the standalone cashier flow and split runtime entry points; fix membership audience pagination, Tailwind source resolution, i18n re-rendering, and bundle budgets",
+          "fix(agents): cast intelligence category timestamps to timestamptz and include the current apps snapshot",
+          "fix(documents): disambiguate API reference endpoint and category identifiers",
+          "release: build immutable 0.1.276 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate the exact image locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.275",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.275",
         "summary": "Combines the verified-login Knowledgebase personal-space fixes with the latest sdkwork-space dependency wave, checksum-safe production upgrade, and complete fresh-install database baselines across membership, knowledgebase, company, deployments, generations, IAM, and IM.",
         "content": "PENDING-VERIFICATION",
