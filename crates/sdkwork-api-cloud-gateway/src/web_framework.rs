@@ -18,14 +18,16 @@ pub fn web_framework_enabled() -> bool {
 }
 
 pub fn finalize_gateway_router(config: &GatewayRuntimeConfig, router: Router) -> Router {
-    attach_vendor_credential_bridge(config, with_server_request_identity(router))
+    // Request identity supplies a raw fallback WebRequestContext. It cannot prove
+    // a credential or a session and must not short-circuit the dual-token gate.
+    attach_vendor_credential_bridge(config, router)
 }
 
 pub async fn finalize_gateway_router_async(
     config: &GatewayRuntimeConfig,
     router: Router,
 ) -> Router {
-    attach_vendor_credential_bridge(config, with_server_request_identity(router))
+    attach_vendor_credential_bridge(config, router)
 }
 
 /// Presents a vendor-compatible surface's published bearer credential as the

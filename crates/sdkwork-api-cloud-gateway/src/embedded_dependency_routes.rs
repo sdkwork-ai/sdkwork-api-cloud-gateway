@@ -44,6 +44,14 @@ pub struct EmbeddedDependencyRuntime {
 }
 
 impl EmbeddedDependencyRuntime {
+    pub(crate) fn retain_deploy_app_tasks(
+        &mut self,
+        expire: tokio::task::JoinHandle<()>,
+        listener: tokio::task::JoinHandle<()>,
+    ) {
+        self.background_tasks.push(expire);
+        self.background_tasks.push(listener);
+    }
     #[cfg(feature = "foundation-image")]
     fn retain_background_task(&mut self, task: Option<tokio::task::JoinHandle<()>>) {
         if let Some(task) = task {

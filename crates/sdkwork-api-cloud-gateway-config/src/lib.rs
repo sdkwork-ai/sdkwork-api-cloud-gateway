@@ -13,6 +13,8 @@ use sdkwork_web_core::registered_subdomain_hosts::{
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+mod deploy_app;
+pub use deploy_app::{GatewayDeployAppConfig, DEPLOY_APP_REFRESH_SECONDS};
 
 pub const DEFAULT_GATEWAY_SERVICE_NAME: &str = "sdkwork-api-cloud-gateway";
 pub const DEFAULT_GATEWAY_BIND: &str = "127.0.0.1:3900";
@@ -128,6 +130,8 @@ pub enum GatewayConfigError {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GatewayRuntimeConfig {
+    #[serde(default)]
+    pub deploy_app: GatewayDeployAppConfig,
     #[serde(default)]
     pub service: GatewayServiceConfig,
     #[serde(default)]
@@ -1169,6 +1173,7 @@ impl GatewayRuntimeConfig {
     }
 
     pub fn validate(&self) -> Result<(), GatewayConfigError> {
+        self.deploy_app.validate().map_err(|reason| invalid_value("deployApp", reason))?;
         validate_sample_rate(
             "observability.accessLogSampleRateBasisPoints",
             self.observability.access_log_sample_rate_basis_points,
