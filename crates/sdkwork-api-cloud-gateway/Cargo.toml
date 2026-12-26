@@ -122,7 +122,7 @@ foundation-portal = ["dep:sdkwork-api-portal-assembly"]
 foundation-shop = [
     "dep:sdkwork-api-shop-assembly",
 ]
-foundation-deployments = ["dep:sdkwork-api-deployments-assembly"]
+foundation-deployments = ["dep:sdkwork-api-deployments-assembly", "dep:sdkwork-intelligence-deploy-repository-sqlx"]
 foundation-dezhou = ["dep:sdkwork-api-dezhou-assembly"]
 foundation-documents = ["dep:sdkwork-api-documents-assembly",
 ]
@@ -265,6 +265,10 @@ sdkwork-web-contract.workspace = true
 sdkwork-web-core.workspace = true
 sdkwork-web-axum.workspace = true
 sdkwork-web-bootstrap = { workspace = true, features = ["redis"] }
+# Gateway status cache owns only its Redis transport; core carries the cache policy.
+redis = { version = "1", default-features = false, features = ["tokio-comp", "script", "connection-manager"] }
+getrandom = "0.2"
+sdkwork-intelligence-deploy-repository-sqlx = { path = "../../../sdkwork-deployments/crates/sdkwork-intelligence-deploy-repository-sqlx", optional = true }
 sdkwork-utils-rust = { workspace = true, features = ["redis"] }
 sdkwork-discovery-client.workspace = true
 # `macros` supplies the `sqlx::FromRow` derive used by `cors_dynamic.rs`. It was

@@ -348,7 +348,7 @@ async fn build_embedded_router(
         &config, &pool, false, false,
     )
     .await?;
-    let dependency_bootstrap =
+    let mut dependency_bootstrap =
         crate::embedded_dependency_routes::bootstrap_embedded_dependency_contributions(
             &config, &pool,
         )
@@ -380,15 +380,14 @@ async fn build_embedded_router(
             "cloud gateway ignored duplicate module registration"
         );
     }
-    let composed = module_registry
+    let mut composed = module_registry
         .try_compose("SDKWork Platform API")
         .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
     let framework_manifest = composed.route_manifest.clone();
     let audiences = gateway_iam_allowed_audiences()?;
     warn_missing_gateway_iam_audiences(&pool, &audiences).await;
     let audience_refs = audiences.iter().map(String::as_str).collect::<Vec<_>>();
-    #[allow(unused_mut)]
-    let mut iam_resolver =
+    let iam_resolver =
         sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_database_pool_for_audiences(
             pool.clone(),
             audience_refs.as_slice(),
@@ -400,12 +399,21 @@ async fn build_embedded_router(
     // into `iam_gateway_api_key` (HMAC-SHA256, peppered), which the platform
     // resolver does not know about; the wrapper adds that channel and delegates
     // every other credential channel unchanged (APPLICATION_GATEWAY_SPEC §2.3).
-    let mut admission = None;
+    #[cfg(not(feature = "foundation-deployments"))]
+    if config.deploy_app.enabled {
+        return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() });
+    }
+    if config.deploy_app.enabled && config.deploy_app.required_claims.iter().any(|c| !matches!(c.as_str(), "token_type" | "token_version" | "exp" | "iss" | "aud")) {
+        return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp.requiredClaims must be a subset of the deploy-token structural claims".into() });
+    }
+    let mut admission: Option<Arc<dyn sdkwork_web_core::DeployAppPolicy>> = None;
+    let mut admission_tasks: Option<(tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>)> = None;
+    #[cfg(feature = "foundation-deployments")]
     if config.deploy_app.enabled {
         config.deploy_app.validate().map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
-        let policy = deploy_app_cache(&config, &pool, &framework_manifest)?;
-        iam_resolver = sd_validate_application_credentials(iam_resolver, config.deploy_app.trusted_issuers.clone());
+        let (policy, expire, listener) = deploy_app_cache(&config, &pool, &framework_manifest).await?;
         admission = Some(policy);
+        admission_tasks = Some((expire, listener));
     }
     let resolver = crate::vendor_open_api_auth::wrap_gateway_api_key_resolver(
         &config,
@@ -448,6 +456,11 @@ async fn build_embedded_router(
             open_api_prefixes,
             external_protocol_prefixes,
         );
+    let mut framework = if config.deploy_app.enabled {
+        framework.deploy_credential_validator(
+            sdkwork_iam_web_adapter::IamDeployPairValidator::new(config.deploy_app.trusted_issuers.clone()),
+        )
+    } else { framework };
     // The platform Web Framework rate-limits every request before the route
     // runs, one bucket per `tenant|credential|anonymous` + path key, and its
     // production posture fixes 120 requests / 60 s. That stage is not visible
@@ -458,16 +471,6 @@ async fn build_embedded_router(
     framework = framework.rate_limit_resolver(std::sync::Arc::new(
         crate::web_rate_limit::GatewayRateLimitPolicyResolver::from_config(&config.traffic),
     ));
-    if config.deploy_app.enabled {
-        let policy = admission.clone().ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition {
-            message: "deploy admission was not initialized".to_owned(),
-        })?;
-        framework = framework.operation_admission(
-            std::sync::Arc::clone(&policy),
-            config.deploy_app.trusted_issuers.clone(),
-        );
-        admission = Some(policy);
-    }
     if is_production_like_environment(&config) {
         let postgres_pool = pool.as_postgres().cloned().ok_or_else(|| {
             GatewayRuntimeError::ApiAssemblyComposition {
@@ -572,7 +575,7 @@ async fn build_embedded_router(
             message,
         })?;
     #[cfg(feature = "foundation-deployments")]
-    let mut hosted = composed.with_anonymous_routes(framework, public);
+    let hosted = composed.with_anonymous_routes(framework, public);
     #[cfg(not(feature = "foundation-deployments"))]
     let hosted = composed.with_framework_builder(framework);
 
@@ -591,44 +594,32 @@ async fn build_embedded_router(
     // bridge presents the published header canonically for those prefixes only.
     let router = crate::web_framework::attach_vendor_credential_bridge(&bridge_config, router);
     let router = router.merge(hosted.anonymous_router);
-    if let Some(cache) = admission {
-        let (expire, listener) = cache.start_background();
+    if let Some((expire, listener)) = admission_tasks {
         dependency_bootstrap.runtime.retain_deploy_app_tasks(expire, listener);
     }
     Ok((router, dependency_bootstrap.runtime))
 }
 
-fn deploy_app_cache(
+async fn deploy_app_cache(
     config: &GatewayRuntimeConfig,
     pool: &DatabasePool,
-    manifest: &sdkwork_web_core::HttpRouteManifest,
-) -> Result<Arc<crate::deploy_app_admission::PolicyCache>, GatewayRuntimeError> {
+    current: &sdkwork_web_core::HttpRouteManifest,
+) -> Result<(Arc<dyn sdkwork_web_core::DeployAppPolicy>, tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>), GatewayRuntimeError> {
+    #[cfg(not(feature = "foundation-deployments"))]
+    return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() });
+    #[cfg(feature = "foundation-deployments")]
+    {
     let pool = pool.as_postgres().cloned().ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition {
         message: "deployApp requires the process-shared PostgreSQL pool".to_owned(),
     })?;
-    let source = Arc::new(crate::deploy_app_admission::PostgresDeployAppSource::new(pool));
-    let cache = crate::deploy_app_admission::PolicyCache::new(
-        source,
-        config.deploy_app.refresh_interval_seconds,
-        config.deploy_app.cache_capacity,
-    );
-    cache.with_routes(manifest.clone());
-    Ok(cache)
-}
-
-type ApplicationAdmissionResolver = sdkwork_web_core::ValidatingDeployResolver<
-    sdkwork_iam_web_adapter::IamWebRequestContextResolver,
-    crate::deploy_app_admission::IamDeployCredentialValidator,
->;
-
-fn sd_validate_application_credentials(
-    iam: sdkwork_iam_web_adapter::IamWebRequestContextResolver,
-    issuers: Vec<String>,
-) -> ApplicationAdmissionResolver {
-    sdkwork_web_core::ValidatingDeployResolver::new(
-        iam,
-        crate::deploy_app_admission::IamDeployCredentialValidator::new(issuers),
-    )
+    let source = sdkwork_intelligence_deploy_repository_sqlx::DeployRepository::new_lookup(pool);
+    let cache = crate::deploy_app_admission::build_admission(
+        source, &config.service.environment, current,
+        config.deploy_app.refresh_interval_seconds, config.deploy_app.cache_capacity,
+    ).await.map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+    let (expire, listener) = cache.start_background();
+    Ok((cache as Arc<dyn sdkwork_web_core::DeployAppPolicy>, expire, listener))
+    }
 }
 
 fn is_production_like_environment(config: &GatewayRuntimeConfig) -> bool {

@@ -243,6 +243,7 @@ mod tests {
 
     fn principal(tenant_id: &str, organization_scope: &str, user_id: &str) -> WebRequestPrincipal {
         WebRequestPrincipal {
+            verification: None,
             tenancy: WebTenancyContext {
                 tenant_id: tenant_id.to_owned(),
                 organization_id: Some(organization_scope.to_owned()),

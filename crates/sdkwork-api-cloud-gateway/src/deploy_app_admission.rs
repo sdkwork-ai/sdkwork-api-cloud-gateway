@@ -8,106 +8,116 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const LOAD_SQL: &str = "SELECT CAST(a.id AS TEXT), CAST(a.tenant_id AS TEXT), a.app_status \
-    FROM deploy_app a WHERE CAST(a.id AS TEXT) = $1 AND CAST(a.tenant_id AS TEXT) = $2 \
-      AND a.deleted_at IS NULL";
 const CHANNEL: &str = "sdkwork_deploy_app_changed";
 pub const RUNTIME_MIGRATION: &str = "/backend/v3/api/apps";
+pub use crate::deploy_app_refresh::{RedisRefreshBackend, RefreshBackend};
+
+/// Assemble the host-selected cache transport independently of authentication.
+pub async fn build_admission<S: DeployAppSource + 'static>(
+    source: S,
+    environment: &str,
+    routes: &sdkwork_web_core::HttpRouteManifest,
+    refresh_seconds: u64,
+    capacity: usize,
+) -> Result<Arc<PolicyCache>, String> {
+    if !(1..=86400).contains(&refresh_seconds) || capacity == 0 {
+        return Err("invalid deploy status cache configuration".into());
+    }
+    let base = PolicyCache::new(Arc::new(source), refresh_seconds, capacity);
+    if std::env::var("SDKWORK_API_CLOUD_GATEWAY_WEB_REDIS_URL").ok().is_some_and(|url| !url.trim().is_empty()) {
+        let cache = base.with_redis(environment).await?;
+        cache.with_routes(routes.clone());
+        Ok(cache)
+    } else {
+        base.with_routes(routes.clone());
+        Ok(base)
+    }
+}
+
+/// A versioned owner snapshot. Only the owner may change its revision; see
+/// Deploy's transaction-local notification adapter for published mutations.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdmissionSnapshot {
+    pub application: Option<DeployApplication>,
+    pub revision: i64,
+    pub uuid: Option<String>,
+}
+
+#[async_trait]
+impl<T: DeployAppSource + ?Sized> DeployAppSource for Arc<T> {
+    async fn snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> { (**self).snapshot(tenant, app).await }
+    async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> { (**self).load(tenant, app).await }
+    async fn listen(&self, invalidator: Invalidator) -> Result<(), String> { (**self).listen(invalidator).await }
+}
+
 
 #[async_trait]
 pub trait DeployAppSource: Send + Sync {
+    async fn snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> {
+        let application = self.load(tenant, app).await?;
+        Ok(AdmissionSnapshot { application, revision: 0, uuid: None })
+    }
     async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String>;
+    async fn shared_store(&self, ttl: Duration) -> Result<Option<Arc<dyn RefreshBackend>>, String> {
+        let _ = ttl;
+        Ok(None)
+    }
     async fn listen(&self, invalidator: Invalidator) -> Result<(), String> {
         let _ = invalidator;
         std::future::pending().await
     }
 }
 
-pub struct IamDeployCredentialValidator {
-    issuers: Vec<String>,
-}
-
-impl IamDeployCredentialValidator {
-    pub fn new(issuers: Vec<String>) -> Self { Self { issuers } }
-}
-
+#[cfg(feature = "foundation-deployments")]
 #[async_trait]
-impl sdkwork_web_core::DeployAppCredentialValidator for IamDeployCredentialValidator {
-    async fn validate(
-        &self,
-        tenant: &str,
-        app: &str,
-        session: &str,
-        raw_auth: &str,
-        raw_access: &str,
-    ) -> Result<(), sdkwork_web_core::WebFrameworkError> {
-        let mut credential = sdkwork_iam_web_adapter::validated_deploy_credential(raw_auth, raw_access)
-            .map_err(sdkwork_web_core::WebFrameworkError::invalid_credentials)?;
-        if credential.tenant_id != tenant || credential.app_id != app || credential.session_id != session
-            || credential.auth_audience != app || credential.access_audience != app
-            || credential.auth_app_id != app || credential.access_app_id != app
-            || credential.issuer != "sdkwork-iam-local"
-            || !self.issuers.iter().any(|issuer| issuer == &credential.issuer)
-            || credential.token_version != 1
-        {
-            return Err(sdkwork_web_core::WebFrameworkError::invalid_credentials("Dual-token deploy binding or issuer does not match"));
-        }
-        Ok(())
-        // The admission gate reads its cache only after this validator has run.
-    }
-}
-
-#[async_trait]
-impl DeployAppSource for PgPool {
+impl DeployAppSource for sdkwork_intelligence_deploy_repository_sqlx::DeployRepository {
     async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> {
-        sqlx::query_as::<_, (String, String, String)>(LOAD_SQL)
-            .bind(app).bind(tenant)
-            .fetch_optional(self).await
-            .map(|row| row.map(|(id, tenant_id, app_status)| DeployApplication { id, tenant_id, app_status }))
-            .map_err(|error| error.to_string())
+        Ok(self.snapshot(tenant, app).await?.application)
     }
+    async fn snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> {
+        use sdkwork_deploy_core::GatewayAdmissionSource;
+        let snapshot = self.admission_snapshot(tenant, app).await?;
+        Ok(match snapshot {
+            Some(row) => AdmissionSnapshot {
+                application: Some(DeployApplication { id: row.app_id, tenant_id: row.tenant_id, app_status: row.status }),
+                revision: row.version, uuid: Some(row.uuid),
+            },
+            None => AdmissionSnapshot { application: None, revision: 0, uuid: None },
+        })
+    }
+}
 
-    async fn listen(&self, invalidator: Invalidator) -> Result<(), String> {
-        let mut listener = sqlx::postgres::PgListener::connect_with(self).await.map_err(|e| e.to_string())?;
+/// Subscribe to owner transactions. A reconnection drops copies before reading.
+pub async fn listen_for_broker_changes(
+    pool: &PgPool,
+    invalidator: Invalidator,
+) -> Result<(), String> {
+        let mut listener = sqlx::postgres::PgListener::connect_with(pool).await.map_err(|e| e.to_string())?;
         listener.listen(CHANNEL).await.map_err(|e| e.to_string())?;
         // A missed notification is covered by the bounded entry lifetime.
         // On reconnect, all entries are invalidated unconditionally.
-        let cache = &invalidator.cache;
-        let mut state = cache.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.entries.clear();
-        state.generation = state.generation.wrapping_add(1);
-        drop(state);
+        invalidator.clear();
+        if let Err(error) = invalidator.shared_clear().await {
+            tracing::warn!(%error, "shared deploy copies could not be cleared on listener reconnect; retrying the connection");
+            return Err(error);
+        }
         loop {
             let notification = listener.recv().await.map_err(|e| e.to_string())?;
-            let changed: Change = serde_json::from_str(notification.payload()).map_err(|_| "malformed deploy application change notification".to_owned())?;
+            let changed = serde_json::from_str::<Change>(notification.payload())
+                .map_err(|_| "malformed deploy application change notification".to_owned())?;
             if changed.deploy_application_id > 0 && changed.tenant_id > 0 && changed.version > 0 {
-                // Revalidate immediately; Deploy may publish the change before its transaction commits.
-                // SELECT does not block on the uncommitted row in the caller's connection.
-                tokio::time::sleep(Duration::from_millis(50)).await;
-                invalidator.invalidate(&changed.tenant_id.to_string(), &changed.deploy_application_id.to_string());
+                let tenant = changed.tenant_id.to_string();
+                let id = changed.deploy_application_id.to_string();
+                // The database row is authoritative, not this payload. In-flight
+                // refreshes start again, while this replica converges immediately.
+                let _ = (&changed.uuid, changed.version);
+                if let Err(error) = invalidator.cache.invalidate_shared(&tenant, &id).await {
+                    invalidator.invalidate(&tenant, &id);
+                    tracing::warn!(%error, "shared deploy invalidation failed; local copy dropped");
+                }
             }
         }
-    }
-}
-
-/// Shared PostgreSQL source adapters are independent of the gateway's cache.
-/// Consumers can replace the cache or this transport without replacing the policy.
-pub struct PostgresDeployAppSource {
-    pool: PgPool,
-}
-
-impl PostgresDeployAppSource {
-    pub fn new(pool: PgPool) -> Self { Self { pool } }
-}
-
-#[async_trait]
-impl DeployAppSource for PostgresDeployAppSource {
-    async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> {
-        self.pool.load(tenant, app).await
-    }
-    async fn listen(&self, invalidator: Invalidator) -> Result<(), String> {
-        self.pool.listen(invalidator).await
-    }
 }
 
 #[derive(serde::Deserialize)]
@@ -128,7 +138,29 @@ pub struct Invalidator {
 
 impl Invalidator {
     pub fn invalidate(&self, tenant: &str, app: &str) {
-        self.cache.state.lock().unwrap_or_else(|e| e.into_inner()).entries.remove(&(tenant.to_owned(), app.to_owned()));
+        let mut state = self.cache.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.entries.remove(&(tenant.to_owned(), app.to_owned()));
+        state.generation = state.generation.wrapping_add(1);
+    }
+    pub fn clear(&self) {
+        let mut state = self.cache.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.entries.clear();
+        state.generation = state.generation.wrapping_add(1);
+    }
+    async fn shared_clear(&self) -> Result<(), String> {
+        if self.cache.backend.is_none() { return Ok(()); }
+        Err("a transactional application invalidation cannot clear all shared keys; per-application epoch fencing is required before reconnect".into())
+    }
+    pub async fn repopulate(&self, tenant: &str, app: &str) {
+        self.invalidate(tenant, app);
+        let generation = self.cache.state.lock().unwrap_or_else(|e| e.into_inner()).generation;
+                    match self.cache.owner_snapshot(tenant, app).await {
+            Ok(snapshot) => {
+                let value = self.cache.validate_snapshot(tenant, app, &snapshot);
+                if let Ok(value) = value { self.cache.commit((tenant.to_owned(), app.to_owned()), value, generation); }
+            }
+            Err(error) => tracing::warn!(%tenant, %app, %error, "deploy app status invalidation reload failed"),
+        }
     }
 }
 
@@ -139,8 +171,8 @@ pub struct PolicyCache {
     ttl: Duration,
     capacity: usize,
     timeout: Duration,
-    notify: Option<tokio::sync::Notify>,
-    routes: std::sync::RwLock<Option<sdkwork_web_core::HttpRouteManifest>>,
+    backend: Option<Arc<dyn RefreshBackend>>,
+    routes: Arc<std::sync::RwLock<Option<sdkwork_web_core::HttpRouteManifest>>>,
 }
 
 struct CacheState {
@@ -149,11 +181,11 @@ struct CacheState {
 }
 #[derive(Clone)]
 struct Entry {
-    result: Result<Option<DeployApplication>, String>,
+    application: Option<DeployApplication>,
     expires_at: Instant,
 }
 enum Lookup {
-    Hit(Result<Option<DeployApplication>, String>),
+    Hit(Option<DeployApplication>),
     Miss(u64),
 }
 
@@ -165,13 +197,101 @@ impl PolicyCache {
             ttl: Duration::from_secs(ttl_seconds),
             capacity,
             timeout: Duration::from_secs(2),
-            notify: None,
-            routes: std::sync::RwLock::new(None),
+            backend: None,
+            routes: Arc::new(std::sync::RwLock::new(None)),
         })
     }
 
     pub fn invalidator(&self) -> Invalidator {
-        Invalidator { cache: Arc::new(self.clone()) }
+        Invalidator { cache: Arc::new(Self { source: Arc::clone(&self.source), state: Arc::clone(&self.state), ttl: self.ttl, capacity: self.capacity, timeout: self.timeout, backend: self.backend.clone(), routes: Arc::clone(&self.routes) }) }
+    }
+
+    pub async fn with_redis(self: &Arc<Self>, environment: &str) -> Result<Arc<Self>, String> {
+        let url = std::env::var("SDKWORK_API_CLOUD_GATEWAY_WEB_REDIS_URL")
+            .map_err(|_| "deploy status Redis requires SDKWORK_API_CLOUD_GATEWAY_WEB_REDIS_URL".to_owned())?;
+        self.clone_with_redis(environment, url.trim()).await
+    }
+    pub async fn clone_with_redis(self: &Arc<Self>, environment: &str, url: &str) -> Result<Arc<Self>, String> {
+        if url.trim().is_empty() { return Err("deploy status Redis URL must not be empty".into()); }
+        let backend = RedisRefreshBackend::connect(url.trim(), environment).await?;
+        let mut result = Self { backend: Some(Arc::new(backend)), ..self.clone_for_shared() };
+        result.initialise_fresh();
+        Ok(Arc::new(result))
+    }
+    fn initialise_fresh(&mut self) {
+        self.state = Arc::new(Mutex::new(CacheState { entries: HashMap::new(), generation: 0 }));
+    }
+    fn clone_for_shared(self: &Arc<Self>) -> Self {
+        Self { source: Arc::clone(&self.source), state: Arc::clone(&self.state), ttl: self.ttl,
+            capacity: self.capacity,
+            backend: self.backend.clone(),
+            timeout: self.timeout, routes: Arc::clone(&self.routes) }
+    }
+
+    async fn load(&self, key: (String, String), generation: u64) -> Result<Option<DeployApplication>, String> {
+        let (tenant, app) = (&key.0, &key.1);
+        if let Some(backend) = &self.backend {
+            match backend.read(tenant, app, self.ttl.as_millis() as u64).await {
+                Ok(Some(snapshot)) if snapshot.revision > 0 && snapshot.uuid.is_some() => {
+                    if let Some(value) = self.validate_snapshot(tenant, app, &snapshot)? {
+                        self.commit(key, Some(value.clone()), generation);
+                        return Ok(Some(value));
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => tracing::warn!(%tenant, %app, "deploy status shared cache unavailable; reloading owner"),
+            }
+        }
+        let snapshot = self.owner_snapshot(tenant, app).await?;
+        let Some(value) = self.validate_snapshot(tenant, app, &snapshot)? else {
+            self.commit(key, None, generation);
+            return Ok(None);
+        };
+        if snapshot.revision > 0 {
+            if let Some(backend) = &self.backend {
+                match backend.acquire_lease(tenant, app, self.timeout.as_millis() as u64).await {
+                    Ok(Some(owner)) => {
+                        let published = backend.publish(
+                            crate::deploy_app_refresh::LeaseKey { tenant, app, owner: &owner },
+                            &snapshot, self.ttl.as_millis() as u64,
+                        ).await;
+                        if published != Ok(true) {
+                            tracing::warn!(%tenant, %app, "deploy status was not published to shared cache");
+                        }
+                    }
+                    Ok(None) => tracing::debug!(%tenant, %app, "deploy status refresh already owned by another gateway"),
+                    Err(error) => tracing::warn!(%tenant, %app, %error, "deploy status lease unavailable"),
+                }
+            }
+        }
+        self.commit(key, Some(value.clone()), generation);
+        Ok(Some(value))
+    }
+    fn validate_snapshot(&self, tenant: &str, app: &str, snapshot: &AdmissionSnapshot) -> Result<Option<DeployApplication>, String> {
+        let Some(loaded) = &snapshot.application else { return Ok(None); };
+        if snapshot.revision < 0 || loaded.id != app || loaded.tenant_id != tenant
+            || snapshot.uuid.as_deref().is_none_or(|uuid| uuid.is_empty())
+            || !matches!(loaded.app_status.as_str(), "ACTIVE" | "DRAFT" | "PAUSED" | "ARCHIVED")
+        { return Err("invalid deploy status owner snapshot".into()); }
+        Ok(Some(loaded.clone()))
+    }
+    async fn owner_snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> {
+        let future = self.source.snapshot(tenant, app);
+        tokio::time::timeout(self.timeout, future).await
+            .map_err(|_| "deploy application lookup timed out".to_owned())?
+    }
+    pub async fn invalidate_shared(&self, tenant: &str, app: &str) -> Result<(), String> {
+        {
+            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            state.entries.remove(&(tenant.to_owned(), app.to_owned()));
+            state.generation = state.generation.wrapping_add(1);
+        }
+        if let Some(backend) = &self.backend {
+            let future = backend.invalidate(tenant, app);
+            tokio::time::timeout(self.timeout, future).await
+                .map_err(|_| "deploy shared invalidation timed out".to_owned())??;
+        }
+        Ok(())
     }
 
     /// A test clock may scale the refresh period without changing production's
@@ -203,32 +323,29 @@ impl PolicyCache {
     fn lookup(&self, key: &(String, String)) -> Lookup {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = state.entries.get(key).filter(|entry| entry.expires_at > Instant::now()) {
-            return Lookup::Hit(entry.result.clone());
+            return Lookup::Hit(entry.application.clone());
         }
         state.entries.remove(key);
         state.generation = state.generation.wrapping_add(1);
         Lookup::Miss(state.generation)
     }
 
-    fn commit(&self, key: (String, String), result: Result<Option<DeployApplication>, String>, generation: u64) {
+    fn commit(&self, key: (String, String), application: Option<DeployApplication>, generation: u64) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.generation != generation { return; }
         state.entries.retain(|_, item| item.expires_at > Instant::now());
         if state.entries.len() >= self.capacity {
-            if let Some(oldest) = state.entries.iter().min_by_key(|(_, item)| item.expires_at.as_nanos()).map(|(key, _)| key.clone()) {
+            if let Some(oldest) = state.entries.iter().min_by_key(|(_, item)| item.expires_at).map(|(key, _)| key.clone()) {
                 state.entries.remove(&oldest);
             }
         }
-        state.entries.insert(key, Entry { result, expires_at: Instant::now() + self.ttl });
+        state.entries.insert(key, Entry { application, expires_at: Instant::now() + self.ttl });
     }
 
     pub async fn refresh(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> {
         let key = (tenant.to_owned(), app.to_owned());
         let generation = self.state.lock().unwrap_or_else(|e| e.into_inner()).generation;
-        let result = tokio::time::timeout(self.timeout, self.source.load(tenant, app)).await
-            .map_err(|_| "deploy application lookup timed out".to_owned())?;
-        self.commit(key, result.clone(), generation);
-        result
+        self.load(key, generation).await
     }
 
     pub fn start_background(
@@ -263,34 +380,16 @@ impl DeployAppPolicy for PolicyCache {
     async fn check_request(
         &self,
         principal: &WebRequestPrincipal,
-        routes: Option<&sdkwork_web_core::HttpRouteManifest>,
+        _routes: Option<&sdkwork_web_core::HttpRouteManifest>,
     ) -> Result<DeployApplication, DeployAppError> {
-        let own_management = matches!(principal.tenant_id(), "100001" | "1")
-            && principal.organization_scope() == "0"
-            && principal.tenancy.login_scope == sdkwork_web_core::WebLoginScope::Tenant
-            && routes.is_some_and(|routes| routes.routes().iter().any(|route| route.path.starts_with(RUNTIME_MIGRATION)))
-            && self.routes.read().unwrap_or_else(|e| e.into_inner()).as_ref()
-                .is_some_and(|routes| routes.routes().iter().any(|route| route.path.starts_with(RUNTIME_MIGRATION)));
-        if own_management {
-            return Ok(DeployApplication {
-                id: principal.app_id().to_owned(),
-                tenant_id: principal.tenant_id().to_owned(),
-                app_status: "ACTIVE".to_owned(),
-            });
-        }
         self.check(principal.tenant_id(), principal.app_id()).await
     }
 
     async fn check(&self, tenant_id: &str, app_id: &str) -> Result<DeployApplication, DeployAppError> {
         let key = (tenant_id.to_owned(), app_id.to_owned());
         let result = match self.lookup(&key) {
-            Lookup::Hit(result) => result,
-            Lookup::Miss(generation) => {
-                let result = tokio::time::timeout(self.timeout, self.source.load(tenant_id, app_id)).await
-                    .map_err(|_| "deploy application lookup timed out".to_owned())?;
-                self.commit(key, result.clone(), generation);
-                result
-            }
+            Lookup::Hit(application) => return application.ok_or(DeployAppError::NotFound),
+            Lookup::Miss(generation) => self.load(key, generation).await,
         };
         match result {
             Ok(Some(app)) => Ok(app),

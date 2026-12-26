@@ -769,6 +769,7 @@ struct SdkworkComponentDependency {
 impl Default for GatewayRuntimeConfig {
     fn default() -> Self {
         Self {
+            deploy_app: GatewayDeployAppConfig::default(),
             service: GatewayServiceConfig::default(),
             server: GatewayServerConfig::default(),
             realtime: GatewayRealtimeConfig::default(),
