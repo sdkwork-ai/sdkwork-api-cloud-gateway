@@ -10,7 +10,7 @@
   },
   "release": {
     "artifactPrefix": "sdkwork-api-cloud-gateway",
-    "defaultVersion": "0.1.277",
+    "defaultVersion": "0.1.278",
     "changelog": {
       "source": "auto",
       "maxCommitSubjects": 50
@@ -570,7 +570,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-linux-x64-standalone-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-linux-x64-standalone-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-linux-x64-standalone-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-linux-x64-standalone-server.tar.gz"
     },
     {
       "id": "linux-x64-cloud-server-tar-gz",
@@ -591,7 +591,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-linux-x64-cloud-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-linux-x64-cloud-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-linux-x64-cloud-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-linux-x64-cloud-server.tar.gz"
     },
     {
       "id": "windows-x64-standalone-server-tar-gz",
@@ -612,7 +612,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-windows-x64-standalone-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-windows-x64-standalone-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-windows-x64-standalone-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-windows-x64-standalone-server.tar.gz"
     },
     {
       "id": "windows-x64-cloud-server-tar-gz",
@@ -633,7 +633,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-windows-x64-cloud-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-windows-x64-cloud-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-windows-x64-cloud-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-windows-x64-cloud-server.tar.gz"
     },
     {
       "id": "macos-arm64-standalone-server-tar-gz",
@@ -654,7 +654,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-macos-arm64-standalone-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-macos-arm64-standalone-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-macos-arm64-standalone-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-macos-arm64-standalone-server.tar.gz"
     },
     {
       "id": "macos-arm64-cloud-server-tar-gz",
@@ -675,7 +675,7 @@
         "dist/server/sdkwork-api-cloud-gateway-*-macos-arm64-cloud-server.tar.gz.cdx.json",
         "dist/server/sdkwork-api-cloud-gateway-*-macos-arm64-cloud-server.tar.gz.intoto.jsonl"
       ],
-      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.277-macos-arm64-cloud-server.tar.gz"
+      "artifactPath": "dist/server/sdkwork-api-cloud-gateway-0.1.278-macos-arm64-cloud-server.tar.gz"
     }
   ],
   "security": {

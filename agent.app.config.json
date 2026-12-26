@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.277",
+    "currentVersion": "0.1.278",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.277"
+      "BETA": "0.1.278"
     },
     "notes": [
       {
-        "version": "0.1.277",
+        "version": "0.1.278",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.278",
+        "summary": "Fixes expert data template imports failing with managementProfile.model is required: backend-authored template create bodies now omit the blank optional model field, and the enterprise-admin console omits blank optional management profile strings on agent and expert create/update requests.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(agents): omit blank managementProfile.model in expert data template apply create bodies and cover the generated request with validation tests",
+          "fix(enterprise-admin): omit blank optional management profile strings on agent and expert create/update requests"
+        ]
+      },
+      {
+        "version": "0.1.277",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.277",
         "summary": "Refreshes the immutable production bundle after synchronizing every sdkwork-space submodule, including the latest daxuedazi desktop development-script update and enterprise-admin page cleanup, while retaining the 0.1.276 CloudRouter cashier, Agents timestamp, and Documents API reference changes.",
         "content": "PENDING-VERIFICATION",
