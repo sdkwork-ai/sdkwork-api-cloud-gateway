@@ -2522,6 +2522,13 @@
       "routeGeneration": "dependency-surface-prefix-route"
     },
     {
+      "surface": "backend",
+      "prefix": "/backend/v3/api/plugin_templates",
+      "ownership": "dependency",
+      "dependencyServiceId": "sdkwork-plugins-backend-api",
+      "routeGeneration": "dependency-surface-prefix-route"
+    },
+    {
       "surface": "app",
       "prefix": "/app/v3/api/iam/auth",
       "ownership": "dependency",
@@ -4701,6 +4708,7 @@
       "sdkFamily": "sdkwork-plugins-backend-sdk",
       "apiPrefixes": [
         "/backend/v3/api/plugin_categories",
+        "/backend/v3/api/plugin_templates",
         "/backend/v3/api/plugins"
       ],
       "cargoFeature": "foundation-plugins",
