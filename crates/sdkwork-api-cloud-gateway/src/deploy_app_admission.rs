@@ -183,6 +183,7 @@ struct CacheState {
 struct Entry {
     application: Option<DeployApplication>,
     expires_at: Instant,
+    revision: u64,
 }
 enum Lookup {
     Hit(Option<DeployApplication>),
@@ -234,7 +235,7 @@ impl PolicyCache {
             match backend.read(tenant, app, self.ttl.as_millis() as u64).await {
                 Ok(Some(snapshot)) if snapshot.revision > 0 && snapshot.uuid.is_some() => {
                     if let Some(value) = self.validate_snapshot(tenant, app, &snapshot)? {
-                        self.commit(key, Some(value.clone()), generation);
+                        self.commit_at_revision(key, Some(value.clone()), generation, snapshot.revision as u64, self.ttl.as_millis() as u64);
                         return Ok(Some(value));
                     }
                 }
@@ -244,7 +245,6 @@ impl PolicyCache {
         }
         let snapshot = self.owner_snapshot(tenant, app).await?;
         let Some(value) = self.validate_snapshot(tenant, app, &snapshot)? else {
-            self.commit(key, None, generation);
             return Ok(None);
         };
         if snapshot.revision > 0 {
@@ -264,7 +264,7 @@ impl PolicyCache {
                 }
             }
         }
-        self.commit(key, Some(value.clone()), generation);
+        self.commit_at_revision(key, Some(value.clone()), generation, u64::from(snapshot.revision > 0), self.ttl.as_millis() as u64);
         Ok(Some(value))
     }
     fn validate_snapshot(&self, tenant: &str, app: &str, snapshot: &AdmissionSnapshot) -> Result<Option<DeployApplication>, String> {
@@ -326,20 +326,22 @@ impl PolicyCache {
             return Lookup::Hit(entry.application.clone());
         }
         state.entries.remove(key);
-        state.generation = state.generation.wrapping_add(1);
         Lookup::Miss(state.generation)
     }
 
-    fn commit(&self, key: (String, String), application: Option<DeployApplication>, generation: u64) {
+    fn commit_at_revision(&self, key: (String, String), application: Option<DeployApplication>, generation: u64, revision: u64, ttl_ms: u64) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if state.generation != generation { return; }
-        state.entries.retain(|_, item| item.expires_at > Instant::now());
-        if state.entries.len() >= self.capacity {
+        if state.generation != generation { return false; }
+        if state.entries.get(&key).is_some_and(|entry| entry.revision > revision) { return false; }
+        let now = Instant::now();
+        state.entries.retain(|_, item| item.expires_at > now);
+        if !state.entries.contains_key(&key) && state.entries.len() >= self.capacity {
             if let Some(oldest) = state.entries.iter().min_by_key(|(_, item)| item.expires_at).map(|(key, _)| key.clone()) {
                 state.entries.remove(&oldest);
             }
         }
-        state.entries.insert(key, Entry { application, expires_at: Instant::now() + self.ttl });
+        state.entries.insert(key, Entry { application, expires_at: now + Duration::from_millis(ttl_ms).min(self.ttl), revision });
+        true
     }
 
     pub async fn refresh(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> {
