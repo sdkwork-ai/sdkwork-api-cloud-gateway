@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.290",
+    "currentVersion": "0.1.291",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.290"
+      "BETA": "0.1.291"
     },
     "notes": [
       {
-        "version": "0.1.290",
+        "version": "0.1.291",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.291",
+        "summary": "Completes the fully synchronized production snapshot with the latest CloudRouter owner-scope and desktop SDK transport fixes plus BirdCoder2 .NET/CUA helper updates. Includes the idempotent News folded entity-schema reconciliation migration, immutable Drive and Membership migration metadata sidecars, and nested database-module validation so existing production databases upgrade safely.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(news): reconcile folded entity schema before reference indexes",
+          "fix(cloudrouter): carry owner-scope, SDK transport, and OEM build-context updates",
+          "fix(birdcoder2): carry latest Windows CUA helper and data-directory fixes",
+          "fix(release): validate nested module migrations and preserve immutable history",
+          "release: build one immutable 0.1.291 image and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.290",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.290",
         "summary": "Finishes the synchronized SDKWork workspace production release with a controlled schema reconciliation for News. Adds the idempotent 0000 folded entity-schema migration so production databases installed from an older baseline receive the five missing entity-linking tables before the new reference-index migration, while retaining latest gateway IAM policy, Drive and Membership immutable-migration sidecars, and nested database-module migration validation.",
         "content": "PENDING-VERIFICATION",
