@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.278",
+    "currentVersion": "0.1.281",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.278"
+      "BETA": "0.1.281"
     },
     "notes": [
       {
-        "version": "0.1.278",
+        "version": "0.1.281",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.281",
+        "summary": "Fixes production login and API credential-entry admission after deploy-app admission began requiring an auth_token on bootstrap-only routes. Admit public, credential-entry-bootstrap, and refresh-token profiles without a dual-token pair, enforce the deploy application lifecycle for bootstrap access tokens, and map legacy iamorg string organization ids in the CloudRouter open-api auth-token channel so ORGANIZATION and TENANT logins both resolve.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(web-core): admit public and bootstrap routes without dual-token auth",
+          "fix(cloudrouter): map legacy organization ids for open-api auth tokens",
+          "test(gateway): cover bootstrap credential-entry and public deploy admission"
+        ]
+      },
+      {
+        "version": "0.1.278",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.278",
         "summary": "Fixes expert data template imports failing with managementProfile.model is required: backend-authored template create bodies now omit the blank optional model field, and the enterprise-admin console omits blank optional management profile strings on agent and expert create/update requests.",
         "content": "PENDING-VERIFICATION",
