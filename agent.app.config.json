@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.288",
+    "currentVersion": "0.1.289",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.288"
+      "BETA": "0.1.289"
     },
     "notes": [
       {
-        "version": "0.1.288",
+        "version": "0.1.289",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.289",
+        "summary": "Fixes production dual-token API 401 rejections caused by nested CloudRouter route pipelines whose IAM resolvers lacked the production claim policy. Applies the gateway audience allow-list to embedded CloudRouter route resolvers and configures env-based IAM resolvers with the production SaaS claim policy.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): wire production claim policy for env and embedded route resolvers",
+          "fix(cloudrouter): apply production IAM claim policy to embedded route pipelines",
+          "fix(gateway): pass IAM audience allowlist into embedded cloudrouter assembly",
+          "release: build immutable 0.1.289 image and verify dual-token CloudRouter APIs in production"
+        ]
+      },
+      {
+        "version": "0.1.288",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.288",
         "summary": "Completes the production release on the fully synchronized SDKWork workspace. Corrects CloudRouter migration 0079 to execute concurrent index replacement outside a transaction, aligns Agents, Shop, and Catalog with the current organization-scoped contracts, and carries the latest CloudRouter runtime scope guards.",
         "content": "PENDING-VERIFICATION",
