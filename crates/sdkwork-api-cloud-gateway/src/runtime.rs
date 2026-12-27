@@ -348,9 +348,12 @@ async fn build_embedded_router(
         &config, &pool, false, false,
     )
     .await?;
+    let audiences = gateway_iam_allowed_audiences()?;
     let mut dependency_bootstrap =
-        crate::embedded_dependency_routes::bootstrap_embedded_dependency_contributions(
-            &config, &pool,
+        crate::embedded_dependency_routes::bootstrap_embedded_dependency_contributions_with_iam_audiences(
+            &config,
+            &pool,
+            &audiences,
         )
         .await?;
     let registry = exact_registry_for_modules(&config, &dependency_bootstrap.modules)?;
@@ -384,7 +387,6 @@ async fn build_embedded_router(
         .try_compose("SDKWork Platform API")
         .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
     let framework_manifest = composed.route_manifest.clone();
-    let audiences = gateway_iam_allowed_audiences()?;
     warn_missing_gateway_iam_audiences(&pool, &audiences).await;
     let audience_refs = audiences.iter().map(String::as_str).collect::<Vec<_>>();
     let iam_resolver = sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_database_pool_for_audiences_without_deploy_admission(

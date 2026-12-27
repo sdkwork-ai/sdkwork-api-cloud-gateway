@@ -119,6 +119,30 @@ pub async fn bootstrap_embedded_dependency_contributions(
     config: &GatewayRuntimeConfig,
     pool: &DatabasePool,
 ) -> Result<EmbeddedDependencyBootstrap, GatewayRuntimeError> {
+    let audiences = default_gateway_iam_allowed_audiences_from_env();
+    bootstrap_embedded_dependency_contributions_with_iam_audiences(config, pool, &audiences).await
+}
+
+fn default_gateway_iam_allowed_audiences_from_env() -> Vec<String> {
+    let raw = std::env::var("SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES")
+        .unwrap_or_else(|_| "sdkwork-api-cloud-gateway".to_owned());
+    let mut audiences = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    audiences.sort();
+    audiences.dedup();
+    audiences
+}
+
+pub async fn bootstrap_embedded_dependency_contributions_with_iam_audiences(
+    config: &GatewayRuntimeConfig,
+    pool: &DatabasePool,
+    iam_allowed_audiences: &[String],
+) -> Result<EmbeddedDependencyBootstrap, GatewayRuntimeError> {
+    let _ = iam_allowed_audiences;
     #[allow(unused_mut)]
     #[cfg(not(feature = "foundation-aiot-realtime"))]
     if config.aiot_realtime.enabled {
@@ -212,11 +236,13 @@ pub async fn bootstrap_embedded_dependency_contributions(
         // The module owns its OpenAPI enrichment now
         // (API_ASSEMBLY_SPEC §4.1.1): the gateway installs the dependency's
         // complete definition instead of restamping it per host.
-        let module = sdkwork_api_cloudrouter_assembly::web_module_with_context(
-            sdkwork_api_cloudrouter_assembly::ApiAssemblyContext::cloud_gateway(),
-        )
-        .await
-        .map_err(|message| workspace_build_error(config, "sdkwork-cloudrouter", message))?;
+        let module =
+            sdkwork_api_cloudrouter_assembly::web_module_with_context_and_iam_audiences(
+                sdkwork_api_cloudrouter_assembly::ApiAssemblyContext::cloud_gateway(),
+                Some(iam_allowed_audiences),
+            )
+            .await
+            .map_err(|message| workspace_build_error(config, "sdkwork-cloudrouter", message))?;
         // APPLICATION_GATEWAY_SPEC §2.3: a module composed into this process must
         // reach CloudRouter through an in-process dispatch adapter instead of an
         // HTTP base URL that would loop back into a listener. The contribution
