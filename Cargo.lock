@@ -14809,6 +14809,7 @@ dependencies = [
  "sdkwork-merchandise-repository-sqlx",
  "sdkwork-merchandise-service",
  "sdkwork-merchandise-web-support",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-bootstrap",
  "sdkwork-web-core",
