@@ -186,7 +186,6 @@ impl sdkwork_web_core::WebRequestContextResolver for TestResolver {
             .deployment_mode(sdkwork_web_core::WebDeploymentMode::Saas)
             .auth_level(sdkwork_web_core::WebAuthLevel::Password)
             .subject_type(sdkwork_web_core::WebSubjectType::User)
-            .verification_marker(Some(sdkwork_web_core::WebCredentialVerification::AppJwt))
             .build())
     }
 }
@@ -200,8 +199,15 @@ impl sdkwork_web_core::DeployVerificationCapability for TestProof {
         auth: &str,
         access: &str,
     ) -> Result<WebRequestPrincipal, WebFrameworkError> {
-        sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(&TestResolver, auth, access)
-            .await
+        let mut principal =
+            sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(
+                &TestResolver,
+                auth,
+                access,
+            )
+            .await?;
+        principal.verification = Some(sdkwork_web_core::WebCredentialVerification::AppJwt);
+        Ok(principal)
     }
 }
 #[async_trait]
