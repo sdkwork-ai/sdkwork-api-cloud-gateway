@@ -658,14 +658,10 @@ async fn deploy_app_cache(
     });
     #[cfg(feature = "foundation-deployments")]
     {
-        let pool = pool.as_postgres().cloned().ok_or_else(|| {
-            GatewayRuntimeError::ApiAssemblyComposition {
-                message: "deployApp requires the process-shared PostgreSQL pool".to_owned(),
-            }
-        })?;
-        let source = sdkwork_api_deployments_assembly::gateway_admission_source_with_pool(pool)
-            .await
-            .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+        let source =
+            sdkwork_api_deployments_assembly::gateway_admission_source_with_pool(pool.clone())
+                .await
+                .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
         let source = crate::deploy_app_admission::DeploymentAdmissionSource::new(source);
         let cache = crate::deploy_app_admission::build_admission(
             source,

@@ -8,9 +8,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-#[cfg(feature = "foundation-deployments")]
-use sdkwork_api_deployments_assembly::GatewayAdmissionSource as _;
-
 const CHANNEL: &str = "sdkwork_deploy_app_changed";
 pub const RUNTIME_MIGRATION: &str = "/backend/v3/api/apps";
 pub use crate::deploy_app_refresh::{RedisRefreshBackend, RefreshBackend};
