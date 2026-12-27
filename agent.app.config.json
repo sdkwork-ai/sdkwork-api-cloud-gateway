@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.289",
+    "currentVersion": "0.1.290",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.289"
+      "BETA": "0.1.290"
     },
     "notes": [
       {
-        "version": "0.1.289",
+        "version": "0.1.290",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.290",
+        "summary": "Finishes the synchronized SDKWork workspace production release with a controlled schema reconciliation for News. Adds the idempotent 0000 folded entity-schema migration so production databases installed from an older baseline receive the five missing entity-linking tables before the new reference-index migration, while retaining latest gateway IAM policy, Drive and Membership immutable-migration sidecars, and nested database-module migration validation.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(news): reconcile folded entity schema before reference indexes",
+          "fix(release): snapshot nested module migrations in database preflight",
+          "fix(drive,membership): preserve immutable migration bytes with metadata sidecars",
+          "deps: fast-forward all SDKWork repositories and align recursive gitlinks",
+          "release: build one immutable 0.1.290 image and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.289",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.289",
         "summary": "Refreshes the complete SDKWork workspace dependency snapshot while fixing production dual-token API 401 rejections caused by nested CloudRouter pipelines without the production IAM claim policy. Carries the latest gateway audience allow-list wiring, forward database migrations across the synchronized modules, immutable Drive and Membership migration metadata sidecars, and nested database-module migration coverage in release preflight.",
         "content": "PENDING-VERIFICATION",
