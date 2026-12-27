@@ -9349,6 +9349,7 @@ dependencies = [
  "sdkwork-database-sqlx",
  "sdkwork-discovery-client",
  "sdkwork-edu-data-service-host",
+ "sdkwork-iam-bootstrap",
  "sdkwork-iam-context-service",
  "sdkwork-iam-web-adapter",
  "sdkwork-med-data-service-host",
