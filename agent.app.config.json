@@ -198,13 +198,16 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.289",
-        "summary": "Fixes production dual-token API 401 rejections caused by nested CloudRouter route pipelines whose IAM resolvers lacked the production claim policy. Applies the gateway audience allow-list to embedded CloudRouter route resolvers and configures env-based IAM resolvers with the production SaaS claim policy.",
+        "summary": "Refreshes the complete SDKWork workspace dependency snapshot while fixing production dual-token API 401 rejections caused by nested CloudRouter pipelines without the production IAM claim policy. Carries the latest gateway audience allow-list wiring, forward database migrations across the synchronized modules, immutable Drive and Membership migration metadata sidecars, and nested database-module migration coverage in release preflight.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "fix(iam): wire production claim policy for env and embedded route resolvers",
           "fix(cloudrouter): apply production IAM claim policy to embedded route pipelines",
           "fix(gateway): pass IAM audience allowlist into embedded cloudrouter assembly",
-          "release: build immutable 0.1.289 image and verify dual-token CloudRouter APIs in production"
+          "fix(drive,membership): preserve immutable migration bytes with metadata sidecars",
+          "fix(release): include nested module migrations in database preflight",
+          "deps: fast-forward every SDKWork repository and align recursive gitlinks",
+          "release: build one immutable 0.1.289 image from fresh staging and verify it locally against sdkwork_ai_prod before production upgrade"
         ]
       },
       {

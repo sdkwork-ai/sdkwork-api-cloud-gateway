@@ -236,13 +236,12 @@ pub async fn bootstrap_embedded_dependency_contributions_with_iam_audiences(
         // The module owns its OpenAPI enrichment now
         // (API_ASSEMBLY_SPEC §4.1.1): the gateway installs the dependency's
         // complete definition instead of restamping it per host.
-        let module =
-            sdkwork_api_cloudrouter_assembly::web_module_with_context_and_iam_audiences(
-                sdkwork_api_cloudrouter_assembly::ApiAssemblyContext::cloud_gateway(),
-                Some(iam_allowed_audiences),
-            )
-            .await
-            .map_err(|message| workspace_build_error(config, "sdkwork-cloudrouter", message))?;
+        let module = sdkwork_api_cloudrouter_assembly::web_module_with_context_and_iam_audiences(
+            sdkwork_api_cloudrouter_assembly::ApiAssemblyContext::cloud_gateway(),
+            Some(iam_allowed_audiences),
+        )
+        .await
+        .map_err(|message| workspace_build_error(config, "sdkwork-cloudrouter", message))?;
         // APPLICATION_GATEWAY_SPEC §2.3: a module composed into this process must
         // reach CloudRouter through an in-process dispatch adapter instead of an
         // HTTP base URL that would loop back into a listener. The contribution
