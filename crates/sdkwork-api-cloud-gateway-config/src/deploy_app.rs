@@ -21,10 +21,6 @@ impl Default for GatewayDeployAppConfig {
             cache_capacity: 4096,
             trusted_issuers: vec!["sdkwork-iam-local".to_owned()],
             required_claims: vec![
-                "tenant_id".to_owned(),
-                "user_id".to_owned(),
-                "session_id".to_owned(),
-                "login_scope".to_owned(),
                 "token_type".to_owned(),
                 "token_version".to_owned(),
                 "exp".to_owned(),
@@ -74,5 +70,22 @@ impl GatewayDeployAppConfig {
             return Err("deployApp.requiredClaims contains an unsupported claim".to_owned());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GatewayDeployAppConfig;
+
+    #[test]
+    fn default_required_claims_are_deploy_token_structural_claims() {
+        let config = GatewayDeployAppConfig::default();
+        assert!(config.validate().is_ok());
+        assert!(config.required_claims.iter().all(|claim| {
+            matches!(
+                claim.as_str(),
+                "token_type" | "token_version" | "exp" | "iss" | "aud"
+            )
+        }));
     }
 }

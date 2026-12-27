@@ -404,6 +404,20 @@ async fn build_embedded_router(
             message: "deployApp requires the Deploy repository surface".into(),
         });
     }
+    if config.deploy_app.enabled
+        && config.deploy_app.required_claims.iter().any(|c| {
+            !matches!(
+                c.as_str(),
+                "token_type" | "token_version" | "exp" | "iss" | "aud"
+            )
+        })
+    {
+        return Err(GatewayRuntimeError::ApiAssemblyComposition {
+            message:
+                "deployApp.requiredClaims must be a subset of the deploy-token structural claims"
+                    .into(),
+        });
+    }
     #[allow(unused_mut)]
     let mut admission: Option<Arc<dyn sdkwork_web_core::DeployAppPolicy>> = None;
     #[allow(unused_mut)]

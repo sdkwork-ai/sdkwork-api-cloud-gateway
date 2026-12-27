@@ -207,6 +207,36 @@
         ]
       },
       {
+        "version": "0.1.280",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.280",
+        "summary": "Restores production startup and readiness after the latest sdkwork-space dependency wave. Aligns the default Deploy App required claims with the structural deploy-token contract, keeps Deploy App admission behind the owner assembly, repairs CloudRouter upstream override visibility, and freezes the complete BirdCoder OEM runtime matrix.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): use only deploy-token structural claims in the default deployApp.requiredClaims policy and cover the invariant with a unit test",
+          "fix(gateway): restore production startup composition while keeping Deploy App admission behind the Deployments owner assembly",
+          "fix(cloudrouter): restore CloudRouter upstream override resolution and materialize the complete BirdCoder runtime matrix",
+          "chore(deps): freeze the latest sdkwork-space CloudRouter, Deployments, IAM, Web Framework, Agents, Appstore, Models, and Specifications snapshots",
+          "release: build immutable 0.1.280 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate the exact image locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.279",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.279",
+        "summary": "Restores production gateway readiness after syncing the latest sdkwork-space wave. Routes the gateway Deploy App admission source through the Deployments owner assembly, repairs CloudRouter upstream override visibility, and carries the complete BirdCoder OEM runtime matrix into the immutable release snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): consume Deploy App admission through the Deployments owner assembly instead of a direct SQLx repository dependency",
+          "fix(cloudrouter): re-export upstream URL overrides through the application boundary and propagate them through readiness-capable CloudRouter changes",
+          "chore(oem): materialize the complete BirdCoder topology and client environment matrix and verify all 48 generated profile files",
+          "chore(release): freeze all recursively synchronized submodules, including the latest CloudRouter, IAM, Deployments, Web Framework, Agents, Appstore, Models, and Specifications updates",
+          "release: build immutable 0.1.279 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate the exact image locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
         "version": "0.1.278",
         "channel": "BETA",
         "current": false,
