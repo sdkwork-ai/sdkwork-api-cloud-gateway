@@ -5,9 +5,10 @@
 use crate::deploy_app_admission::{
     AdmissionSnapshot, DeployAppSource, PolicyCache, RefreshBackend as CacheRefreshBackend,
 };
+use crate::deploy_app_admission::cache_capacity;
 use async_trait::async_trait;
 use redis::Script;
-use std::{sync::Arc, time::Duration};
+use std::{sync::Arc, time::{Duration, Instant}};
 
 #[async_trait]
 pub trait RefreshBackend: Send + Sync {
@@ -38,7 +39,6 @@ pub trait RefreshBackend: Send + Sync {
     ) -> Result<bool, String>;
     async fn release(&self, key: LeaseKey<'_>) -> Result<(), String>;
     async fn invalidate(&self, tenant: &str, app: &str) -> Result<(), String>;
-
     /// Per-key invalidation stamp. Unlike the presence of a value, this stamp
     /// survives a refresh of a key with no application row (negative cache).
     async fn fence(&self, tenant: &str, app: &str) -> Result<u64, String>;
@@ -60,10 +60,8 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         }
         let row: Option<(String, String)> = self
             .command(
-                &self.scripts[0],
-                READ,
-                &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch")],
-                (max_ttl_ms,),
+                &self.scripts[0], READ,
+                &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch"), self.key("", "", "generation")], (max_ttl_ms,),
             )
             .await?;
         let Some((encoded, remaining)) = row else {
@@ -98,7 +96,11 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         let mut random = [0u8; 16];
         getrandom::getrandom(&mut random)
             .map_err(|_| "deploy lease identity unavailable".to_owned())?;
-        let owner = random.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let owner = random
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+            .to_ascii_uppercase();
         let lease_key = self.key(tenant, app, "lease");
         let acquired: i64 =
             self.command(&self.scripts[1], ACQUIRE, &[lease_key], (&owner, lease_ms)).await?;
@@ -121,17 +123,18 @@ impl CacheRefreshBackend for RedisRefreshBackend {
     ) -> Result<bool, String> {
         if !(1..=86_400_000).contains(&ttl_ms)
             || revision <= 0
+            || key.owner.is_empty()
+            || (key.epoch == 0 && snapshot.application.is_some())
             || snapshot.uuid.as_deref().is_none_or(str::is_empty)
             || self.policy.validate_snapshot(key.tenant, key.app, snapshot).is_err()
         {
             return Err("invalid deploy publication".into());
         }
         let mut snapshot = snapshot.clone();
-        snapshot.revision = revision;
+        snapshot.revision = if snapshot.application.is_none() { 0 } else { revision };
         let encoded = serde_json::to_string(&snapshot)
             .map_err(|_| "deploy cache record encoding failed".to_owned())?;
-        let published: i64 = self
-            .command(
+        let published: i64 = self.command(
                 &self.scripts[2],
                 PUBLISH,
                 &[
@@ -140,9 +143,8 @@ impl CacheRefreshBackend for RedisRefreshBackend {
                     self.key(key.tenant, key.app, "epoch"),
                     self.key("", "", "generation"),
                 ],
-                (key.owner, encoded, ttl_ms, key.epoch, &self.foreign_epoch),
-            )
-            .await?;
+                (key.owner, encoded, ttl_ms, key.epoch),
+            ).await?;
         Ok(published == 1)
     }
     async fn release(&self, key: LeaseKey<'_>) -> Result<(), String> {
@@ -173,17 +175,24 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         if tenant.is_empty() || app.is_empty() {
             return Err("incomplete deploy invalidation key".into());
         }
-        self.command(
+        let result: i64 = self
+            .command(
             &self.scripts[4],
             INVALIDATE,
             &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch")],
             &[""],
         )
-        .await
+            .await?;
+        result.try_into().map_err(|_| "invalid deploy epoch".into())
     }
     async fn clear(&self) -> Result<(), String> {
-        let _: i64 =
-            self.command(&self.scripts[5], CLEAR, &[self.key("", "", "generation")], &[""]).await?;
+        let cleared: i64 = self.command(
+            &self.scripts[5],
+            "local generation=redis.call('INCR',KEYS[1]); local keys=redis.call('KEYS',ARGV[1]); for _, key in ipairs(keys) do redis.call('DEL',key) end; return generation",
+            &[self.key("", "", "generation")],
+            (&format!("{}:*", self.prefix),),
+        ).await?;
+        let _ = cleared;
         Ok(())
     }
 }
@@ -197,7 +206,11 @@ pub struct LeaseKey<'a> {
 const READ: &str = r#"
 local v = redis.call('GET', KEYS[1])
 if not v then return nil end
-if redis.call('GET', KEYS[2]) ~= ARGV[2] then return nil end
+local epoch = redis.call('GET', KEYS[2])
+local generation = redis.call('GET', KEYS[3]) or '0'
+if not epoch then return nil end
+if #generation > 24 or not string.match(generation, '^[0-9]+$') then return nil end
+if not string.find(cjson.encode({epoch,generation}), '"'..generation..'"', 1, true) then return nil end
 local ttl = redis.call('PTTL', KEYS[1])
 if ttl <= 0 then return nil end
 if ttl > tonumber(ARGV[1]) then return redis.error_reply('deploy cache TTL exceeds configured maximum') end
@@ -208,15 +221,23 @@ if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then return 1 end
 return 0
 "#;
 const PUBLISH: &str = r#"
-if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[3]) ~= ARGV[4] then return 0 end
-if redis.call('GET', KEYS[4]) ~= ARGV[5] then return -1 end
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if redis.call('GET', KEYS[3]) ~= ARGV[4] then return 0 end
+if redis.call('PTTL', KEYS[1]) <= 0 then return 0 end
+local generation = redis.call('GET', KEYS[4]) or '0'
+if #generation > 24 or not string.match(generation, '^[0-9]+$') then return 0 end
+if not string.find(cjson.encode({ARGV[4],generation}), '"'..generation..'"', 1, true) then return 0 end
 local snapshot = cjson.decode(ARGV[2])
 local rev = type(snapshot.revision) == 'string' and tonumber(snapshot.revision) or snapshot.revision
-if type(rev) ~= 'number' or rev < 0 or rev ~= math.floor(rev) or rev == 0 and snapshot.application == cjson.null then return 0 end
-local stored = redis.call('SET', KEYS[2], ARGV[2], 'PX', ARGV[3], 'NX')
+if type(rev) ~= 'number' or rev < 0 or rev ~= math.floor(rev) then return 0 end
+local is_absent = snapshot.application == nil or snapshot.application == cjson.null
+if is_absent and (rev ~= 0 or type(snapshot.uuid) ~= 'string' or not string.match(snapshot.uuid, '^absent%-[1-9][0-9]*$')) then return 0 end
+local stored = redis.call('SET', KEYS[2], ARGV[2], 'NX', 'PX', ARGV[3])
 if not stored then
     local current = tonumber(cjson.decode(redis.call('GET', KEYS[2])).revision)
     if current == nil or current > rev then return 0 end
+    local current=tonumber(cjson.decode(redis.call('GET', KEYS[2])).revision)
+    if current == nil or not (is_absent and current == 0 or not is_absent and current <= rev) then return 0 end
     redis.call('SET', KEYS[2], ARGV[2], 'PX', ARGV[3])
 end
 redis.call('DEL', KEYS[1])
@@ -243,6 +264,13 @@ pub struct RedisRefreshBackend {
     policy: Arc<crate::deploy_app_admission::PolicyCache>,
 }
 impl RedisRefreshBackend {
+    async fn expire_records(&self, tenant: &str, app: &str, max_ttl: Duration) -> Result<(), String> {
+        let ttl = i64::try_from(max_ttl.as_millis()).unwrap_or(i64::MAX).clamp(1, 86_400_000);
+        let _: i64 = self.command(&self.scripts[0],
+            "local ttl=redis.call('PTTL',KEYS[1]); if ttl > tonumber(ARGV[1]) then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end; return ttl",
+            &[self.key(tenant, app, "value")], (ttl,)).await?;
+        Ok(())
+    }
     pub async fn connect(
         url: &str,
         environment: &str,
@@ -285,7 +313,7 @@ impl RedisRefreshBackend {
         let generation: Option<String> = tokio::time::timeout(
             Duration::from_secs(2),
             redis::cmd("GET")
-                .arg(format!("sdkwork:gateway:deploy-status:v1:{environment}:generation"))
+                .arg(format!("sdkwork:gateway:deploy-status:v1:{environment}:generation::"))
                 .query_async(&mut client),
         )
         .await
@@ -298,42 +326,46 @@ impl RedisRefreshBackend {
         {
             return Err("invalid deploy cache Redis generation".into());
         }
+        // Never overwrite an existing marker during connection initialization.
+        // Older versions wrote more than one namespace key; publishing fences
+        // the canonical marker before every shared write, so stale candidates
+        // are harmless and can still be reset explicitly with clear().
         Ok(Self {
             conn,
             prefix: Arc::from(format!("sdkwork:gateway:deploy-status:v1:{environment}")),
             scripts: [READ, ACQUIRE, PUBLISH, RELEASE, INVALIDATE, CLEAR].map(Script::new),
             policy,
-            foreign_epoch: foreign_epoch.clone(),
+            foreign_epoch,
         })
     }
     fn key(&self, tenant: &str, app: &str, kind: &str) -> String {
-        format!("{}:{kind}:{}:{}", self.prefix, tenant, app)
+        // Namespace generation has no tenant or application component.
+        if kind == "generation" {
+            return format!("{prefix}:generation::", prefix=self.prefix);
+        }
+        format!("{}:{kind}:{}:{}",self.prefix, tenant, app)
     }
     async fn release_key(&self, key: LeaseKey<'_>) -> Result<i64, String> {
         let lease = self.key(key.tenant, key.app, "lease");
         self.command(&self.scripts[3], RELEASE, &[lease], (key.owner,)).await
     }
-    pub(crate) async fn eval<T: redis::FromRedisValue>(
+    async fn eval<T: redis::FromRedisValue>(
         conn: &mut (impl redis::aio::ConnectionLike + Send),
         script: &str,
         keys: &[String],
         args: impl redis::ToRedisArgs,
     ) -> Result<T, String> {
-        // Submit one atomic, generation-checked evaluation. Never replay a
-        // timed-out write after another round trip that might have succeeded.
+        // One server-side evaluation; never retry an ambiguous write.
         let mut command = redis::Cmd::new();
         command.arg("EVAL").arg(script).arg(keys.len());
         for key in keys {
             command.arg(key);
         }
         args.write_redis_args(&mut command);
-        let reply = conn.req_packed_command(&command);
-        let value = tokio::time::timeout(Duration::from_secs(2), reply)
-            .await
-            .map_err(|_| "deploy status cache Redis command timed out".to_owned())?
-            .map_err(|_| "deploy status cache Redis command failed".to_owned())?;
-        let kind = match &value { redis::Value::Int(_) => "int", redis::Value::SimpleString(_) => "status", redis::Value::BulkString(_) => "bytes", redis::Value::Array(_) => "array", redis::Value::Nil => "null", _ => "other" };
-        redis::from_redis_value::<T>(value).map_err(|error| format!("deploy status cache Redis response failed {kind}: {error:?}"))
+        let raw = conn.req_packed_command(&command);
+        let value = tokio::time::timeout(Duration::from_secs(2), raw).await.map_err(|_| "deploy cache Redis timeout".to_owned())?.map_err(|_| "deploy cache Redis transport failed".to_owned())?;
+        redis::from_redis_value::<T>(value)
+            .map_err(|_| "deploy status cache Redis command failed".to_owned())
     }
     async fn command<T: redis::FromRedisValue>(
         &self,

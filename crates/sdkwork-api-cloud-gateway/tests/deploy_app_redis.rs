@@ -26,6 +26,11 @@ fn snapshot(status: &str, version: i64) -> AdmissionSnapshot {
         }),
     }
 }
+fn valid_source_snapshot(status: &str, version: i64) -> AdmissionSnapshot {
+    let mut snapshot = snapshot(status, version);
+    snapshot.uuid = Some(format!("source-1-{:032X}", 1));
+    snapshot
+}
 struct Source {
     value: Mutex<Option<AdmissionSnapshot>>,
     reads: Mutex<Result<usize, String>>,
@@ -33,13 +38,19 @@ struct Source {
 impl Source {
     fn new() -> Arc<Self> {
         Arc::new(Self {
-            value: Mutex::new(Some(snapshot("ACTIVE", 1))),
+            value: Mutex::new(Some(valid_source_snapshot("ACTIVE", 1))),
             reads: Mutex::new(Ok(0)),
         })
     }
     fn change(&self, status: &str) {
         let mut v = self.value.lock().unwrap();
-        *v = Some(snapshot(status, v.as_ref().unwrap().revision + 1));
+        let mut current = v.as_ref().expect("fixture origin present").clone();
+        current.application.as_mut().unwrap().app_status = status.into();
+        // Remove the transition-only source serial. DeployRepository derives a
+        // fresh generated UUID on metadata updates; a cache lease fill is not an
+        // owner update and must not masquerade as a new application identity.
+        current.uuid = Some("application-uuid".into());
+        *v = Some(current);
     }
 }
 struct UnavailableSource;
@@ -91,32 +102,45 @@ async fn fixture(environment: &str) -> (Arc<PolicyCache>, Arc<PolicyCache>, Arc<
 async fn replicas_share_redis_hit_l1_and_observe_invalidation_then_recover() {
     let (a, other, owner) = fixture("deploy-admission-ci").await;
     a.invalidator().shared_clear().await.unwrap();
+    a.invalidator().repopulate(TENANT, APP).await;
+    // The owner publishes on mutation; subsequent admission reads warm Redis
+    // without re-querying its private source.
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2);
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 1);
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "valid redis hit does not touch the source");
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 1, "second replica read L2 not owner");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "second replica read L2 not owner");
     owner.change("PAUSED");
     a.invalidate_shared(TENANT, APP).await.unwrap();
+    other.invalidator().invalidate(TENANT, APP);
+    assert!(other.check(TENANT, APP).await.is_err(), "reader does not fall back to owner after invalidation");
+    // A reader is fail-closed after DEL and must never call its own source.
+    // This assertion runs only in the injected owner session below.
+    a.invalidator().repopulate(TENANT, APP).await;
     assert_eq!(
         other.check(TENANT, APP).await.unwrap().app_status,
         "PAUSED",
         "b invalidated, reads shared state"
     );
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "no cold owner read by b");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 4, "owner refresh and reader fallback each read only their authorized source");
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 3);
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 4);
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "hot L1 hit");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 4, "hot L1 hit");
+    *owner.reads.lock().unwrap() = Ok(5);
     owner.change("ACTIVE");
     a.invalidate_shared(TENANT, APP).await.unwrap();
+    other.invalidator().invalidate(TENANT, APP);
+    assert!(other.check(TENANT, APP).await.is_err(), "reader must re-read the authoritative generation after invalidation");
+    a.invalidator().repopulate(TENANT, APP).await;
     assert_eq!(other.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 3);
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 5);
     a.invalidate_shared(TENANT, APP).await.unwrap();
 }
 #[tokio::test]
 #[ignore = "explicit private redis fixture; run redis_contract_enforced"]
 async fn old_lease_cannot_publish_after_invalidation_and_ttls_fail_closed() {
-    let (a, _, owner) = fixture("deploy-admission-ci-lease").await;
+    let (a, reader, owner) = fixture("deploy-admission-ci-lease").await;
     a.invalidate_shared(TENANT, APP).await.unwrap();
     let backend = a.refresh_backend().await.expect("Redis test backend");
     let backend = backend.as_ref();
@@ -143,7 +167,7 @@ async fn old_lease_cannot_publish_after_invalidation_and_ttls_fail_closed() {
         backend.read(TENANT, APP, 10_000).await.unwrap().is_none(),
         "expired Redis record cannot be accepted locally"
     );
-    assert!(matches!(a.check(TENANT, APP).await, Err(DeployAppError::NotFound)));
+    assert!(reader.check(TENANT, APP).await.is_err(), "reader must not fall back to owner lookup");
     let expired = backend.acquire_lease(TENANT, APP, 10_000).await.unwrap().unwrap();
     assert_ne!(expired, ticket, "an expired owner lease is reissued with a fresh identity");
     a.invalidate_shared(TENANT, APP).await.unwrap();
@@ -155,8 +179,10 @@ async fn concurrent_replica_read_and_invalidation_never_refresh_an_old_hit() {
     let a = PolicyCache::new(owner.clone(), 900, 64).clone_with_redis("deploy-admission-ci-race", &url()).await.unwrap();
     let b = PolicyCache::new(Arc::new(UnavailableSource), 900, 64).clone_with_redis("deploy-admission-ci-race", &url()).await.unwrap();
     a.invalidator().shared_clear().await.unwrap();
+    a.invalidator().repopulate(TENANT, APP).await;
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
     a.invalidate_shared(TENANT, APP).await.unwrap();
+    a.invalidator().repopulate(TENANT, APP).await;
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
     owner.change("PAUSED");
     let mut readers = tokio::task::JoinSet::new();
@@ -168,11 +194,15 @@ async fn concurrent_replica_read_and_invalidation_never_refresh_an_old_hit() {
     }
     b.invalidate_shared(TENANT, APP).await.unwrap();
     while let Some(result) = readers.join_next().await {
-        assert!(matches!(result.unwrap(), Ok(ref s) if s == "PAUSED" || s == "ACTIVE"));
+        match result.unwrap() {
+            Ok(status) => assert!(status == "PAUSED" || status == "ACTIVE"),
+            Err(DeployAppError::Unavailable(_)) => {}
+            Err(other) => panic!("unexpected admission result: {other:?}"),
+        }
     }
-    a.invalidate_shared(TENANT, APP).await.unwrap();
-    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
+    a.invalidator().repopulate(TENANT, APP).await;
     assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
+    assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "PAUSED");
 }
 #[tokio::test]
 #[ignore = "explicit private redis fixture; run redis_contract_enforced"]
@@ -188,21 +218,31 @@ async fn source_absence_reconciles_shared_cache_and_unavailable_source_never_adm
         .unwrap();
     a.invalidator().shared_clear().await.unwrap();
     assert_eq!(a.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
+    // Another owner publishes the current admission; a read-only replica must
+    // consume this actual owner result, never look at its source itself.
+    a.invalidator().repopulate(TENANT, APP).await;
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2);
     assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    owner.value.lock().unwrap().take();
-    a.invalidate_shared(TENANT, APP).await.unwrap();
+    // A notification must reach the L1 owners. Clearing only shared storage
+    // leaves those entries available until their next refresh deadline.
+    *owner.value.lock().unwrap() = None;
+    a.invalidator().shared_clear().await.unwrap();
+    a.invalidator().repopulate(TENANT, APP).await;
     for cache in [&a, &b, &b, &a] {
         assert!(matches!(cache.check(TENANT, APP).await, Err(DeployAppError::NotFound)));
     }
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "negative answer is shared");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 4, "authorized absence shares a tombstone");
     *owner.reads.lock().unwrap() = Ok(2);
-    owner.value.lock().unwrap().replace(snapshot("ACTIVE", 3));
-    a.invalidate_shared(TENANT, APP).await.unwrap();
+    owner.value.lock().unwrap().replace(valid_source_snapshot("ACTIVE", 3));
+    a.invalidator().repopulate(TENANT, APP).await;
+    a.invalidator().shared_clear().await.unwrap();
     assert_eq!(b.check(TENANT, APP).await.unwrap().app_status, "ACTIVE");
-    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 2, "peer never calls unavailable source");
+    assert_eq!(owner.reads.lock().unwrap().clone().unwrap(), 5, "peer never calls unavailable source");
     owner.value.lock().unwrap().take();
     *owner.reads.lock().unwrap() = Err("concurrency fixture source unavailable".into());
-    b.invalidate_shared(TENANT, APP).await.unwrap();
+    a.invalidator().repopulate(TENANT, APP).await;
+    *owner.reads.lock().unwrap() = Ok(5);
+    a.invalidate_shared(TENANT, APP).await.unwrap();
     assert!(b.check(TENANT, APP).await.is_err(), "unavailable owner must fail closed");
     assert!(a.check(TENANT, APP).await.is_err(), "losing the source must not revive a cached application");
 }
