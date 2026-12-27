@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.287",
+    "currentVersion": "0.1.288",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.287"
+      "BETA": "0.1.288"
     },
     "notes": [
       {
-        "version": "0.1.287",
+        "version": "0.1.288",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.288",
+        "summary": "Completes the production release on the fully synchronized SDKWork workspace. Corrects CloudRouter migration 0079 to execute concurrent index replacement outside a transaction, aligns Agents, Shop, and Catalog with the current organization-scoped contracts, and carries the latest CloudRouter runtime scope guards.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): apply migration 0079 statement-by-statement for concurrent indexes",
+          "fix(agents): remove duplicate session item SQL export",
+          "fix(shop,catalog): project canonical organization scope into catalog contracts",
+          "deps: fast-forward all SDKWork repositories and recursive gitlinks",
+          "release: build one immutable 0.1.288 image from fresh staging and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.287",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.287",
         "summary": "Refreshes the complete SDKWork workspace dependency snapshot and hardens production migration integrity. Carries CloudRouter migration 0079, Skills migration 0017, IM payload-detail tables and migrations, organization-scope and SQL performance fixes, aligned gateway deploy-app HTTP tests, and immutable-migration metadata sidecars for Deployments and IM.",
         "content": "PENDING-VERIFICATION",
