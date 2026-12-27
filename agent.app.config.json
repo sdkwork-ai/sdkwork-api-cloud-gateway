@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.284",
+    "currentVersion": "0.1.285",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.284"
+      "BETA": "0.1.285"
     },
     "notes": [
       {
-        "version": "0.1.284",
+        "version": "0.1.285",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.285",
+        "summary": "Completes clean production-parity gateway startup after the database seeds converge. Fixes the sdkwork-models endpoint import so streaming, support, sort-order, and id values bind in schema order instead of writing a boolean into the integer sort_order column.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(models): bind model endpoint import values to schema types",
+          "test(models): lock model endpoint import placeholder order against boolean/integer drift",
+          "release: build one immutable 0.1.285 image for local sdkwork_ai_prod validation before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.284",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.284",
         "summary": "Completes clean production-parity database bootstrap. Fixes the organization-scoped conflict keys in the plugins catalog and skills featured-shelf seeds after a mechanical audit of every active packaged seed against the canonical sdkwork_ai_prod schema.",
         "content": "PENDING-VERIFICATION",
