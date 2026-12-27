@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.278",
+    "currentVersion": "0.1.279",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.278"
+      "BETA": "0.1.279"
     },
     "notes": [
       {
-        "version": "0.1.278",
+        "version": "0.1.279",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.279",
+        "summary": "Restores production gateway readiness after syncing the latest sdkwork-space wave. Routes the gateway Deploy App admission source through the Deployments owner assembly, repairs CloudRouter upstream override visibility, and carries the complete BirdCoder OEM runtime matrix into the immutable release snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): consume Deploy App admission through the Deployments owner assembly instead of a direct SQLx repository dependency",
+          "fix(cloudrouter): re-export upstream URL overrides through the application boundary and propagate them through readiness-capable CloudRouter changes",
+          "chore(oem): materialize the complete BirdCoder topology and client environment matrix and verify all 48 generated profile files",
+          "chore(release): freeze all recursively synchronized submodules, including the latest CloudRouter, IAM, Deployments, Web Framework, Agents, Appstore, Models, and Specifications updates",
+          "release: build immutable 0.1.279 from a fresh process-unique staging directory without preserved timestamps using /home/birdcoder.com/cargo-target; validate the exact image locally against sdkwork_ai_prod before production upgrade with installer-package-only backups retaining the newest five"
+        ]
+      },
+      {
+        "version": "0.1.278",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.278",
         "summary": "Fixes expert data template imports failing with managementProfile.model is required: backend-authored template create bodies now omit the blank optional model field, and the enterprise-admin console omits blank optional management profile strings on agent and expert create/update requests.",
         "content": "PENDING-VERIFICATION",
