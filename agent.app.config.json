@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.285",
+    "currentVersion": "0.1.286",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.285"
+      "BETA": "0.1.286"
     },
     "notes": [
       {
-        "version": "0.1.285",
+        "version": "0.1.286",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.286",
+        "summary": "Refreshes the complete SDKWork workspace dependency snapshot. Carries IAM deploy-app session anchoring, order membership/promotion integration adapters, CloudRouter usage-detail split and migration 0078, Knowledgebase space categories and migration 0011, Log request payload storage and migration 0005, plus the aligned SDKWork specifications and generated declarations.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: fast-forward all declared SDKWork workspace repositories and align recursive gitlinks",
+          "feat(cloudrouter): carry usage-detail expand migration 0078 and settlement read alignment",
+          "feat(knowledgebase): add organization-scoped space categories and migration 0011",
+          "feat(log): persist redacted request payloads through migration 0005",
+          "release: build one immutable 0.1.286 image after fast gates and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.285",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.285",
         "summary": "Completes clean production-parity gateway startup after the database seeds converge. Fixes the sdkwork-models endpoint import so streaming, support, sort-order, and id values bind in schema order instead of writing a boolean into the integer sort_order column.",
         "content": "PENDING-VERIFICATION",
