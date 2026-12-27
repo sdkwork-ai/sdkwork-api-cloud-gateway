@@ -78,10 +78,44 @@ impl sdkwork_web_core::WebRequestContextResolver for TestResolver {
             vec![APP.into()],
         ))
     }
-    async fn resolve_api_key(&self, _: &str) -> Result<WebRequestPrincipal, WebFrameworkError> {
-        Err(WebFrameworkError::invalid_credentials(
-            "fixture uses dual tokens only",
-        ))
+    async fn resolve_api_key(&self, raw: &str) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        if raw != "sk-fixture" {
+            return Err(WebFrameworkError::invalid_credentials(
+                "fixture api key rejected",
+            ));
+        }
+        Ok(WebRequestPrincipal::builder()
+            .tenant_id(TENANT)
+            .organization_id(Some("0".into()))
+            .login_scope(sdkwork_web_core::WebLoginScope::Tenant)
+            .user_id("system")
+            .app_id(APP)
+            .environment(sdkwork_web_core::WebEnvironment::Prod)
+            .deployment_mode(sdkwork_web_core::WebDeploymentMode::Saas)
+            .auth_level(sdkwork_web_core::WebAuthLevel::ApiKey)
+            .subject_type(sdkwork_web_core::WebSubjectType::ApiKey)
+            .build())
+    }
+    async fn resolve_oauth_bearer(
+        &self,
+        raw: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        if raw != "oauth-fixture" {
+            return Err(WebFrameworkError::invalid_credentials(
+                "fixture oauth bearer rejected",
+            ));
+        }
+        Ok(WebRequestPrincipal::builder()
+            .tenant_id(TENANT)
+            .organization_id(Some("0".into()))
+            .login_scope(sdkwork_web_core::WebLoginScope::Tenant)
+            .user_id("system")
+            .app_id(APP)
+            .environment(sdkwork_web_core::WebEnvironment::Prod)
+            .deployment_mode(sdkwork_web_core::WebDeploymentMode::Saas)
+            .auth_level(sdkwork_web_core::WebAuthLevel::ApiKey)
+            .subject_type(sdkwork_web_core::WebSubjectType::ApiKey)
+            .build())
     }
     async fn resolve_access_token(
         &self,
@@ -423,4 +457,89 @@ async fn credential_entry_bootstrap_uses_access_token_and_public_routes_skip_adm
         200,
         "anonymous public routes must not require or query deploy admission"
     );
+}
+
+#[tokio::test]
+async fn open_api_machine_routes_skip_deploy_app_admission() {
+    // No application is admitted: owner None makes any lifecycle lookup fail.
+    let owner = owner(None);
+    let api_key_path = "/open/v3/api/fixture-machine";
+    let oauth_path = "/open/v3/api/fixture-oauth";
+    let flexible_path = "/open/v3/api/fixture-flexible";
+    let manifest = HttpRouteManifest::new(&[
+        HttpRoute::new(
+            HttpMethod::Get,
+            api_key_path,
+            "Fixture",
+            "fixture.api_key",
+            RouteAuth::ApiKey,
+        ),
+        HttpRoute::new(
+            HttpMethod::Get,
+            oauth_path,
+            "Fixture",
+            "fixture.oauth",
+            RouteAuth::OAuth,
+        ),
+        HttpRoute::new(
+            HttpMethod::Get,
+            flexible_path,
+            "Fixture",
+            "fixture.flexible",
+            RouteAuth::OpenApiFlexible,
+        ),
+    ]);
+    let cache = PolicyCache::new(owner, 900, 64);
+    cache.with_routes(manifest.clone());
+    let concrete = Arc::clone(&cache);
+    let policy: Arc<dyn sdkwork_web_core::DeployAppPolicy> = concrete;
+    let layer = sdkwork_web_bootstrap::WebFramework::builder(TestResolver)
+        .route_manifest(manifest)
+        .authorization_policy(Arc::new(sdkwork_web_core::AllowAllAuthorizationPolicy))
+        .credential_verifier(TestProof)
+        .operation_admission(policy, vec![ISSUER.into()])
+        .build()
+        .into_layer();
+    let router = axum::Router::new()
+        .route(
+            api_key_path,
+            axum::routing::get(|| async { axum::http::StatusCode::OK }),
+        )
+        .route(
+            oauth_path,
+            axum::routing::get(|| async { axum::http::StatusCode::OK }),
+        )
+        .route(
+            flexible_path,
+            axum::routing::get(|| async { axum::http::StatusCode::OK }),
+        );
+    let router = sdkwork_web_axum::with_web_request_context(router, layer);
+    for (uri, header, value) in [
+        (api_key_path, "x-api-key", "sk-fixture"),
+        (flexible_path, "x-api-key", "sk-fixture"),
+        (oauth_path, "authorization", "Bearer oauth-fixture"),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method("GET")
+                    .uri(uri)
+                    .header(header, value)
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), 1_000_000)
+            .await
+            .unwrap();
+        assert_eq!(
+            status,
+            200,
+            "open-api {header} route must not require auth_token: {}",
+            String::from_utf8_lossy(&body)
+        );
+    }
 }
