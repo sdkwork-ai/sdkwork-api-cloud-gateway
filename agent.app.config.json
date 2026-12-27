@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.283",
+    "currentVersion": "0.1.284",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.283"
+      "BETA": "0.1.284"
     },
     "notes": [
       {
-        "version": "0.1.283",
+        "version": "0.1.284",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.284",
+        "summary": "Completes clean production-parity database bootstrap. Fixes the organization-scoped conflict keys in the plugins catalog and skills featured-shelf seeds after a mechanical audit of every active packaged seed against the canonical sdkwork_ai_prod schema.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(plugins): align catalog seed conflict key with organization scope",
+          "fix(skills): align featured shelf seed with organization scope",
+          "release: audit all packaged seed conflict keys and build one immutable 0.1.284 image for local sdkwork_ai_prod validation before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.283",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.283",
         "summary": "Makes a fresh production-parity database bootstrap complete cleanly. The plugins catalog seed now uses the organization-scoped unique key and tenant-global scope introduced by the current schema, so a clean sdkwork_ai_prod initialization is idempotent and does not rewrite organization-owned rows.",
         "content": "PENDING-VERIFICATION",
