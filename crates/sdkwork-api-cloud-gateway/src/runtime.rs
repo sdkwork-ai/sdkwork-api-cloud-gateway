@@ -348,7 +348,7 @@ async fn build_embedded_router(
         &config, &pool, false, false,
     )
     .await?;
-    let audiences = gateway_iam_allowed_audiences()?;
+    let audiences = gateway_iam_allowed_audiences_with_enabled_installations(&pool).await?;
     let mut dependency_bootstrap =
         crate::embedded_dependency_routes::bootstrap_embedded_dependency_contributions_with_iam_audiences(
             &config,
@@ -387,7 +387,6 @@ async fn build_embedded_router(
         .try_compose("SDKWork Platform API")
         .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
     let framework_manifest = composed.route_manifest.clone();
-    warn_missing_gateway_iam_audiences(&pool, &audiences).await;
     let audience_refs = audiences.iter().map(String::as_str).collect::<Vec<_>>();
     let iam_resolver = sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_database_pool_for_audiences_without_deploy_admission(
         pool.clone(),
@@ -723,33 +722,6 @@ fn gateway_iam_allowed_audiences() -> Result<Vec<String>, GatewayRuntimeError> {
     Ok(audiences)
 }
 
-/// Enabled installations whose credential audience the gateway would reject.
-///
-/// The audience allow-list is an environment value, while applications are
-/// registered in the IAM database; a newly enabled application silently fails
-/// every API call until an operator edits the environment. Startup reports the
-/// mismatch instead of leaving it to a user-visible 401.
-///
-/// The compared value is the audience the installation's credentials actually
-/// carry, not its registration id: `iam_session.app_id` and a deployment
-/// credential's `app_id`/`aud` are the deploy application anchor whenever the
-/// row has one (`iam_application_installation.deploy_application_id`), and only
-/// a legacy installation without an anchor keeps the registration `app_id`.
-/// Reporting the registration id would tell an operator to allow an id that no
-/// credential ever presents, while the anchor that is really rejected stays out
-/// of the list.
-fn missing_gateway_iam_audiences(enabled_app_ids: &[String], audiences: &[String]) -> Vec<String> {
-    let allowed = audiences
-        .iter()
-        .map(String::as_str)
-        .collect::<std::collections::HashSet<_>>();
-    enabled_app_ids
-        .iter()
-        .filter(|app_id| !allowed.contains(app_id.as_str()))
-        .cloned()
-        .collect()
-}
-
 /// Effective credential audience of every enabled installation.
 ///
 /// `COALESCE` mirrors `resolve_access_token_app_id`: an installation linked to a
@@ -759,31 +731,56 @@ const ENABLED_INSTALLATION_AUDIENCE_SQL: &str =
     "SELECT COALESCE(NULLIF(BTRIM(deploy_application_id), ''), app_id) \
      FROM iam_application_installation WHERE status = 'enabled' ORDER BY 1";
 
-async fn warn_missing_gateway_iam_audiences(pool: &DatabasePool, audiences: &[String]) {
+/// Merges the enabled tenant installation inventory into the configured
+/// audience allow-list.
+///
+/// `SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES` remains the operator-owned
+/// baseline (platform authorities and first-party clients), but tenant
+/// applications are registered in the IAM database at runtime. Requiring every
+/// registration to wait for a manual environment edit let enabled applications
+/// silently fail every authenticated call with `40103` (the startup diagnostic
+/// reported hundreds of drifted apps in production). The installation status is
+/// already the authoritative lifecycle fence, so every enabled installation's
+/// effective credential audience is admitted alongside the configured list.
+fn merge_gateway_iam_allowed_audiences(
+    mut audiences: Vec<String>,
+    enabled_app_ids: &[String],
+) -> Vec<String> {
+    audiences.extend(enabled_app_ids.iter().cloned());
+    audiences.sort();
+    audiences.dedup();
+    audiences
+}
+
+async fn gateway_iam_allowed_audiences_with_enabled_installations(
+    pool: &DatabasePool,
+) -> Result<Vec<String>, GatewayRuntimeError> {
+    let audiences = gateway_iam_allowed_audiences()?;
     let Some(pg) = pool.as_postgres() else {
-        return;
+        return Ok(audiences);
     };
-    let enabled_app_ids = match sqlx::query_scalar::<_, String>(ENABLED_INSTALLATION_AUDIENCE_SQL)
+    match sqlx::query_scalar::<_, String>(ENABLED_INSTALLATION_AUDIENCE_SQL)
         .fetch_all(pg)
         .await
     {
-        Ok(app_ids) => app_ids,
+        Ok(enabled_app_ids) => {
+            let merged = merge_gateway_iam_allowed_audiences(audiences, &enabled_app_ids);
+            tracing::info!(
+                target: "sdkwork.api.cloud_gateway",
+                enabled_installations = enabled_app_ids.len(),
+                allowed_audiences = merged.len(),
+                "included enabled IAM installation audiences in the gateway audience allow-list"
+            );
+            Ok(merged)
+        }
         Err(error) => {
             tracing::warn!(
                 target: "sdkwork.api.cloud_gateway",
                 %error,
-                "could not verify enabled IAM applications against the gateway audience allow-list"
+                "could not load enabled IAM installation audiences; using only SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES"
             );
-            return;
+            Ok(audiences)
         }
-    };
-    let missing = missing_gateway_iam_audiences(&enabled_app_ids, audiences);
-    if !missing.is_empty() {
-        tracing::warn!(
-            target: "sdkwork.api.cloud_gateway",
-            missing = ?missing,
-            "SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES is missing enabled tenant applications; credentials for these audiences will be rejected by the gateway"
-        );
     }
 }
 
@@ -2491,15 +2488,24 @@ mod tests {
     }
 
     #[test]
-    fn enabled_apps_missing_from_iam_audiences_are_reported() {
-        let enabled = vec!["app_a".to_owned(), "app_b".to_owned(), "app_c".to_owned()];
-        let audiences = vec!["app_b".to_owned(), "sdkwork-cloudrouter".to_owned()];
+    fn enabled_installation_audiences_extend_the_configured_allow_list() {
+        let configured = vec![
+            "sdkwork-api-cloud-gateway".to_owned(),
+            "sdkwork-cloudrouter".to_owned(),
+        ];
+        let enabled = vec!["app_b".to_owned(), "app_a".to_owned(), "app_b".to_owned()];
+
+        let merged = merge_gateway_iam_allowed_audiences(configured, &enabled);
 
         assert_eq!(
-            missing_gateway_iam_audiences(&enabled, &audiences),
-            vec!["app_a".to_owned(), "app_c".to_owned()]
+            merged,
+            vec![
+                "app_a".to_owned(),
+                "app_b".to_owned(),
+                "sdkwork-api-cloud-gateway".to_owned(),
+                "sdkwork-cloudrouter".to_owned(),
+            ]
         );
-        assert!(missing_gateway_iam_audiences(&enabled, &enabled).is_empty());
     }
 
     // Regression: the new BirdCoder2 app system was served by its own assembly
