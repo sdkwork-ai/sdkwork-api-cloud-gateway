@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.282",
+    "currentVersion": "0.1.283",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.282"
+      "BETA": "0.1.283"
     },
     "notes": [
       {
-        "version": "0.1.282",
+        "version": "0.1.283",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.283",
+        "summary": "Makes a fresh production-parity database bootstrap complete cleanly. The plugins catalog seed now uses the organization-scoped unique key and tenant-global scope introduced by the current schema, so a clean sdkwork_ai_prod initialization is idempotent and does not rewrite organization-owned rows.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(plugins): align catalog seed conflict key with organization scope",
+          "release: build immutable 0.1.283 from a fresh staging directory and verify the exact image locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.282",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.282",
         "summary": "Rebuilds the production gateway on the merged 0.1.280 dependency wave with the production login and open-api credential fixes. Admits public, credential-entry-bootstrap, and refresh-token profiles without a dual-token pair, skips deploy-app admission for machine open-api API-key/OAuth credentials, and maps legacy iamorg string organization ids in the CloudRouter open-api auth-token channel so ORGANIZATION and TENANT logins both resolve.",
         "content": "PENDING-VERIFICATION",
