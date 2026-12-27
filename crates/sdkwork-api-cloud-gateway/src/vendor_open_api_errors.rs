@@ -132,18 +132,47 @@ fn is_problem_json(response: &Response) -> bool {
         .unwrap_or(false)
 }
 
+/// Client-safe placeholders the framework substitutes for internal failure
+/// text. When one of them is the only `detail`, a present machine `reason`
+/// names the actual cause and is more useful to a vendor-wire caller than the
+/// generic placeholder.
+const GENERIC_CLIENT_SAFE_DETAILS: &[&str] = &[
+    "A required dependency is temporarily unavailable",
+    "An internal error occurred",
+];
+
 /// The most specific human text the normalized envelope still carries.
 ///
 /// `detail` is the provider's own sentence for a provider refusal (the
 /// framework copies it from `x-sdkwork-route-reason`) and the caller-facing
 /// explanation for a gateway-generated rejection; `reason` is the machine code.
-/// Prefer `detail`, then `reason`, then `title`.
+/// Prefer a specific `detail`, then `reason`, then the generic `detail`, then
+/// `title`.
 fn problem_message(problem: &Value) -> String {
-    ["detail", "reason", "title"]
-        .into_iter()
-        .filter_map(|field| problem.get(field).and_then(Value::as_str))
+    let detail = problem
+        .get("detail")
+        .and_then(Value::as_str)
         .map(str::trim)
-        .find(|value| !value.is_empty())
+        .filter(|value| !value.is_empty());
+    let reason = problem
+        .get("reason")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(detail) = detail.filter(|value| !GENERIC_CLIENT_SAFE_DETAILS.contains(value)) {
+        return detail.to_owned();
+    }
+    if let Some(reason) = reason {
+        return reason.to_owned();
+    }
+    if let Some(detail) = detail {
+        return detail.to_owned();
+    }
+    problem
+        .get("title")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .unwrap_or("the upstream request failed")
         .to_owned()
 }
@@ -224,11 +253,12 @@ fn vendor_error_body(protocol: VendorErrorProtocol, status: u16, message: &str) 
 
 /// Anthropic error vocabulary keyed by HTTP status.
 ///
-/// The mapping follows the official Messages API table: 400/422
+/// Kept in lockstep with `sdkwork-cloudrouter-edge-runtime::protocol_error`
+/// (the mapping follows the official Messages API table): 400/422
 /// `invalid_request_error`, 401 `authentication_error`, 402 `billing_error`,
-/// 403 `permission_error`, 404 `not_found_error`, 408/504 `timeout_error`, 413
-/// `request_too_large`, 429 `rate_limit_error`, 503 `overloaded_error`, and
-/// `api_error` for server faults.
+/// 403 `permission_error`, 404 `not_found_error`, 408/504 `timeout_error`, 409
+/// `conflict_error`, 413 `request_too_large`, 429 `rate_limit_error`, 503/529
+/// `overloaded_error`, and `api_error` for other server faults.
 fn anthropic_error_type(status: u16) -> &'static str {
     match status {
         400 | 422 => "invalid_request_error",
@@ -237,9 +267,10 @@ fn anthropic_error_type(status: u16) -> &'static str {
         403 => "permission_error",
         404 => "not_found_error",
         408 | 504 => "timeout_error",
+        409 => "conflict_error",
         413 => "request_too_large",
         429 => "rate_limit_error",
-        503 => "overloaded_error",
+        503 | 529 => "overloaded_error",
         _ => "api_error",
     }
 }
@@ -248,6 +279,7 @@ fn openai_error_type(status: u16) -> &'static str {
     match status {
         400 | 404 | 409 | 422 => "invalid_request_error",
         401 => "authentication_error",
+        402 => "insufficient_quota",
         403 => "permission_error",
         429 => "rate_limit_error",
         500..=599 => "server_error",
@@ -336,6 +368,35 @@ mod tests {
         assert_eq!(None, vendor_error_protocol("/v10/chat/completions"));
         assert_eq!(None, vendor_error_protocol("/app/v3/api/ai"));
         assert_eq!(None, vendor_error_protocol("/anthropic/v1beta"));
+    }
+
+    #[test]
+    fn vendor_error_type_tables_match_the_protocol_contract() {
+        for (status, expected) in [
+            (400, "invalid_request_error"),
+            (401, "authentication_error"),
+            (402, "billing_error"),
+            (403, "permission_error"),
+            (404, "not_found_error"),
+            (408, "timeout_error"),
+            (409, "conflict_error"),
+            (413, "request_too_large"),
+            (429, "rate_limit_error"),
+            (500, "api_error"),
+            (503, "overloaded_error"),
+            (504, "timeout_error"),
+            (529, "overloaded_error"),
+        ] {
+            assert_eq!(
+                expected,
+                anthropic_error_type(status),
+                "Anthropic status {status}"
+            );
+        }
+        assert_eq!("insufficient_quota", openai_error_type(402));
+        assert_eq!("server_error", openai_error_type(503));
+        assert_eq!("UNAVAILABLE", google_error_status(503));
+        assert_eq!("DEADLINE_EXCEEDED", google_error_status(504));
     }
 
     #[tokio::test]
@@ -444,6 +505,34 @@ mod tests {
         let (status, _, bytes) = response_json(passthrough).await;
         assert_eq!(StatusCode::BAD_REQUEST, status);
         assert_eq!(vendor_error.as_slice(), bytes.as_ref());
+    }
+
+    #[tokio::test]
+    async fn generic_dependency_detail_falls_back_to_the_machine_reason() {
+        let payload = json!({
+            "type": "https://docs.sdkwork.com/problems/50301",
+            "title": "Service unavailable",
+            "status": 503,
+            "detail": "A required dependency is temporarily unavailable",
+            "code": 50301,
+            "reason": "deploy-app-status-unavailable",
+            "traceId": "c1d0e4e8-4a64-4f85-8715-2f2f6fe17b6f"
+        });
+        let mut response = Response::new(Body::from(
+            serde_json::to_vec(&payload).expect("problem body"),
+        ));
+        *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/problem+json"),
+        );
+        present("/anthropic/v1/messages", &mut response).await;
+
+        let (status, _, bytes) = response_json(response).await;
+        assert_eq!(StatusCode::SERVICE_UNAVAILABLE, status);
+        let body: Value = serde_json::from_slice(&bytes).expect("vendor error json");
+        assert_eq!("overloaded_error", body["error"]["type"]);
+        assert_eq!("deploy-app-status-unavailable", body["error"]["message"]);
     }
 
     #[tokio::test]

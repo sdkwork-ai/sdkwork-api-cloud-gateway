@@ -134,16 +134,8 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
     let logged_route_reason = route_reason.as_deref().unwrap_or("");
     let translated = match serde_json::from_slice::<Value>(&bytes) {
         Ok(serde_json::Value::Object(envelope)) => {
-            let fields = ENVELOPE_FIELDS
-                .iter()
-                .filter_map(|field| {
-                    envelope.get(*field).map(|value| match value.as_str() {
-                        Some(text) => format!("{field}={text}"),
-                        None => format!("{field}={value}"),
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join(" ");
+            let fields = envelope_log_fields(&envelope);
+            let diagnostics = EnvelopeDiagnostics::from_envelope(&envelope);
             if client_error_is_expected {
                 tracing::debug!(
                     target: LOG_TARGET,
@@ -152,6 +144,10 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                     status = status.as_u16(),
                     route_stage = logged_route_stage,
                     route_reason = logged_route_reason,
+                    error_code = diagnostics.code.as_deref().unwrap_or(""),
+                    error_type = diagnostics.kind.as_deref().unwrap_or(""),
+                    error_message = diagnostics.message.as_deref().unwrap_or(""),
+                    trace_id = diagnostics.trace_id.as_deref().unwrap_or(""),
                     error_envelope = %fields,
                     "embedded dependency rejected the request"
                 );
@@ -163,6 +159,10 @@ pub async fn observe_dependency_server_errors(request: Request, next: Next) -> R
                     status = status.as_u16(),
                     route_stage = logged_route_stage,
                     route_reason = logged_route_reason,
+                    error_code = diagnostics.code.as_deref().unwrap_or(""),
+                    error_type = diagnostics.kind.as_deref().unwrap_or(""),
+                    error_message = diagnostics.message.as_deref().unwrap_or(""),
+                    trace_id = diagnostics.trace_id.as_deref().unwrap_or(""),
                     error_envelope = %fields,
                     "embedded dependency rejected the request"
                 );
@@ -214,6 +214,117 @@ fn header_text(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+/// Formats one dependency error envelope for the structured warning line.
+///
+/// SDKWork-owned dependencies answer `ProblemDetail` (top-level `code` /
+/// `detail`), while vendor-compatible external-wire surfaces (`API_SPEC.md`
+/// §4.5.2) answer the upstream error schema (`{"error":{"message","type",
+/// "code"}}` or Anthropic `{"type":"error","error":{...}}`). Both shapes must
+/// name their cause in the log line; otherwise preserving the vendor body in
+/// the client response would leave the server with an opaque status.
+fn envelope_log_fields(envelope: &serde_json::Map<String, Value>) -> String {
+    let mut fields = ENVELOPE_FIELDS
+        .iter()
+        .filter_map(|field| {
+            envelope.get(*field).map(|value| match value.as_str() {
+                Some(text) => format!("{field}={text}"),
+                None => format!("{field}={value}"),
+            })
+        })
+        .collect::<Vec<_>>();
+    if let Some(error) = envelope.get("error").and_then(Value::as_object) {
+        for (key, label) in [
+            ("type", "vendor_error_type"),
+            ("code", "vendor_error_code"),
+            ("status", "vendor_error_status"),
+            ("message", "vendor_error_message"),
+        ] {
+            let Some(value) = error.get(key).filter(|value| !value.is_null()) else {
+                continue;
+            };
+            let text = value
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| value.to_string());
+            if !text.trim().is_empty() {
+                fields.push(format!("{label}={text}"));
+            }
+        }
+    }
+    if let Some(request_id) = envelope
+        .get("request_id")
+        .or_else(|| envelope.get("requestId"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        fields.push(format!("vendor_request_id={request_id}"));
+    }
+    fields.join(" ")
+}
+
+fn json_scalar_text(value: &Value) -> Option<String> {
+    if value.is_null() {
+        return None;
+    }
+    let text = value
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| value.to_string());
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// Structured failure identity extracted from either a `ProblemDetail` or a
+/// vendor error envelope, so the WARN record carries the stable code, type,
+/// message, and correlation id required by `LOG_SPEC.md` §6.
+struct EnvelopeDiagnostics {
+    code: Option<String>,
+    kind: Option<String>,
+    message: Option<String>,
+    trace_id: Option<String>,
+}
+
+impl EnvelopeDiagnostics {
+    fn from_envelope(envelope: &serde_json::Map<String, Value>) -> Self {
+        let vendor = envelope.get("error").and_then(Value::as_object);
+        let code = envelope
+            .get("code")
+            .and_then(json_scalar_text)
+            .or_else(|| vendor.and_then(|error| error.get("code")).and_then(json_scalar_text));
+        let kind = vendor
+            .and_then(|error| error.get("type").or_else(|| error.get("status")))
+            .and_then(json_scalar_text)
+            .or_else(|| envelope.get("title").and_then(json_scalar_text))
+            .or_else(|| {
+                envelope
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .filter(|value| *value != "error")
+                    .map(str::to_owned)
+            });
+        let message = vendor
+            .and_then(|error| error.get("message"))
+            .and_then(json_scalar_text)
+            .or_else(|| envelope.get("detail").and_then(json_scalar_text))
+            .or_else(|| envelope.get("reason").and_then(json_scalar_text))
+            .or_else(|| envelope.get("title").and_then(json_scalar_text));
+        let trace_id = envelope
+            .get("traceId")
+            .and_then(Value::as_str)
+            .or_else(|| envelope.get("request_id").and_then(Value::as_str))
+            .or_else(|| envelope.get("requestId").and_then(Value::as_str))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned);
+        Self {
+            code,
+            kind,
+            message,
+            trace_id,
+        }
+    }
 }
 
 /// Placeholder the Cloud Router substitutes when it has no provider-authored
@@ -498,6 +609,72 @@ mod tests {
         let payload = r#"{"type":"https://docs.sdkwork.com/problems/50301","status":503,"code":50301,"detail":"no route","failedStage":"pricing_failed"}"#;
         let bytes = call_routed(payload, Some("pricing_failed"), Some("a stale reason")).await;
         assert_eq!(payload.as_bytes(), bytes.as_slice());
+    }
+
+    /// Vendor-compatible external-wire errors carry the actionable cause in a
+    /// nested `error` object (Anthropic/OpenAI) instead of top-level
+    /// ProblemDetail fields. The observer must still surface that cause in the
+    /// production log line.
+    #[test]
+    fn vendor_error_envelope_fields_reach_the_log_line() {
+        let envelope = serde_json::json!({
+            "type": "error",
+            "error": {
+                "type": "api_error",
+                "message": "organization login scope has 16 organization-scoped upstream account group(s), but none is selected as the default"
+            },
+            "request_id": "vendor-req-1"
+        });
+        let object = envelope.as_object().expect("object");
+        let line = envelope_log_fields(object);
+        assert!(line.contains("vendor_error_type=api_error"), "{line}");
+        assert!(
+            line.contains("vendor_error_message=organization login scope has 16"),
+            "{line}"
+        );
+        assert!(line.contains("vendor_request_id=vendor-req-1"), "{line}");
+
+        let openai = serde_json::json!({
+            "error": {
+                "message": "api key default account group is not available",
+                "type": "invalid_request_error",
+                "param": null,
+                "code": "invalid_api_key_scope"
+            }
+        });
+        let line = envelope_log_fields(openai.as_object().expect("object"));
+        assert!(
+            line.contains("vendor_error_code=invalid_api_key_scope"),
+            "{line}"
+        );
+        assert!(
+            line.contains("vendor_error_message=api key default account group is not available"),
+            "{line}"
+        );
+        let diagnostics = EnvelopeDiagnostics::from_envelope(openai.as_object().expect("object"));
+        assert_eq!(Some("invalid_api_key_scope"), diagnostics.code.as_deref());
+        assert_eq!(Some("invalid_request_error"), diagnostics.kind.as_deref());
+        assert_eq!(
+            Some("api key default account group is not available"),
+            diagnostics.message.as_deref()
+        );
+
+        let problem = serde_json::json!({
+            "type": "https://docs.sdkwork.com/problems/50301",
+            "title": "Service unavailable",
+            "status": 503,
+            "code": 50301,
+            "detail": "deploy-app-status-unavailable",
+            "traceId": "3f09ab08-b267-4d38-a367-255e8956221d"
+        });
+        let diagnostics =
+            EnvelopeDiagnostics::from_envelope(problem.as_object().expect("object"));
+        assert_eq!(Some("50301"), diagnostics.code.as_deref());
+        assert_eq!(Some("Service unavailable"), diagnostics.kind.as_deref());
+        assert_eq!(
+            Some("3f09ab08-b267-4d38-a367-255e8956221d"),
+            diagnostics.trace_id.as_deref()
+        );
     }
 
     /// The rewrite only touches the fields it owns; unrelated envelope entries

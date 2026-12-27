@@ -256,19 +256,47 @@ impl GatewayApiKeyLookup {
         .fetch_optional(pool)
         .await
         .map_err(|error| {
+            tracing::warn!(
+                target: "sdkwork.api.cloud_gateway.gateway_api_key",
+                error = %error,
+                reason = "gateway-api-key-lookup-failed",
+                "gateway API key lookup failed"
+            );
             sdkwork_web_core::WebFrameworkError::dependency_unavailable(format!(
                 "gateway api key lookup failed: {error}"
             ))
+            .with_reason("gateway-api-key-lookup-failed")
         })?;
         let Some(row) = row else {
             return Ok(None);
         };
         use sqlx::Row as _;
-        let api_key_id: i64 = row.try_get("id").unwrap_or_default();
-        let tenant_id: i64 = row.try_get("tenant_id").unwrap_or_default();
-        let organization_id: i64 = row.try_get("organization_id").unwrap_or_default();
-        let user_id: i64 = row.try_get("user_id").unwrap_or_default();
-        let display_name: Option<String> = row.try_get::<Option<String>, _>("name").unwrap_or(None);
+        let decode_error = |field: &str, error: sqlx::Error| {
+            tracing::warn!(
+                target: "sdkwork.api.cloud_gateway.gateway_api_key",
+                field,
+                error = %error,
+                reason = "gateway-api-key-row-invalid",
+                "gateway API key row could not be decoded"
+            );
+            sdkwork_web_core::WebFrameworkError::dependency_unavailable(format!(
+                "gateway api key row field {field} is invalid: {error}"
+            ))
+            .with_reason("gateway-api-key-row-invalid")
+        };
+        let api_key_id: i64 = row.try_get("id").map_err(|error| decode_error("id", error))?;
+        let tenant_id: i64 = row
+            .try_get("tenant_id")
+            .map_err(|error| decode_error("tenant_id", error))?;
+        let organization_id: i64 = row
+            .try_get("organization_id")
+            .map_err(|error| decode_error("organization_id", error))?;
+        let user_id: i64 = row
+            .try_get("user_id")
+            .map_err(|error| decode_error("user_id", error))?;
+        let display_name: Option<String> = row
+            .try_get::<Option<String>, _>("name")
+            .map_err(|error| decode_error("name", error))?;
         if tenant_id <= 0 {
             // A gateway key without a tenant binding cannot produce an isolated
             // context; fall through instead of fabricating one.
