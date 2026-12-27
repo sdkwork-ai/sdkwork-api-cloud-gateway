@@ -343,6 +343,10 @@ impl<R: sdkwork_web_core::WebRequestContextResolver> sdkwork_web_core::WebReques
         self.inner.jwt_production_claim_policy()
     }
 
+    fn uses_verified_signatures(&self) -> bool {
+        self.inner.uses_verified_signatures()
+    }
+
     fn uses_default_api_key_lookup(&self) -> bool {
         false
     }
@@ -662,6 +666,10 @@ mod tests {
 
     #[async_trait::async_trait]
     impl sdkwork_web_core::WebRequestContextResolver for ScriptedInner {
+        fn uses_verified_signatures(&self) -> bool {
+            true
+        }
+
         async fn resolve_api_key(
             &self,
             raw_api_key: &str,
@@ -727,5 +735,16 @@ mod tests {
             assert_eq!("appbase-api-key", principal.app_id());
             assert_eq!(vec![format!("api-key:{credential}")], inner.calls());
         }
+    }
+
+    #[test]
+    fn gateway_wrapper_preserves_verified_signature_capability() {
+        use sdkwork_web_core::WebRequestContextResolver as _;
+
+        let resolver = resolver_over(ScriptedInner::default());
+        assert!(
+            resolver.uses_verified_signatures(),
+            "deploy admission must see the IAM resolver's signature-verification capability through the gateway wrapper"
+        );
     }
 }
