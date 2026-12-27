@@ -8,6 +8,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "foundation-deployments")]
+use sdkwork_api_deployments_assembly::GatewayAdmissionSource as _;
+
 const CHANNEL: &str = "sdkwork_deploy_app_changed";
 pub const RUNTIME_MIGRATION: &str = "/backend/v3/api/apps";
 pub use crate::deploy_app_refresh::{RedisRefreshBackend, RefreshBackend};
@@ -59,7 +62,11 @@ impl<T: DeployAppSource + ?Sized> DeployAppSource for Arc<T> {
 pub trait DeployAppSource: Send + Sync {
     async fn snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> {
         let application = self.load(tenant, app).await?;
-        Ok(AdmissionSnapshot { application, revision: 0, uuid: None })
+        Ok(AdmissionSnapshot {
+            application,
+            revision: 0,
+            uuid: None,
+        })
     }
     async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String>;
     async fn shared_store(&self, ttl: Duration) -> Result<Option<Arc<dyn RefreshBackend>>, String> {
@@ -73,14 +80,33 @@ pub trait DeployAppSource: Send + Sync {
 }
 
 #[cfg(feature = "foundation-deployments")]
+pub struct DeploymentAdmissionSource {
+    source: Arc<dyn sdkwork_api_deployments_assembly::GatewayAdmissionSource>,
+}
+
+#[cfg(feature = "foundation-deployments")]
+impl DeploymentAdmissionSource {
+    pub fn new(source: Arc<dyn sdkwork_api_deployments_assembly::GatewayAdmissionSource>) -> Self {
+        Self { source }
+    }
+}
+
+#[cfg(feature = "foundation-deployments")]
 #[async_trait]
-impl DeployAppSource for sdkwork_intelligence_deploy_repository_sqlx::DeployRepository {
+impl DeployAppSource for DeploymentAdmissionSource {
     async fn load(&self, tenant: &str, app: &str) -> Result<Option<DeployApplication>, String> {
-        Ok(self.snapshot(tenant, app).await?.application)
+        Ok(self
+            .source
+            .admission_snapshot(tenant, app)
+            .await?
+            .map(|row| DeployApplication {
+                id: row.app_id,
+                tenant_id: row.tenant_id,
+                app_status: row.status,
+            }))
     }
     async fn snapshot(&self, tenant: &str, app: &str) -> Result<AdmissionSnapshot, String> {
-        use sdkwork_deploy_core::GatewayAdmissionSource;
-        let snapshot = self.admission_snapshot(tenant, app).await?;
+        let snapshot = self.source.admission_snapshot(tenant, app).await?;
         Ok(match snapshot {
             Some(row) => AdmissionSnapshot {
                 application: Some(DeployApplication {
@@ -91,7 +117,11 @@ impl DeployAppSource for sdkwork_intelligence_deploy_repository_sqlx::DeployRepo
                 revision: row.version,
                 uuid: Some(row.uuid),
             },
-            None => AdmissionSnapshot { application: None, revision: 0, uuid: None },
+            None => AdmissionSnapshot {
+                application: None,
+                revision: 0,
+                uuid: None,
+            },
         })
     }
 }
@@ -134,11 +164,20 @@ pub async fn listen_for_broker_changes(
             let _ = (&changed.uuid, changed.version);
             if let Err(error) = invalidator.repopulate_shared(&tenant, &id).await {
                 invalidator.invalidate(&tenant, &id);
-                invalidator.cache.refreshes.lock().unwrap_or_else(|e| e.into_inner()).remove(&(tenant.clone(), id.clone()));
+                invalidator
+                    .cache
+                    .refreshes
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&(tenant.clone(), id.clone()));
                 // Probe the same transactional fence used by reads. Only
                 // a confirmed Redis outage requests connection replacement.
                 if let Some(backend) = &invalidator.cache.backend {
-                    match invalidator.cache.timeout_call(backend.fence(&tenant, &id)).await {
+                    match invalidator
+                        .cache
+                        .timeout_call(backend.fence(&tenant, &id))
+                        .await
+                    {
                         Ok(_) => {}
                         Err(probe) => return Err("deploy invalidation transport lost".into()),
                     }
@@ -199,22 +238,34 @@ impl Invalidator {
         Ok(())
     }
     pub async fn repopulate(&self, tenant: &str, app: &str) {
-        let key=(tenant.to_owned(),app.to_owned());
-        let generation=self.cache.state.lock().unwrap_or_else(|e| e.into_inner()).generation;
-        let value=match self.cache.owner_snapshot(tenant,app).await {
-            Ok(value)=>value,
-            Err(error)=>{
+        let key = (tenant.to_owned(), app.to_owned());
+        let generation = self
+            .cache
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .generation;
+        let value = match self.cache.owner_snapshot(tenant, app).await {
+            Ok(value) => value,
+            Err(error) => {
                 tracing::warn!(%tenant,%app,%error,"deploy app status invalidation reload failed");
-                self.invalidate(tenant,app);
+                self.invalidate(tenant, app);
                 return;
             }
         };
         let revision = u64::from(value.is_some());
         let ttl = self.cache.ttl.as_millis() as u64;
         if self.cache.backend.is_none() {
-            self.cache.commit_at_revision(key,value,Some(generation),revision,ttl);
+            self.cache
+                .commit_at_revision(key, value, Some(generation), revision, ttl);
         } else {
-            let _ = self.cache.state.lock().unwrap_or_else(|e| e.into_inner()).entries.remove(&key);
+            let _ = self
+                .cache
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entries
+                .remove(&key);
             // Only an authorized owner performs this publication. The version
             // comes from the source snapshot, not an ordering of notifications.
             if let Err(error) = self.cache.load(key, None).await {
@@ -228,11 +279,23 @@ impl Invalidator {
             return Ok(());
         }
         let key = (tenant.to_owned(), app.to_owned());
-        let slot = self.cache.refreshes.lock().unwrap_or_else(|e| e.into_inner())
-            .entry(key).or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))).clone();
-        let _guard = self.cache.timeout_call(async move { Ok(slot.lock_owned().await) }).await?;
+        let slot = self
+            .cache
+            .refreshes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(key)
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+            .clone();
+        let _guard = self
+            .cache
+            .timeout_call(async move { Ok(slot.lock_owned().await) })
+            .await?;
         self.cache.invalidate_shared(tenant, app).await?;
-        self.cache.load((tenant.to_owned(), app.to_owned()), None).await.map(|_| ())
+        self.cache
+            .load((tenant.to_owned(), app.to_owned()), None)
+            .await
+            .map(|_| ())
     }
 }
 
@@ -265,7 +328,11 @@ impl Entry {
         if self.application.is_some() {
             return self.expires_at;
         }
-        if expired { now } else { self.expires_at.min(now + period) }
+        if expired {
+            now
+        } else {
+            self.expires_at.min(now + period)
+        }
     }
 }
 
@@ -278,7 +345,10 @@ impl PolicyCache {
     pub fn new(source: Arc<dyn DeployAppSource>, ttl_seconds: u64, capacity: usize) -> Arc<Self> {
         Arc::new(Self {
             source,
-            state: Arc::new(Mutex::new(CacheState { entries: HashMap::new(), generation: 0 })),
+            state: Arc::new(Mutex::new(CacheState {
+                entries: HashMap::new(),
+                generation: 0,
+            })),
             ttl: Duration::from_secs(ttl_seconds),
             capacity,
             timeout: Duration::from_secs(2),
@@ -289,7 +359,9 @@ impl PolicyCache {
     }
 
     pub fn invalidator(self: &Arc<Self>) -> Invalidator {
-        Invalidator { cache: Arc::clone(self) }
+        Invalidator {
+            cache: Arc::clone(self),
+        }
     }
 
     pub async fn with_redis(self: &Arc<Self>, environment: &str) -> Result<Arc<Self>, String> {
@@ -313,13 +385,20 @@ impl PolicyCache {
         if url.trim().is_empty() {
             return Err("deploy status Redis URL must not be empty".into());
         }
-        let backend = RedisRefreshBackend::connect_staged(url.trim(), environment, self.clone()).await?;
+        let backend =
+            RedisRefreshBackend::connect_staged(url.trim(), environment, self.clone()).await?;
         let backend: Arc<dyn RefreshBackend> = Arc::new(backend);
         let result = Arc::new(Self {
             source: Arc::clone(&self.source),
-            state: Arc::new(Mutex::new(CacheState { entries: HashMap::new(), generation: 0 })),
+            state: Arc::new(Mutex::new(CacheState {
+                entries: HashMap::new(),
+                generation: 0,
+            })),
             refreshes: Mutex::new(HashMap::new()),
-            ttl: self.ttl, capacity: self.capacity, backend: Some(backend), timeout: self.timeout,
+            ttl: self.ttl,
+            capacity: self.capacity,
+            backend: Some(backend),
+            timeout: self.timeout,
             routes: Arc::clone(&self.routes),
         });
         // Parent caches are not a second distributed transport.
@@ -332,10 +411,19 @@ impl PolicyCache {
     ) -> Result<Option<DeployApplication>, String> {
         let (tenant, app) = (&key.0, &key.1);
         if let Some(backend) = &self.backend {
-            if let Some((snapshot, remaining)) = self.timeout_call(backend.read(tenant, app, self.ttl.as_millis() as u64)).await? {
+            if let Some((snapshot, remaining)) = self
+                .timeout_call(backend.read(tenant, app, self.ttl.as_millis() as u64))
+                .await?
+            {
                 if remaining > 0 {
                     let application = self.validate_snapshot(tenant, app, &snapshot)?;
-                    if self.commit_at_revision(key.clone(), application.clone(), generation, snapshot.revision as u64, remaining) {
+                    if self.commit_at_revision(
+                        key.clone(),
+                        application.clone(),
+                        generation,
+                        snapshot.revision as u64,
+                        remaining,
+                    ) {
                         return Ok(application);
                     }
                     return Err("deploy status changed during cache lookup".into());
@@ -354,33 +442,77 @@ impl PolicyCache {
             }
         };
         if let Some(backend) = &self.backend {
-            let shared = self.timeout_call(backend.read(tenant, app, self.ttl.as_millis() as u64)).await?;
+            let shared = self
+                .timeout_call(backend.read(tenant, app, self.ttl.as_millis() as u64))
+                .await?;
             if let Some((cached, ttl)) = shared.filter(|(_, ttl)| *ttl > 0) {
                 let application = self.validate_snapshot(tenant, app, &cached)?;
-                if generation.is_some_and(|version| self.state.lock().unwrap_or_else(|e| e.into_inner()).generation != version) {
+                if generation.is_some_and(|version| {
+                    self.state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .generation
+                        != version
+                }) {
                     return Err("deploy status changed during cache lookup".into());
                 }
-                if self.commit_at_revision(key.clone(), application.clone(), generation, cached.revision as u64, ttl) {
+                if self.commit_at_revision(
+                    key.clone(),
+                    application.clone(),
+                    generation,
+                    cached.revision as u64,
+                    ttl,
+                ) {
                     return Ok(application);
                 }
                 return Err("deploy status changed during cache lookup".into());
             }
         }
         if self.backend.is_some() && snapshot.is_none() {
-            let Some(backend) = &self.backend else { return Ok(None); };
+            let Some(backend) = &self.backend else {
+                return Ok(None);
+            };
             let begin = self.timeout_call(backend.fence(tenant, app)).await?;
             if self.owner_snapshot(tenant, app).await?.is_none() {
                 let epoch = self.timeout_call(backend.fence(tenant, app)).await?;
-                if epoch != begin { return Err("deploy absence changed during refresh".into()); }
-                let tombstone = AdmissionSnapshot { application: None, uuid: Some(format!("absent-{epoch}")), revision: 0 };
-                        if self.timeout_call(backend.publish_revision(
-                        crate::deploy_app_refresh::LeaseKey { tenant, app, owner: "", epoch },
-                        &tombstone, self.ttl.as_millis() as u64, epoch as i64,
-                    )).await? {
-                        if generation.is_some_and(|version| self.state.lock().unwrap_or_else(|e| e.into_inner()).generation != version) {
-                            return Err("deploy absence changed during caching".into());
-                        }
-                    if !self.commit_at_revision(key.clone(), None, generation, epoch, self.ttl.as_millis() as u64) {
+                if epoch != begin {
+                    return Err("deploy absence changed during refresh".into());
+                }
+                let tombstone = AdmissionSnapshot {
+                    application: None,
+                    uuid: Some(format!("absent-{epoch}")),
+                    revision: 0,
+                };
+                if self
+                    .timeout_call(backend.publish_revision(
+                        crate::deploy_app_refresh::LeaseKey {
+                            tenant,
+                            app,
+                            owner: "",
+                            epoch,
+                        },
+                        &tombstone,
+                        self.ttl.as_millis() as u64,
+                        epoch as i64,
+                    ))
+                    .await?
+                {
+                    if generation.is_some_and(|version| {
+                        self.state
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .generation
+                            != version
+                    }) {
+                        return Err("deploy absence changed during caching".into());
+                    }
+                    if !self.commit_at_revision(
+                        key.clone(),
+                        None,
+                        generation,
+                        epoch,
+                        self.ttl.as_millis() as u64,
+                    ) {
                         return Err("deploy absence changed during caching".into());
                     }
                     return Ok(None);
@@ -406,18 +538,26 @@ impl PolicyCache {
         let mut local_revision = None;
         let mut shared_value = None;
         while let Some(backend) = &self.backend {
-            if shared_attempts >= 2 || shared_value.is_some() { break; }
+            if shared_attempts >= 2 || shared_value.is_some() {
+                break;
+            }
             shared_attempts += 1;
             value = original.clone();
-            if let Some(owner) =
-                self.timeout_call(backend.acquire_lease(tenant, app, 10_000)).await?
+            if let Some(owner) = self
+                .timeout_call(backend.acquire_lease(tenant, app, 10_000))
+                .await?
             {
                 let before = match self.timeout_call(backend.fence(tenant, app)).await {
                     Ok(epoch) => epoch,
                     Err(error) => {
-                        let _ = self.timeout_call(backend.release(crate::deploy_app_refresh::LeaseKey {
-                            tenant, app, owner: &owner, epoch: 0,
-                        })).await;
+                        let _ = self
+                            .timeout_call(backend.release(crate::deploy_app_refresh::LeaseKey {
+                                tenant,
+                                app,
+                                owner: &owner,
+                                epoch: 0,
+                            }))
+                            .await;
                         return Err(error);
                     }
                 };
@@ -434,9 +574,14 @@ impl PolicyCache {
                     uuid: Some(format!("source-{revision}-{owner}")),
                     application: value.clone(),
                 };
-                let write = self.timeout_call(backend.publish_revision(
-                    lease, &snapshot, self.ttl.as_millis() as u64, revision as i64,
-                )).await;
+                let write = self
+                    .timeout_call(backend.publish_revision(
+                        lease,
+                        &snapshot,
+                        self.ttl.as_millis() as u64,
+                        revision as i64,
+                    ))
+                    .await;
                 if write.as_ref().is_ok_and(|published| *published) {
                     local_revision = Some(revision);
                 } else {
@@ -448,25 +593,42 @@ impl PolicyCache {
                     shared_value = Some(None);
                 }
                 let release = self.timeout_call(backend.release(lease)).await;
-                if !write.as_ref().is_ok_and(|published| *published) || release.is_err() || local_revision.is_none() {
+                if !write.as_ref().is_ok_and(|published| *published)
+                    || release.is_err()
+                    || local_revision.is_none()
+                {
                     return Err("deploy status could not commit shared state".into());
                 }
             }
         }
         let _ = local_revision;
         if let Some(mut value) = shared_value {
-            let confirmed = self.backend.as_ref().ok_or("deploy distributed read missing")?;
-            let record = self.timeout_call(confirmed.read(tenant, app, self.ttl.as_millis() as u64)).await?;
+            let confirmed = self
+                .backend
+                .as_ref()
+                .ok_or("deploy distributed read missing")?;
+            let record = self
+                .timeout_call(confirmed.read(tenant, app, self.ttl.as_millis() as u64))
+                .await?;
             match record {
                 Some((snapshot, remaining)) if remaining > 0 => {
                     let application = self.validate_snapshot(tenant, app, &snapshot)?;
-                    let revision = u64::try_from(snapshot.revision).map_err(|_| "invalid deploy revision")?;
+                    let revision =
+                        u64::try_from(snapshot.revision).map_err(|_| "invalid deploy revision")?;
                     if shared_attempts < 2 && value.as_ref() != application.as_ref() {
                         value = application.clone();
                     }
-                    let _ = self.commit_at_revision(key.clone(), application.clone(), generation, revision, remaining);
+                    let _ = self.commit_at_revision(
+                        key.clone(),
+                        application.clone(),
+                        generation,
+                        revision,
+                        remaining,
+                    );
                     return match (value, application) {
-                        (Some(previous), Some(current)) if previous != current => Err("deploy shared snapshot changed on confirmation".into()),
+                        (Some(previous), Some(current)) if previous != current => {
+                            Err("deploy shared snapshot changed on confirmation".into())
+                        }
                         (_, current) => Ok(current),
                     };
                 }
@@ -490,7 +652,12 @@ impl PolicyCache {
         snapshot: &AdmissionSnapshot,
     ) -> Result<Option<DeployApplication>, String> {
         let Some(loaded) = &snapshot.application else {
-            return if snapshot.revision >= 0 && snapshot.uuid.as_deref().is_some_and(|uuid| !uuid.is_empty()) {
+            return if snapshot.revision >= 0
+                && snapshot
+                    .uuid
+                    .as_deref()
+                    .is_some_and(|uuid| !uuid.is_empty())
+            {
                 Ok(None)
             } else {
                 Err("invalid deploy status owner snapshot".into())
@@ -500,7 +667,10 @@ impl PolicyCache {
             || loaded.id != app
             || loaded.tenant_id != tenant
             || snapshot.uuid.as_deref().is_none_or(|uuid| uuid.is_empty())
-            || !matches!(loaded.app_status.as_str(), "ACTIVE" | "DRAFT" | "PAUSED" | "ARCHIVED")
+            || !matches!(
+                loaded.app_status.as_str(),
+                "ACTIVE" | "DRAFT" | "PAUSED" | "ARCHIVED"
+            )
         {
             return Err("invalid deploy status owner snapshot".into());
         }
@@ -552,8 +722,14 @@ impl PolicyCache {
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
                 tick.tick().await;
-                let keys: Vec<_> = cache.state.lock().unwrap_or_else(|e| e.into_inner())
-                    .entries.keys().cloned().collect();
+                let keys: Vec<_> = cache
+                    .state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .entries
+                    .keys()
+                    .cloned()
+                    .collect();
                 for (tenant, app) in keys {
                     if let Err(error) = cache.refresh_entry(&tenant, &app).await {
                         tracing::warn!(%tenant, %app, %error, "deploy application periodic refresh failed");
@@ -567,8 +743,10 @@ impl PolicyCache {
     fn lookup(&self, key: &(String, String)) -> Lookup {
         let _ = key;
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(entry) =
-            state.entries.get(key).filter(|entry| entry.expires_at > Instant::now())
+        if let Some(entry) = state
+            .entries
+            .get(key)
+            .filter(|entry| entry.expires_at > Instant::now())
         {
             return Lookup::Hit(entry.application.clone());
         }
@@ -604,8 +782,18 @@ impl PolicyCache {
         }
         let now = Instant::now();
         let expires_at = now + Duration::from_millis(ttl_ms).min(self.ttl);
-        let expires_at = state.entries.get(&key).map_or(expires_at, |entry| entry.due_at(now, self.ttl, false));
-        state.entries.insert(key, Entry { application, revision, expires_at });
+        let expires_at = state
+            .entries
+            .get(&key)
+            .map_or(expires_at, |entry| entry.due_at(now, self.ttl, false));
+        state.entries.insert(
+            key,
+            Entry {
+                application,
+                revision,
+                expires_at,
+            },
+        );
         if self.backend.is_some() {
             state.generation = state.generation.wrapping_add(1);
         }
@@ -631,7 +819,10 @@ impl PolicyCache {
             .map_err(|_| "deploy status refresh is busy".to_owned())?;
         if self.backend.is_some() {
             let snapshot = match self.lookup(&key) {
-                Lookup::Miss(generation) => self.load((tenant.to_owned(), app.to_owned()), Some(generation)).await,
+                Lookup::Miss(generation) => {
+                    self.load((tenant.to_owned(), app.to_owned()), Some(generation))
+                        .await
+                }
                 Lookup::Hit(_) => self.load_reviewed(tenant, app, None).await,
             }?;
             drop(guard);
@@ -640,7 +831,13 @@ impl PolicyCache {
         drop(guard);
         self.load(key, None).await
     }
-    async fn verify_hit(&self, application: Option<DeployApplication>, key: &(String, String), tenant: &str, app: &str) -> Result<DeployApplication, DeployAppError> {
+    async fn verify_hit(
+        &self,
+        application: Option<DeployApplication>,
+        key: &(String, String),
+        tenant: &str,
+        app: &str,
+    ) -> Result<DeployApplication, DeployAppError> {
         let value = application.ok_or(DeployAppError::NotFound)?;
         if self.backend.is_none() {
             let _ = key;
@@ -648,14 +845,31 @@ impl PolicyCache {
         }
         self.refresh_coordinated(tenant, app).await
     }
-    async fn load_reviewed(&self, tenant: &str, app: &str, generation: Option<u64>) -> Result<Option<DeployApplication>, String> {
-        self.load((tenant.to_owned(), app.to_owned()), generation).await
+    async fn load_reviewed(
+        &self,
+        tenant: &str,
+        app: &str,
+        generation: Option<u64>,
+    ) -> Result<Option<DeployApplication>, String> {
+        self.load((tenant.to_owned(), app.to_owned()), generation)
+            .await
     }
-    async fn refresh_coordinated(&self, tenant: &str, app: &str) -> Result<DeployApplication, DeployAppError> {
+    async fn refresh_coordinated(
+        &self,
+        tenant: &str,
+        app: &str,
+    ) -> Result<DeployApplication, DeployAppError> {
         let key = (tenant.to_owned(), app.to_owned());
-        let slot = self.refreshes.lock().unwrap_or_else(|e| e.into_inner())
-            .entry(key).or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))).clone();
-        let _guard = self.timeout_call(async move { Ok(slot.lock_owned().await) }).await
+        let slot = self
+            .refreshes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(key)
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+            .clone();
+        let _guard = self
+            .timeout_call(async move { Ok(slot.lock_owned().await) })
+            .await
             .map_err(DeployAppError::Unavailable)?;
         match self.load_reviewed(tenant, app, None).await {
             Ok(Some(value)) => Ok(value),
@@ -679,21 +893,33 @@ impl PolicyCache {
             let mut delay = Duration::from_millis(100);
             let mut failures: u32 = 0;
             let backoff = |failures: u32| {
-                let jitter = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) % 100) as u64;
+                let jitter = (std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.subsec_nanos())
+                    .unwrap_or(0)
+                    % 100) as u64;
                 let base = 100u64.saturating_mul(1u64 << failures.min(7));
                 Duration::from_millis((base / 2 + (base / 2 * jitter / 100)).min(10_000))
             };
             loop {
                 tokio::time::sleep(delay).await;
                 let started = Instant::now();
-                match listener_cache.source.listen(listener_cache.invalidator()).await {
+                match listener_cache
+                    .source
+                    .listen(listener_cache.invalidator())
+                    .await
+                {
                     Ok(()) => {
-                        tracing::warn!("deploy application invalidation listener returned; resubscribing");
+                        tracing::warn!(
+                            "deploy application invalidation listener returned; resubscribing"
+                        );
                         delay = backoff(failures);
                         failures = failures.min(7).saturating_add(1);
                     }
                     Err(error) => {
-                        if started.elapsed() >= Duration::from_secs(30) { failures = 0; }
+                        if started.elapsed() >= Duration::from_secs(30) {
+                            failures = 0;
+                        }
                         tracing::warn!(%error, "deploy application invalidation listener disconnected; retrying");
                         delay = backoff(failures);
                         failures = failures.min(7).saturating_add(1);
@@ -736,37 +962,75 @@ impl DeployAppPolicy for PolicyCache {
                 return self.verify_hit(application, &key, tenant_id, app_id).await;
             }
             Lookup::Miss(generation) => {
-                let slot = self.refreshes.lock().unwrap_or_else(|e| e.into_inner())
-                    .entry(key.clone()).or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))).clone();
-                let _guard = match self.timeout_call(async move { Ok(slot.lock_owned().await) }).await {
+                let slot = self
+                    .refreshes
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .entry(key.clone())
+                    .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+                    .clone();
+                let _guard = match self
+                    .timeout_call(async move { Ok(slot.lock_owned().await) })
+                    .await
+                {
                     Ok(guard) => guard,
                     Err(error) => return Err(DeployAppError::Unavailable(error)),
                 };
                 // A completed refresh is a valid coalescing result for waiters;
                 // for a failed owner, bypass the start cache or fail closed.
-                if self.backend.is_none() && self.state.lock().unwrap_or_else(|e| e.into_inner()).generation != generation {
-                    let key=(tenant_id.to_owned(),app_id.to_owned());
-                    let snapshot=self.owner_snapshot(&key.0,&key.1).await.map_err(DeployAppError::Unavailable)?;
-                    let revision=u64::from(snapshot.is_some());
-                    if !self.commit_at_revision(key.clone(),snapshot.clone(),None,revision,self.ttl.as_millis() as u64) {
-                        return Err(DeployAppError::Unavailable("deploy status changed during local refresh".into()));
+                if self.backend.is_none()
+                    && self
+                        .state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .generation
+                        != generation
+                {
+                    let key = (tenant_id.to_owned(), app_id.to_owned());
+                    let snapshot = self
+                        .owner_snapshot(&key.0, &key.1)
+                        .await
+                        .map_err(DeployAppError::Unavailable)?;
+                    let revision = u64::from(snapshot.is_some());
+                    if !self.commit_at_revision(
+                        key.clone(),
+                        snapshot.clone(),
+                        None,
+                        revision,
+                        self.ttl.as_millis() as u64,
+                    ) {
+                        return Err(DeployAppError::Unavailable(
+                            "deploy status changed during local refresh".into(),
+                        ));
                     }
                     return snapshot.ok_or(DeployAppError::NotFound);
                 }
                 if self.backend.is_some() {
                     match self.lookup(&key) {
-                        Lookup::Hit(application) => return self.verify_hit(application, &key, tenant_id, app_id).await,
-                        Lookup::Miss(_) => return match self.load(key.clone(), Some(generation)).await {
-                            Ok(Some(value)) => Ok(value),
-                            Ok(None) => Err(DeployAppError::NotFound),
-                            Err(error) => Err(DeployAppError::Unavailable(error)),
-                        },
+                        Lookup::Hit(application) => {
+                            return self.verify_hit(application, &key, tenant_id, app_id).await
+                        }
+                        Lookup::Miss(_) => {
+                            return match self.load(key.clone(), Some(generation)).await {
+                                Ok(Some(value)) => Ok(value),
+                                Ok(None) => Err(DeployAppError::NotFound),
+                                Err(error) => Err(DeployAppError::Unavailable(error)),
+                            }
+                        }
                     }
-                } else if self.state.lock().unwrap_or_else(|e| e.into_inner()).generation != generation {
+                } else if self
+                    .state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .generation
+                    != generation
+                {
                     self.load(key, None).await
                 } else {
                     match self.lookup(&key) {
-                        Lookup::Hit(application) => return self.verify_hit(application, &key, tenant_id, app_id).await,
+                        Lookup::Hit(application) => {
+                            return self.verify_hit(application, &key, tenant_id, app_id).await
+                        }
                         Lookup::Miss(generation) => self.load(key, Some(generation)).await,
                     }
                 }

@@ -2,13 +2,16 @@
 //! an epoch-checked lease; readers check the namespace generation and freshness.
 //! Cache hits remain subject to the local freshness deadline and fail closed.
 
+use crate::deploy_app_admission::cache_capacity;
 use crate::deploy_app_admission::{
     AdmissionSnapshot, DeployAppSource, PolicyCache, RefreshBackend as CacheRefreshBackend,
 };
-use crate::deploy_app_admission::cache_capacity;
 use async_trait::async_trait;
 use redis::Script;
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 #[async_trait]
 pub trait RefreshBackend: Send + Sync {
@@ -60,8 +63,14 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         }
         let row: Option<(String, String)> = self
             .command(
-                &self.scripts[0], READ,
-                &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch"), self.key("", "", "generation")], (max_ttl_ms,),
+                &self.scripts[0],
+                READ,
+                &[
+                    self.key(tenant, app, "value"),
+                    self.key(tenant, app, "epoch"),
+                    self.key("", "", "generation"),
+                ],
+                (max_ttl_ms,),
             )
             .await?;
         let Some((encoded, remaining)) = row else {
@@ -70,15 +79,19 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         if encoded.is_empty() || remaining.is_empty() {
             return Err("invalid deploy cache record".into());
         }
-        let remaining: u64 =
-            remaining.parse().map_err(|_| "invalid deploy cache TTL".to_owned())?;
+        let remaining: u64 = remaining
+            .parse()
+            .map_err(|_| "invalid deploy cache TTL".to_owned())?;
         if remaining == 0 || remaining > max_ttl_ms || remaining > 86_400_000 {
             return Err("invalid deploy cache TTL".into());
         }
         let snapshot: AdmissionSnapshot =
             serde_json::from_str(&encoded).map_err(|_| "invalid deploy cache record".to_owned())?;
         if snapshot.uuid.as_deref().is_none_or(str::is_empty)
-            || snapshot.application.as_ref().is_some_and(|a| a.tenant_id != tenant || a.id != app)
+            || snapshot
+                .application
+                .as_ref()
+                .is_some_and(|a| a.tenant_id != tenant || a.id != app)
         {
             return Err("invalid deploy cache identity".into());
         }
@@ -102,8 +115,9 @@ impl CacheRefreshBackend for RedisRefreshBackend {
             .collect::<String>()
             .to_ascii_uppercase();
         let lease_key = self.key(tenant, app, "lease");
-        let acquired: i64 =
-            self.command(&self.scripts[1], ACQUIRE, &[lease_key], (&owner, lease_ms)).await?;
+        let acquired: i64 = self
+            .command(&self.scripts[1], ACQUIRE, &[lease_key], (&owner, lease_ms))
+            .await?;
         Ok((acquired == 1).then_some(owner))
     }
     async fn publish(
@@ -112,7 +126,8 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         snapshot: &AdmissionSnapshot,
         ttl_ms: u64,
     ) -> Result<bool, String> {
-        self.publish_revision(key, snapshot, ttl_ms, snapshot.revision).await
+        self.publish_revision(key, snapshot, ttl_ms, snapshot.revision)
+            .await
     }
     async fn publish_revision(
         &self,
@@ -126,15 +141,23 @@ impl CacheRefreshBackend for RedisRefreshBackend {
             || key.owner.is_empty()
             || (key.epoch == 0 && snapshot.application.is_some())
             || snapshot.uuid.as_deref().is_none_or(str::is_empty)
-            || self.policy.validate_snapshot(key.tenant, key.app, snapshot).is_err()
+            || self
+                .policy
+                .validate_snapshot(key.tenant, key.app, snapshot)
+                .is_err()
         {
             return Err("invalid deploy publication".into());
         }
         let mut snapshot = snapshot.clone();
-        snapshot.revision = if snapshot.application.is_none() { 0 } else { revision };
+        snapshot.revision = if snapshot.application.is_none() {
+            0
+        } else {
+            revision
+        };
         let encoded = serde_json::to_string(&snapshot)
             .map_err(|_| "deploy cache record encoding failed".to_owned())?;
-        let published: i64 = self.command(
+        let published: i64 = self
+            .command(
                 &self.scripts[2],
                 PUBLISH,
                 &[
@@ -144,7 +167,8 @@ impl CacheRefreshBackend for RedisRefreshBackend {
                     self.key("", "", "generation"),
                 ],
                 (key.owner, encoded, ttl_ms, key.epoch),
-            ).await?;
+            )
+            .await?;
         Ok(published == 1)
     }
     async fn release(&self, key: LeaseKey<'_>) -> Result<(), String> {
@@ -159,7 +183,10 @@ impl CacheRefreshBackend for RedisRefreshBackend {
             .command(
                 &self.scripts[4],
                 INVALIDATE,
-                &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch")],
+                &[
+                    self.key(tenant, app, "value"),
+                    self.key(tenant, app, "epoch"),
+                ],
                 &[""],
             )
             .await?;
@@ -177,11 +204,14 @@ impl CacheRefreshBackend for RedisRefreshBackend {
         }
         let result: i64 = self
             .command(
-            &self.scripts[4],
-            INVALIDATE,
-            &[self.key(tenant, app, "value"), self.key(tenant, app, "epoch")],
-            &[""],
-        )
+                &self.scripts[4],
+                INVALIDATE,
+                &[
+                    self.key(tenant, app, "value"),
+                    self.key(tenant, app, "epoch"),
+                ],
+                &[""],
+            )
             .await?;
         result.try_into().map_err(|_| "invalid deploy epoch".into())
     }
@@ -264,8 +294,15 @@ pub struct RedisRefreshBackend {
     policy: Arc<crate::deploy_app_admission::PolicyCache>,
 }
 impl RedisRefreshBackend {
-    async fn expire_records(&self, tenant: &str, app: &str, max_ttl: Duration) -> Result<(), String> {
-        let ttl = i64::try_from(max_ttl.as_millis()).unwrap_or(i64::MAX).clamp(1, 86_400_000);
+    async fn expire_records(
+        &self,
+        tenant: &str,
+        app: &str,
+        max_ttl: Duration,
+    ) -> Result<(), String> {
+        let ttl = i64::try_from(max_ttl.as_millis())
+            .unwrap_or(i64::MAX)
+            .clamp(1, 86_400_000);
         let _: i64 = self.command(&self.scripts[0],
             "local ttl=redis.call('PTTL',KEYS[1]); if ttl > tonumber(ARGV[1]) then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end; return ttl",
             &[self.key(tenant, app, "value")], (ttl,)).await?;
@@ -283,10 +320,16 @@ impl RedisRefreshBackend {
         backend.policy = policy.clone_with_redis(url.trim(), environment).await?;
         Ok(backend)
     }
-    pub(crate) async fn connect_staged(url: &str, environment: &str, policy: Arc<PolicyCache>) -> Result<Self, String> {
+    pub(crate) async fn connect_staged(
+        url: &str,
+        environment: &str,
+        policy: Arc<PolicyCache>,
+    ) -> Result<Self, String> {
         if environment.trim().is_empty()
             || environment.chars().count() > 64
-            || !environment.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            || !environment
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
         {
             return Err("deploy status cache needs an isolated alphanumeric, dash or underscore environment namespace".into());
         }
@@ -313,7 +356,9 @@ impl RedisRefreshBackend {
         let generation: Option<String> = tokio::time::timeout(
             Duration::from_secs(2),
             redis::cmd("GET")
-                .arg(format!("sdkwork:gateway:deploy-status:v1:{environment}:generation::"))
+                .arg(format!(
+                    "sdkwork:gateway:deploy-status:v1:{environment}:generation::"
+                ))
                 .query_async(&mut client),
         )
         .await
@@ -341,13 +386,14 @@ impl RedisRefreshBackend {
     fn key(&self, tenant: &str, app: &str, kind: &str) -> String {
         // Namespace generation has no tenant or application component.
         if kind == "generation" {
-            return format!("{prefix}:generation::", prefix=self.prefix);
+            return format!("{prefix}:generation::", prefix = self.prefix);
         }
-        format!("{}:{kind}:{}:{}",self.prefix, tenant, app)
+        format!("{}:{kind}:{}:{}", self.prefix, tenant, app)
     }
     async fn release_key(&self, key: LeaseKey<'_>) -> Result<i64, String> {
         let lease = self.key(key.tenant, key.app, "lease");
-        self.command(&self.scripts[3], RELEASE, &[lease], (key.owner,)).await
+        self.command(&self.scripts[3], RELEASE, &[lease], (key.owner,))
+            .await
     }
     async fn eval<T: redis::FromRedisValue>(
         conn: &mut (impl redis::aio::ConnectionLike + Send),
@@ -363,7 +409,10 @@ impl RedisRefreshBackend {
         }
         args.write_redis_args(&mut command);
         let raw = conn.req_packed_command(&command);
-        let value = tokio::time::timeout(Duration::from_secs(2), raw).await.map_err(|_| "deploy cache Redis timeout".to_owned())?.map_err(|_| "deploy cache Redis transport failed".to_owned())?;
+        let value = tokio::time::timeout(Duration::from_secs(2), raw)
+            .await
+            .map_err(|_| "deploy cache Redis timeout".to_owned())?
+            .map_err(|_| "deploy cache Redis transport failed".to_owned())?;
         redis::from_redis_value::<T>(value)
             .map_err(|_| "deploy status cache Redis command failed".to_owned())
     }

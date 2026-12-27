@@ -21,9 +21,15 @@ impl Default for GatewayDeployAppConfig {
             cache_capacity: 4096,
             trusted_issuers: vec!["sdkwork-iam-local".to_owned()],
             required_claims: vec![
-                "tenant_id".to_owned(), "user_id".to_owned(), "session_id".to_owned(),
-                "login_scope".to_owned(), "token_type".to_owned(), "token_version".to_owned(),
-                "exp".to_owned(), "iss".to_owned(), "aud".to_owned(),
+                "tenant_id".to_owned(),
+                "user_id".to_owned(),
+                "session_id".to_owned(),
+                "login_scope".to_owned(),
+                "token_type".to_owned(),
+                "token_version".to_owned(),
+                "exp".to_owned(),
+                "iss".to_owned(),
+                "aud".to_owned(),
             ],
         }
     }
@@ -37,15 +43,34 @@ impl GatewayDeployAppConfig {
         if self.enabled && !(64..=100_000).contains(&self.cache_capacity) {
             return Err("deployApp.cacheCapacity must be between 64 and 100000".to_owned());
         }
-        if self.enabled && (self.trusted_issuers.is_empty()
-            || self.trusted_issuers.iter().any(|issuer| issuer.trim().is_empty()))
+        if self.enabled
+            && (self.trusted_issuers.is_empty()
+                || self
+                    .trusted_issuers
+                    .iter()
+                    .any(|issuer| issuer.trim().is_empty()))
         {
-            return Err("deployApp.trustedIssuers requires explicit non-empty trusted issuers".to_owned());
+            return Err(
+                "deployApp.trustedIssuers requires explicit non-empty trusted issuers".to_owned(),
+            );
         }
-        if self.enabled && self.required_claims.iter().any(|claim| ![
-            "tenant_id", "user_id", "session_id", "login_scope", "organization_id",
-            "token_type", "token_version", "exp", "iss", "aud",
-        ].contains(&claim.as_str())) {
+        if self.enabled
+            && self.required_claims.iter().any(|claim| {
+                ![
+                    "tenant_id",
+                    "user_id",
+                    "session_id",
+                    "login_scope",
+                    "organization_id",
+                    "token_type",
+                    "token_version",
+                    "exp",
+                    "iss",
+                    "aud",
+                ]
+                .contains(&claim.as_str())
+            })
+        {
             return Err("deployApp.requiredClaims contains an unsupported claim".to_owned());
         }
         Ok(())

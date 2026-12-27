@@ -1174,7 +1174,9 @@ impl GatewayRuntimeConfig {
     }
 
     pub fn validate(&self) -> Result<(), GatewayConfigError> {
-        self.deploy_app.validate().map_err(|reason| invalid_value("deployApp", reason))?;
+        self.deploy_app
+            .validate()
+            .map_err(|reason| invalid_value("deployApp", reason))?;
         validate_sample_rate(
             "observability.accessLogSampleRateBasisPoints",
             self.observability.access_log_sample_rate_basis_points,

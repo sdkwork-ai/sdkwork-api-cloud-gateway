@@ -62,42 +62,46 @@ fn pair(kind_app: &str) -> (String, String) {
 #[tokio::test]
 async fn verified_auth_and_lifecycle_are_both_enforced_in_minimal_standard_chain() {
     let cache = PolicyCache::new(
-            Arc::new(Status(AdmissionSnapshot {
-                revision: version,
-                uuid: Some("fixture".into()),
-                application: Some(DeployApplication {
-                    id: "4150".into(),
-                    tenant_id: "100001".into(),
-                    app_status: status.into(),
-                }),
-            })),
-            900,
-            64,
-        );
-    for (status, version, expect_ok) in
-        [("ACTIVE", 1, true), ("PAUSED", 2, false), ("ACTIVE", 2, true)]
-    {
-        if version > 1 { cache.invalidator().invalidate("100001", "4150"); }
-        let runtime = sdkwork_web_core::WebCallRuntime::new(sdkwork_web_core::ValidatingDeployResolver::new(JwtResolver))
-            .with_profile(sdkwork_web_core::WebRequestContextProfile {
-                public_path_prefixes: Vec::new(),
-                ..Default::default()
-            })
-            .with_route_manifest(sdkwork_web_core::HttpRouteManifest::new(&[
-                sdkwork_web_core::HttpRoute::new(
-                    sdkwork_web_core::HttpMethod::Get,
-                    "/app/v3/api/deploy-runtime-fixture",
-                    "Fixture",
-                    "fixture.retrieve",
-                    sdkwork_web_core::RouteAuth::DualToken,
-                ),
-            ]))
-            .with_security_policy(sdkwork_web_core::SecurityPolicy::default())
-            .with_credential_verifier(Arc::new(
-                sdkwork_iam_web_adapter::IamDeployPairValidator::new(vec![
-                    "sdkwork-iam-local".into()
-                ]),
-            ));
+        Arc::new(Status(AdmissionSnapshot {
+            revision: version,
+            uuid: Some("fixture".into()),
+            application: Some(DeployApplication {
+                id: "4150".into(),
+                tenant_id: "100001".into(),
+                app_status: status.into(),
+            }),
+        })),
+        900,
+        64,
+    );
+    for (status, version, expect_ok) in [
+        ("ACTIVE", 1, true),
+        ("PAUSED", 2, false),
+        ("ACTIVE", 2, true),
+    ] {
+        if version > 1 {
+            cache.invalidator().invalidate("100001", "4150");
+        }
+        let runtime = sdkwork_web_core::WebCallRuntime::new(
+            sdkwork_web_core::ValidatingDeployResolver::new(JwtResolver),
+        )
+        .with_profile(sdkwork_web_core::WebRequestContextProfile {
+            public_path_prefixes: Vec::new(),
+            ..Default::default()
+        })
+        .with_route_manifest(sdkwork_web_core::HttpRouteManifest::new(&[
+            sdkwork_web_core::HttpRoute::new(
+                sdkwork_web_core::HttpMethod::Get,
+                "/app/v3/api/deploy-runtime-fixture",
+                "Fixture",
+                "fixture.retrieve",
+                sdkwork_web_core::RouteAuth::DualToken,
+            ),
+        ]))
+        .with_security_policy(sdkwork_web_core::SecurityPolicy::default())
+        .with_credential_verifier(Arc::new(
+            sdkwork_iam_web_adapter::IamDeployPairValidator::new(vec!["sdkwork-iam-local".into()]),
+        ));
         let chain = sdkwork_web_core::with_deploy_app_admission_for(
             sdkwork_web_core::WebCallInterceptorChain::standard(),
             sdkwork_web_core::WebDeployAppPolicy::new(
@@ -116,7 +120,11 @@ async fn verified_auth_and_lifecycle_are_both_enforced_in_minimal_standard_chain
             .unwrap();
         let mut state = sdkwork_web_core::WebCallState::from_request(&request);
         let result = chain.before(&mut state, &mut request, &runtime).await;
-        assert_eq!(result.is_ok(), expect_ok, "status {status} and version {version}");
+        assert_eq!(
+            result.is_ok(),
+            expect_ok,
+            "status {status} and version {version}"
+        );
         let (auth_cross, access_cross) = pair("4151");
         let mut bad = axum::http::Request::builder()
             .method("GET")
@@ -126,6 +134,9 @@ async fn verified_auth_and_lifecycle_are_both_enforced_in_minimal_standard_chain
             .body(axum::body::Body::empty())
             .unwrap();
         let mut unchecked = sdkwork_web_core::WebCallState::from_request(&bad);
-        assert!(chain.before(&mut unchecked, &mut bad, &runtime).await.is_err());
+        assert!(chain
+            .before(&mut unchecked, &mut bad, &runtime)
+            .await
+            .is_err());
     }
 }

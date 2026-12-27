@@ -114,15 +114,24 @@ async fn app(
         )
         .build()
         .into_layer();
-    let router = axum::Router::new()
-        .route(path, axum::routing::get(|| async { axum::http::StatusCode::OK }));
-    (sdkwork_web_axum::with_web_request_context(router, layer), cache)
+    let router = axum::Router::new().route(
+        path,
+        axum::routing::get(|| async { axum::http::StatusCode::OK }),
+    );
+    (
+        sdkwork_web_axum::with_web_request_context(router, layer),
+        cache,
+    )
 }
 #[tokio::test]
 async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response() {
     let owner = owner(Some("ACTIVE"));
-    let (router, cache) =
-        app(owner.clone(), RouteAuth::DualToken, "/app/v3/api/deploy-http-fixture").await;
+    let (router, cache) = app(
+        owner.clone(),
+        RouteAuth::DualToken,
+        "/app/v3/api/deploy-http-fixture",
+    )
+    .await;
     let secret = "local-gateway-gate-fixture-secret";
     let (auth, access) = signed_pair(secret, APP);
     let (_, invalid) = signed_pair("other-secret", APP);
@@ -135,7 +144,11 @@ async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response
             .body(axum::body::Body::empty())
             .unwrap()
     };
-    let response = router.clone().oneshot(request(auth.clone(), access.clone())).await.unwrap();
+    let response = router
+        .clone()
+        .oneshot(request(auth.clone(), access.clone()))
+        .await
+        .unwrap();
     assert_eq!(response.status(), 200);
     for (a, b) in [
         (invalid, access.clone()),
@@ -143,17 +156,41 @@ async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response
         (String::new(), access.clone()),
         (access.clone(), auth.clone()),
     ] {
-        assert_eq!(router.clone().oneshot(request(a, b)).await.unwrap().status(), 401);
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(request(a, b))
+                .await
+                .unwrap()
+                .status(),
+            401
+        );
     }
     *owner.0.lock().unwrap() = Err("owner offline".into());
-    let response = router.clone().oneshot(request(auth.clone(), access.clone())).await.unwrap();
+    let response = router
+        .clone()
+        .oneshot(request(auth.clone(), access.clone()))
+        .await
+        .unwrap();
     assert_eq!(response.status(), 503);
-    assert_eq!(response.headers()["content-type"], "application/problem+json");
-    let body = axum::body::to_bytes(response.into_body(), 1_000_000).await.unwrap();
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/problem+json"
+    );
+    let body = axum::body::to_bytes(response.into_body(), 1_000_000)
+        .await
+        .unwrap();
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(body["code"], 50301);
     assert!(body["traceId"].is_string());
     *owner.0.lock().unwrap() = Ok(Some("PAUSED"));
     cache.invalidator().invalidate(TENANT, APP);
-    assert_eq!(router.oneshot(request(auth, access)).await.unwrap().status(), 403);
+    assert_eq!(
+        router
+            .oneshot(request(auth, access))
+            .await
+            .unwrap()
+            .status(),
+        403
+    );
 }

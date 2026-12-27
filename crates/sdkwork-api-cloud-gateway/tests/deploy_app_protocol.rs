@@ -34,7 +34,10 @@ fn claims(app: &str, access: bool) -> serde_json::Value {
         "app_id":app,"aud":APP,"login_scope":"TENANT","token_version":1,"iss":"sdkwork-iam-local","exp":4102444800_i64})
 }
 fn pair() -> (String, String) {
-    (encode_unsigned_test_jwt(claims(APP, false)), encode_unsigned_test_jwt(claims(APP, true)))
+    (
+        encode_unsigned_test_jwt(claims(APP, false)),
+        encode_unsigned_test_jwt(claims(APP, true)),
+    )
 }
 #[derive(Clone)]
 struct Resolver;
@@ -50,7 +53,9 @@ impl sdkwork_web_core::WebRequestContextResolver for Resolver {
         &self,
         _: &str,
     ) -> Result<sdkwork_web_core::WebRequestPrincipal, sdkwork_web_core::WebFrameworkError> {
-        Err(sdkwork_web_core::WebFrameworkError::invalid_credentials("test rejected access-only"))
+        Err(sdkwork_web_core::WebFrameworkError::invalid_credentials(
+            "test rejected access-only",
+        ))
     }
     async fn resolve_dual_token(
         &self,
@@ -68,7 +73,9 @@ impl sdkwork_web_core::WebRequestContextResolver for Resolver {
             || bv.get("token_type").and_then(|x| x.as_str()) != Some("access")
             || av.get("tenant_id") != bv.get("tenant_id")
         {
-            return Err(sdkwork_web_core::WebFrameworkError::invalid_credentials("bad pair"));
+            return Err(sdkwork_web_core::WebFrameworkError::invalid_credentials(
+                "bad pair",
+            ));
         }
         Ok(sdkwork_web_core::WebRequestPrincipal::builder()
             .tenant_id(TENANT)

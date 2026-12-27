@@ -61,19 +61,34 @@ async fn hot_active_invalidation_pause_recovery_and_provider_outage_do_not_leak_
     let owner = Owner::new("ACTIVE");
     let cache = PolicyCache::new(owner.clone(), 900, 64);
     for _ in 0..2 {
-        assert_eq!(cache.check("100001", "4150").await.unwrap().app_status, "ACTIVE");
+        assert_eq!(
+            cache.check("100001", "4150").await.unwrap().app_status,
+            "ACTIVE"
+        );
     }
     assert_eq!(owner.reads.load(Ordering::SeqCst), 1);
     owner.change("PAUSED");
     cache.invalidator().invalidate("100001", "4150");
-    assert_eq!(cache.check("100001", "4150").await.unwrap().app_status, "PAUSED");
+    assert_eq!(
+        cache.check("100001", "4150").await.unwrap().app_status,
+        "PAUSED"
+    );
     assert_eq!(owner.reads.load(Ordering::SeqCst), 2);
     owner.change("ACTIVE");
     cache.invalidator().invalidate("100001", "4150");
-    assert_eq!(cache.check("100001", "4150").await.unwrap().app_status, "ACTIVE");
+    assert_eq!(
+        cache.check("100001", "4150").await.unwrap().app_status,
+        "ACTIVE"
+    );
     assert_eq!(owner.reads.load(Ordering::SeqCst), 3);
     cache.invalidator().invalidate("100001", "4150");
     owner.fail(Some("outage"));
-    assert!(matches!(cache.check("100001", "4150").await, Err(DeployAppError::Unavailable(_))));
-    assert!(matches!(cache.check("100001", "4150").await, Err(DeployAppError::Unavailable(_))));
+    assert!(matches!(
+        cache.check("100001", "4150").await,
+        Err(DeployAppError::Unavailable(_))
+    ));
+    assert!(matches!(
+        cache.check("100001", "4150").await,
+        Err(DeployAppError::Unavailable(_))
+    ));
 }
