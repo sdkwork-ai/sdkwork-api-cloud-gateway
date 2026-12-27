@@ -85,11 +85,39 @@ impl sdkwork_web_core::WebRequestContextResolver for TestResolver {
     }
     async fn resolve_access_token(
         &self,
-        _: &str,
+        raw: &str,
     ) -> Result<WebRequestPrincipal, WebFrameworkError> {
-        Err(WebFrameworkError::invalid_credentials(
-            "fixture uses dual tokens only",
-        ))
+        let verifier = sdkwork_web_core::HmacSha256JwtVerifier::new(SECRET);
+        let claims = verifier.verify_and_decode_claims(raw)?;
+        if claims.get("token_type").map(String::as_str) != Some("access")
+            || claims.get("token_version").map(String::as_str) != Some("1")
+            || claims.get("tenant_id").map(String::as_str) != Some(TENANT)
+            || claims.get("app_id").map(String::as_str) != Some(APP)
+            || claims.get("aud").map(String::as_str) != Some(APP)
+            || claims.get("session_id").map(String::as_str) != Some("sid")
+        {
+            return Err(WebFrameworkError::invalid_credentials(
+                "fixture access token rejected",
+            ));
+        }
+        let public_application =
+            claims.get("token_class").map(String::as_str) == Some("application");
+        Ok(WebRequestPrincipal::builder()
+            .tenant_id(TENANT)
+            .organization_id(Some("0".into()))
+            .login_scope(sdkwork_web_core::WebLoginScope::Tenant)
+            .user_id(if public_application { "system" } else { "42" })
+            .session_id(Some("sid".into()))
+            .app_id(APP)
+            .environment(sdkwork_web_core::WebEnvironment::Prod)
+            .deployment_mode(sdkwork_web_core::WebDeploymentMode::Saas)
+            .auth_level(sdkwork_web_core::WebAuthLevel::System)
+            .subject_type(if public_application {
+                sdkwork_web_core::WebSubjectType::Service
+            } else {
+                sdkwork_web_core::WebSubjectType::User
+            })
+            .build())
     }
     async fn resolve_dual_token(
         &self,
@@ -272,5 +300,127 @@ async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response
             .unwrap()
             .status(),
         403
+    );
+}
+
+#[tokio::test]
+async fn credential_entry_bootstrap_uses_access_token_and_public_routes_skip_admission() {
+    let owner = owner(Some("ACTIVE"));
+    let login_path = "/app/v3/api/auth/sessions";
+    let public_path = "/app/v3/api/auth/sessions/current/logout";
+    let manifest = HttpRouteManifest::new(&[
+        HttpRoute::credential_entry_bootstrap(
+            HttpMethod::Post,
+            login_path,
+            "auth",
+            "sessions.create",
+        ),
+        HttpRoute::public(
+            HttpMethod::Post,
+            public_path,
+            "auth",
+            "sessions.current.logout",
+        ),
+    ]);
+    let cache = PolicyCache::new(owner.clone(), 900, 64);
+    cache.with_routes(manifest.clone());
+    let concrete = Arc::clone(&cache);
+    let policy: Arc<dyn sdkwork_web_core::DeployAppPolicy> = concrete;
+    let layer = sdkwork_web_bootstrap::WebFramework::builder(TestResolver)
+        .route_manifest(manifest)
+        .authorization_policy(Arc::new(sdkwork_web_core::AllowAllAuthorizationPolicy))
+        .credential_verifier(TestProof)
+        .operation_admission(policy, vec![ISSUER.into()])
+        .build()
+        .into_layer();
+    let router = axum::Router::new()
+        .route(
+            login_path,
+            axum::routing::post(|| async { axum::http::StatusCode::OK }),
+        )
+        .route(
+            public_path,
+            axum::routing::post(|| async { axum::http::StatusCode::OK }),
+        );
+    let router = sdkwork_web_axum::with_web_request_context(router, layer);
+    let bootstrap = sdkwork_web_core::encode_hs256_test_jwt_with_kid(
+        SECRET,
+        "fixture-key",
+        serde_json::json!({
+            "token_type": "access",
+            "token_class": "application",
+            "token_version": 1,
+            "tenant_id": TENANT,
+            "user_id": "0",
+            "session_id": "sid",
+            "app_id": APP,
+            "aud": APP,
+            "login_scope": "TENANT",
+            "organization_id": "0",
+            "iss": ISSUER,
+            "exp": 4102444800_u64,
+        }),
+    );
+    let login = |access: Option<String>| {
+        let mut builder = axum::http::Request::builder()
+            .method("POST")
+            .uri(login_path);
+        if let Some(access) = access {
+            builder = builder.header("access-token", access);
+        }
+        builder.body(axum::body::Body::empty()).unwrap()
+    };
+    // Credential-entry bootstrap carries only the bootstrap Access-Token; no
+    // Authorization/auth_token is required.
+    let response = router
+        .clone()
+        .oneshot(login(Some(bootstrap.clone())))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let missing = router.clone().oneshot(login(None)).await.unwrap();
+    assert_eq!(missing.status(), 401);
+    let missing_body = axum::body::to_bytes(missing.into_body(), 1_000_000)
+        .await
+        .unwrap();
+    let missing_body: serde_json::Value = serde_json::from_slice(&missing_body).unwrap();
+    assert_ne!(missing_body["failedStage"], "deploy-app-admission");
+
+    *owner.0.lock().unwrap() = Ok(Some("PAUSED"));
+    cache.invalidator().invalidate(TENANT, APP);
+    let paused = router
+        .clone()
+        .oneshot(login(Some(bootstrap.clone())))
+        .await
+        .unwrap();
+    assert_eq!(paused.status(), 403);
+    let paused_body = axum::body::to_bytes(paused.into_body(), 1_000_000)
+        .await
+        .unwrap();
+    let paused_body: serde_json::Value = serde_json::from_slice(&paused_body).unwrap();
+    assert_eq!(paused_body["reason"], "deploy-app-inactive");
+
+    *owner.0.lock().unwrap() = Err("owner offline".into());
+    cache.invalidator().invalidate(TENANT, APP);
+    let unavailable = router
+        .clone()
+        .oneshot(login(Some(bootstrap)))
+        .await
+        .unwrap();
+    assert_eq!(unavailable.status(), 503);
+    let public = router
+        .oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri(public_path)
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        public.status(),
+        200,
+        "anonymous public routes must not require or query deploy admission"
     );
 }
