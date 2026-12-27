@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.291",
+    "currentVersion": "0.1.292",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.291"
+      "BETA": "0.1.292"
     },
     "notes": [
       {
-        "version": "0.1.291",
+        "version": "0.1.292",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.292",
+        "summary": "Adds the skill artifact update contract so the enterprise admin console can publish and maintain artifact versions without violating the active-package published-artifact invariant. Carries the explicit artifact lifecycle update route, regenerated skills SDK surface, and the matching admin console publish/edit flow.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(skills): add PATCH artifact update contract, lifecycle transitions, and active-package guard",
+          "feat(enterprise-admin): edit skill artifacts and auto-publish a draft artifact when enabling a package",
+          "release: build immutable 0.1.292 image and deploy the updated gateway and enterprise admin console"
+        ]
+      },
+      {
+        "version": "0.1.291",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.291",
         "summary": "Completes the fully synchronized production snapshot with the latest CloudRouter owner-scope and desktop SDK transport fixes plus BirdCoder2 .NET/CUA helper updates. Includes the idempotent News folded entity-schema reconciliation migration, immutable Drive and Membership migration metadata sidecars, and nested database-module validation so existing production databases upgrade safely.",
         "content": "PENDING-VERIFICATION",
