@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.286",
+    "currentVersion": "0.1.287",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.286"
+      "BETA": "0.1.287"
     },
     "notes": [
       {
-        "version": "0.1.286",
+        "version": "0.1.287",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.287",
+        "summary": "Refreshes the complete SDKWork workspace dependency snapshot and hardens production migration integrity. Carries CloudRouter migration 0079, Skills migration 0017, IM payload-detail tables and migrations, organization-scope and SQL performance fixes, aligned gateway deploy-app HTTP tests, and immutable-migration metadata sidecars for Deployments and IM.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: fast-forward every visible SDKWork dependency and align all recursive gitlinks",
+          "fix(deployments,im): preserve already-published migration bytes through immutable metadata sidecars",
+          "feat(cloudrouter,skills): carry schema changes through migrations 0079 and 0017",
+          "feat(im): carry multi-group payload-detail tables and forward migrations",
+          "release: build one immutable 0.1.287 image from fresh staging after fast gates and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.286",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.286",
         "summary": "Refreshes the complete SDKWork workspace dependency snapshot. Carries IAM deploy-app session anchoring, order membership/promotion integration adapters, CloudRouter usage-detail split and migration 0078, Knowledgebase space categories and migration 0011, Log request payload storage and migration 0005, plus the aligned SDKWork specifications and generated declarations.",
         "content": "PENDING-VERIFICATION",
