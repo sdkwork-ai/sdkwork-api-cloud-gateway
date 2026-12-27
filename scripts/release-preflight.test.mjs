@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import {
   compareDatabaseSnapshots,
+  loadBaselineSnapshot,
   parseArgs,
   validateDatabaseDiff,
   validateDatabaseAssets,
@@ -69,6 +70,42 @@ test('database asset validation accepts canonical baseline and migration assets'
     assert.equal(result.summary.baselineFiles, 1);
     assert.equal(result.summary.migrationFiles, 2);
     assert.equal(result.snapshot.size, 3);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('database preflight snapshots nested database-module migrations', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'release-preflight-nested-db-'));
+  try {
+    const module = await writeFixtureModule(root, 'sdkwork-alpha');
+    const nested = path.join(
+      module.databaseRoot,
+      'modules',
+      'payment-control-plane',
+      'migrations',
+      'postgres',
+    );
+    await mkdir(nested, { recursive: true });
+    await writeFile(path.join(nested, '0001_owner_inclusive_keys.up.sql'), '-- nested up\n');
+
+    const current = validateDatabaseAssets([module]);
+    assert.deepEqual(current.issues, []);
+    assert.equal(current.summary.migrationFiles, 3);
+    const nestedKey = 'sdkwork-alpha/modules/payment-control-plane/migrations/postgres/0001_owner_inclusive_keys.up.sql';
+    assert.equal(current.snapshot.has(nestedKey), true);
+
+    const previous = path.join(root, 'previous');
+    const previousModule = await writeFixtureModule(previous, 'sdkwork-alpha', {
+      baseline: '-- old baseline\n',
+    });
+    const baseline = loadBaselineSnapshot(previous, [module]);
+    const diff = compareDatabaseSnapshots(current.snapshot, baseline);
+    assert.equal(diff.added.includes(nestedKey), true);
+    assert.deepEqual(
+      validateDatabaseDiff(diff).issues,
+      [],
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

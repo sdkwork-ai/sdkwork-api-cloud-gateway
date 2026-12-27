@@ -401,6 +401,16 @@ function addSqlSnapshot(snapshot, workspace, databaseRoot, sectionDir, issues) {
   return count;
 }
 
+function nestedModuleMigrationDirs(databaseRoot, migrationsRelative = 'migrations') {
+  const modulesRoot = path.join(databaseRoot, 'modules');
+  if (!existsSync(modulesRoot)) return [];
+  return readdirSync(modulesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(modulesRoot, entry.name, migrationsRelative, 'postgres'))
+    .filter((dir) => existsSync(dir))
+    .sort();
+}
+
 function validateDatabaseAssets(databaseModules) {
   const issues = [];
   const warnings = [];
@@ -480,6 +490,15 @@ function validateDatabaseAssets(databaseModules) {
       }
     }
     migrationCount += addSqlSnapshot(snapshot, module.workspace, module.databaseRoot, migrationDir, issues);
+    for (const nestedDir of nestedModuleMigrationDirs(module.databaseRoot, migrationsRelative)) {
+      migrationCount += addSqlSnapshot(
+        snapshot,
+        module.workspace,
+        module.databaseRoot,
+        nestedDir,
+        issues,
+      );
+    }
   }
 
   if (databaseModules.length === 0) {
@@ -595,6 +614,9 @@ function loadBaselineSnapshot(root, databaseModules) {
     const issues = [];
     addSqlSnapshot(files, module.workspace, baselineRoot, path.join(baselineRoot, 'ddl', 'baseline', 'postgres'), issues);
     addSqlSnapshot(files, module.workspace, baselineRoot, path.join(baselineRoot, 'migrations', 'postgres'), issues);
+    for (const nestedDir of nestedModuleMigrationDirs(baselineRoot)) {
+      addSqlSnapshot(files, module.workspace, baselineRoot, nestedDir, issues);
+    }
   }
   return files;
 }
@@ -837,6 +859,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
 export {
   buildInputRepositories,
   compareDatabaseSnapshots,
+  loadBaselineSnapshot,
   parseArgs,
   validateDatabaseDiff,
   validateDatabaseAssets,
