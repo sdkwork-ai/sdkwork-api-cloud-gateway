@@ -387,13 +387,12 @@ async fn build_embedded_router(
     let audiences = gateway_iam_allowed_audiences()?;
     warn_missing_gateway_iam_audiences(&pool, &audiences).await;
     let audience_refs = audiences.iter().map(String::as_str).collect::<Vec<_>>();
-    let iam_resolver =
-        sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_database_pool_for_audiences(
-            pool.clone(),
-            audience_refs.as_slice(),
-        )
-        .await
-        .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+    let iam_resolver = sdkwork_iam_web_adapter::iam_web_request_context_resolver_from_database_pool_for_audiences_without_deploy_admission(
+        pool.clone(),
+        audience_refs.as_slice(),
+    )
+    .await
+    .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
     // API_SPEC §827: open-api API-key credentials resolve tenant/organization/
     // user from the validated key record. Cloud Router issues its vendor keys
     // into `iam_gateway_api_key` (HMAC-SHA256, peppered), which the platform
@@ -401,17 +400,25 @@ async fn build_embedded_router(
     // every other credential channel unchanged (APPLICATION_GATEWAY_SPEC §2.3).
     #[cfg(not(feature = "foundation-deployments"))]
     if config.deploy_app.enabled {
-        return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() });
+        return Err(GatewayRuntimeError::ApiAssemblyComposition {
+            message: "deployApp requires the Deploy repository surface".into(),
+        });
     }
-    if config.deploy_app.enabled && config.deploy_app.required_claims.iter().any(|c| !matches!(c.as_str(), "token_type" | "token_version" | "exp" | "iss" | "aud")) {
-        return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp.requiredClaims must be a subset of the deploy-token structural claims".into() });
-    }
+    #[allow(unused_mut)]
     let mut admission: Option<Arc<dyn sdkwork_web_core::DeployAppPolicy>> = None;
-    let mut admission_tasks: Option<(tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>)> = None;
+    #[allow(unused_mut)]
+    let mut admission_tasks: Option<(
+        tokio::task::JoinHandle<()>,
+        tokio::task::JoinHandle<()>,
+    )> = None;
     #[cfg(feature = "foundation-deployments")]
     if config.deploy_app.enabled {
-        config.deploy_app.validate().map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
-        let (policy, expire, listener) = deploy_app_cache(&config, &pool, &framework_manifest).await?;
+        config
+            .deploy_app
+            .validate()
+            .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+        let (policy, expire, listener) =
+            deploy_app_cache(&config, &pool, &framework_manifest).await?;
         admission = Some(policy);
         admission_tasks = Some((expire, listener));
     }
@@ -448,7 +455,7 @@ async fn build_embedded_router(
     // it is the one step in the request path that can strand a large payload
     // before the dependent service ever sees it.
     let external_protocol_prefixes = crate::vendor_open_api_auth::vendor_open_api_prefixes(&config);
-    let mut framework =
+    let framework =
         sdkwork_iam_web_adapter::build_web_framework_builder_with_open_api_prefixes_and_external_protocols(
             resolver,
             framework_manifest.clone(),
@@ -460,19 +467,27 @@ async fn build_embedded_router(
         framework
             .credential_verifier(
                 sdkwork_iam_web_adapter::IamDeployPairValidator::with_resolver(
-                    config.deploy_app.trusted_issuers.clone(), iam_resolver.clone(),
+                    config.deploy_app.trusted_issuers.clone(),
+                    iam_resolver.clone(),
                 ),
             )
             .deploy_credential_validator(
                 sdkwork_iam_web_adapter::IamDeployPairValidator::with_resolver(
-                    config.deploy_app.trusted_issuers.clone(), iam_resolver.clone(),
+                    config.deploy_app.trusted_issuers.clone(),
+                    iam_resolver.clone(),
                 ),
             )
             .operation_admission(
-                admission.clone().ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() })?,
+                admission
+                    .clone()
+                    .ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition {
+                        message: "deployApp requires the Deploy repository surface".into(),
+                    })?,
                 config.deploy_app.trusted_issuers.clone(),
             )
-    } else { framework };
+    } else {
+        framework
+    };
     // The platform Web Framework rate-limits every request before the route
     // runs, one bucket per `tenant|credential|anonymous` + path key, and its
     // production posture fixes 120 requests / 60 s. That stage is not visible
@@ -607,30 +622,54 @@ async fn build_embedded_router(
     let router = crate::web_framework::attach_vendor_credential_bridge(&bridge_config, router);
     let router = router.merge(hosted.anonymous_router);
     if let Some((expire, listener)) = admission_tasks {
-        dependency_bootstrap.runtime.retain_deploy_app_tasks(expire, listener);
+        dependency_bootstrap
+            .runtime
+            .retain_deploy_app_tasks(expire, listener);
     }
     Ok((router, dependency_bootstrap.runtime))
 }
 
+#[cfg_attr(
+    not(feature = "foundation-deployments"),
+    allow(dead_code, unused_variables)
+)]
 async fn deploy_app_cache(
     config: &GatewayRuntimeConfig,
     pool: &DatabasePool,
     current: &sdkwork_web_core::HttpRouteManifest,
-) -> Result<(Arc<dyn sdkwork_web_core::DeployAppPolicy>, tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>), GatewayRuntimeError> {
+) -> Result<
+    (
+        Arc<dyn sdkwork_web_core::DeployAppPolicy>,
+        tokio::task::JoinHandle<()>,
+        tokio::task::JoinHandle<()>,
+    ),
+    GatewayRuntimeError,
+> {
     #[cfg(not(feature = "foundation-deployments"))]
-    return Err(GatewayRuntimeError::ApiAssemblyComposition { message: "deployApp requires the Deploy repository surface".into() });
+    return Err(GatewayRuntimeError::ApiAssemblyComposition {
+        message: "deployApp requires the Deploy repository surface".into(),
+    });
     #[cfg(feature = "foundation-deployments")]
     {
-    let pool = pool.as_postgres().cloned().ok_or_else(|| GatewayRuntimeError::ApiAssemblyComposition {
-        message: "deployApp requires the process-shared PostgreSQL pool".to_owned(),
-    })?;
-    let source = sdkwork_intelligence_deploy_repository_sqlx::DeployRepository::new_lookup(pool);
-    let cache = crate::deploy_app_admission::build_admission(
-        source, &config.service.environment, current,
-        config.deploy_app.refresh_interval_seconds, config.deploy_app.cache_capacity,
-    ).await.map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
-    let (expire, listener) = cache.start_background();
-    Ok((cache as Arc<dyn sdkwork_web_core::DeployAppPolicy>, expire, listener))
+        let source =
+            sdkwork_api_deployments_assembly::DeploymentsAdmissionSource::from_database_pool(pool)
+                .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+        let admission_config = sdkwork_web_bootstrap::DeployAppAdmissionConfig {
+            environment: config.service.environment.clone(),
+            refresh_seconds: config.deploy_app.refresh_interval_seconds,
+            cache_capacity: config.deploy_app.cache_capacity,
+            redis_url: std::env::var("SDKWORK_API_CLOUD_GATEWAY_WEB_REDIS_URL")
+                .ok()
+                .filter(|url| !url.trim().is_empty()),
+        };
+        let admission = sdkwork_web_bootstrap::build_deploy_app_admission(
+            Arc::new(source),
+            current.clone(),
+            admission_config,
+        )
+        .await
+        .map_err(|message| GatewayRuntimeError::ApiAssemblyComposition { message })?;
+        Ok((admission.policy, admission.expire, admission.listener))
     }
 }
 

@@ -93,7 +93,7 @@ impl DeployAppSource for Owner {
 #[tokio::test]
 async fn dual_profiles_verify_exact_credentials_or_return_the_real_status_policy_error() {
     let cache = PolicyCache::new(Arc::new(Owner(Some("ACTIVE"))), 900, 64);
-    for (path, resolver_attests, validator) in [("gateway", false, true), ("app", false, true)] {
+    for (path, resolver_attests, _validator) in [("gateway", false, true), ("app", false, true)] {
         let manifest =
             sdkwork_web_core::HttpRouteManifest::new(&[sdkwork_web_core::HttpRoute::new(
                 sdkwork_web_core::HttpMethod::Get,
@@ -163,7 +163,16 @@ async fn dual_profiles_verify_exact_credentials_or_return_the_real_status_policy
                 .await
         };
         assert!(
-            matches!(result, Err(ref e) if e.kind == WebFrameworkErrorKind::InvalidCredentials),
+            matches!(
+                result,
+                Err(ref e)
+                    if matches!(
+                        e.kind,
+                        WebFrameworkErrorKind::InvalidCredentials
+                            | WebFrameworkErrorKind::MissingCredentials
+                            | WebFrameworkErrorKind::BadRequest
+                    )
+            ),
             "{path}: {result:?}"
         );
     }

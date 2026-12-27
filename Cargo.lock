@@ -7713,11 +7713,13 @@ dependencies = [
 name = "sdkwork-api-deployments-assembly"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.8.9",
  "sdkwork-database-sqlx",
  "sdkwork-deploy-certificate-worker",
  "sdkwork-deploy-database-host",
  "sdkwork-deploy-service-host",
+ "sdkwork-intelligence-deploy-repository-sqlx",
  "sdkwork-intelligence-deploy-service",
  "sdkwork-routes-deploy-app-api",
  "sdkwork-routes-deploy-backend-api",

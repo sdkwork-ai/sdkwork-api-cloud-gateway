@@ -304,7 +304,7 @@ impl GatewayCorsPolicy {
             }
         };
         let current_version = self.snapshot().version();
-        let next_version = row.as_ref().map_or(0, |row| i64::from(row.version));
+        let next_version = row.as_ref().map_or(0, |row| row.version);
         if row.is_some() && next_version == current_version {
             return Ok(false);
         }

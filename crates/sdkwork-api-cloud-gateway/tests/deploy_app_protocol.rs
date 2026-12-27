@@ -34,12 +34,27 @@ fn claims(app: &str, access: bool) -> serde_json::Value {
         "app_id":app,"aud":APP,"login_scope":"TENANT","token_version":1,"iss":"sdkwork-iam-local","exp":4102444800_i64})
 }
 fn pair() -> (String, String) {
-    (encode_unsigned_test_jwt(claims(APP, false)), encode_unsigned_test_jwt(claims(APP, true)))
+    (
+        encode_unsigned_test_jwt(claims(APP, false)),
+        encode_unsigned_test_jwt(claims(APP, true)),
+    )
 }
 #[derive(Clone)]
 struct Resolver;
 #[async_trait]
 impl sdkwork_web_core::WebRequestContextResolver for Resolver {
+    fn uses_verified_signatures(&self) -> bool {
+        true
+    }
+    fn resolver_production_profile(&self) -> sdkwork_web_core::ResolverProductionProfile {
+        sdkwork_web_core::ResolverProductionProfile::TenantBoundSaaS
+    }
+    fn jwt_production_claim_policy(&self) -> Option<sdkwork_web_core::JwtProductionClaimPolicy> {
+        Some(sdkwork_web_core::JwtProductionClaimPolicy::saas_production(
+            vec!["sdkwork-iam-local".into()],
+            vec![APP.into()],
+        ))
+    }
     async fn resolve_api_key(
         &self,
         raw: &str,
@@ -50,7 +65,9 @@ impl sdkwork_web_core::WebRequestContextResolver for Resolver {
         &self,
         _: &str,
     ) -> Result<sdkwork_web_core::WebRequestPrincipal, sdkwork_web_core::WebFrameworkError> {
-        Err(sdkwork_web_core::WebFrameworkError::invalid_credentials("test rejected access-only"))
+        Err(sdkwork_web_core::WebFrameworkError::invalid_credentials(
+            "test rejected access-only",
+        ))
     }
     async fn resolve_dual_token(
         &self,
@@ -67,21 +84,44 @@ impl sdkwork_web_core::WebRequestContextResolver for Resolver {
         if av.get("token_type").and_then(|x| x.as_str()) != Some("auth")
             || bv.get("token_type").and_then(|x| x.as_str()) != Some("access")
             || av.get("tenant_id") != bv.get("tenant_id")
+            || av.get("app_id").and_then(|x| x.as_str()) != Some(APP)
+            || bv.get("app_id").and_then(|x| x.as_str()) != Some(APP)
         {
-            return Err(sdkwork_web_core::WebFrameworkError::invalid_credentials("bad pair"));
+            return Err(sdkwork_web_core::WebFrameworkError::invalid_credentials(
+                "bad pair",
+            ));
         }
         Ok(sdkwork_web_core::WebRequestPrincipal::builder()
             .tenant_id(TENANT)
+            .organization_id(Some("0".into()))
+            .login_scope(sdkwork_web_core::WebLoginScope::Tenant)
             .app_id(APP)
             .user_id("42")
             .session_id(Some("sid".into()))
+            .verification_marker(Some(sdkwork_web_core::WebCredentialVerification::AppJwt))
             .build())
     }
 }
 #[derive(Clone)]
 struct Proof;
 #[async_trait]
+impl sdkwork_web_core::DeployVerificationCapability for Proof {
+    async fn resolve_authenticated_pair(
+        &self,
+        auth: &str,
+        access: &str,
+    ) -> Result<sdkwork_web_core::WebRequestPrincipal, sdkwork_web_core::WebFrameworkError> {
+        sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(&Resolver, auth, access)
+            .await
+    }
+}
+#[async_trait]
 impl sdkwork_web_core::DeployCredentialVerifier for Proof {
+    fn verifier_capability(
+        &self,
+    ) -> Option<Arc<dyn sdkwork_web_core::DeployVerificationCapability>> {
+        Some(Arc::new(self.clone()))
+    }
     async fn verify_deploy_pair(
         &self,
         p: &sdkwork_web_core::WebRequestPrincipal,
@@ -152,7 +192,7 @@ async fn auth_failures_do_not_issue_status_queries_and_inactive_or_unavailable_r
         encode_unsigned_test_jwt(v)
     };
     let (other, _) = {
-        let mut v = claims("4151", false);
+        let v = claims("4151", false);
         (encode_unsigned_test_jwt(v), b.clone())
     };
     for (x, y) in [

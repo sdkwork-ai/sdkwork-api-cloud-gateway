@@ -1,19 +1,22 @@
 //! In-process Axum requests through the real WebFramework builder and HTTP
-//! middleware. The signed pair uses the framework HS256 test keys, not a
-//! running IAM server; Deploy's status provider is simulated.
+//! middleware. The signed pair is verified by the fixture resolver; Deploy's
+//! status provider is simulated.
 use async_trait::async_trait;
 use sdkwork_api_cloud_gateway::deploy_app_admission::{
     AdmissionSnapshot, DeployAppSource, PolicyCache,
 };
-use sdkwork_web_core::{DeployApplication, HttpMethod, HttpRoute, HttpRouteManifest, RouteAuth};
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
+use sdkwork_web_core::{
+    DeployApplication, HttpMethod, HttpRoute, HttpRouteManifest, JwtVerifier, RouteAuth,
+    WebFrameworkError, WebRequestPrincipal,
 };
+use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 
 const TENANT: &str = "100001";
 const APP: &str = "4150";
+const ISSUER: &str = "fixture-issuer";
+const SECRET: &str = "local-gateway-gate-fixture-secret";
+
 struct Owner(Mutex<Result<Option<&'static str>, String>>);
 #[async_trait]
 impl DeployAppSource for Owner {
@@ -34,8 +37,12 @@ impl DeployAppSource for Owner {
     }
 }
 fn claims(kind: &str, app: &str) -> serde_json::Value {
-    serde_json::json!({"token_type":kind,"token_version":1,"tenant_id":TENANT,"user_id":"42","session_id":"sid",
-      "app_id":app,"aud":app,"login_scope":"TENANT","iss":"fixture-issuer","exp":4102444800_u64})
+    serde_json::json!({
+        "token_type": kind, "token_version": 1, "tenant_id": TENANT,
+        "user_id": "42", "session_id": "sid", "app_id": app, "aud": app,
+        "login_scope": "TENANT", "organization_id": "0", "iss": ISSUER,
+        "exp": 4102444800_u64,
+    })
 }
 fn signed_pair(secret: &str, app: &str) -> (String, String) {
     (
@@ -54,6 +61,116 @@ fn signed_pair(secret: &str, app: &str) -> (String, String) {
 fn owner(status: Option<&'static str>) -> Arc<Owner> {
     Arc::new(Owner(Mutex::new(status.map_or(Ok(None), |s| Ok(Some(s))))))
 }
+
+#[derive(Clone)]
+struct TestResolver;
+#[async_trait]
+impl sdkwork_web_core::WebRequestContextResolver for TestResolver {
+    fn uses_verified_signatures(&self) -> bool {
+        true
+    }
+    fn resolver_production_profile(&self) -> sdkwork_web_core::ResolverProductionProfile {
+        sdkwork_web_core::ResolverProductionProfile::TenantBoundSaaS
+    }
+    fn jwt_production_claim_policy(&self) -> Option<sdkwork_web_core::JwtProductionClaimPolicy> {
+        Some(sdkwork_web_core::JwtProductionClaimPolicy::saas_production(
+            vec![ISSUER.into()],
+            vec![APP.into()],
+        ))
+    }
+    async fn resolve_api_key(&self, _: &str) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        Err(WebFrameworkError::invalid_credentials(
+            "fixture uses dual tokens only",
+        ))
+    }
+    async fn resolve_access_token(
+        &self,
+        _: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        Err(WebFrameworkError::invalid_credentials(
+            "fixture uses dual tokens only",
+        ))
+    }
+    async fn resolve_dual_token(
+        &self,
+        auth: &str,
+        access: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        let verifier = sdkwork_web_core::HmacSha256JwtVerifier::new(SECRET);
+        for (raw, kind) in [(auth, "auth"), (access, "access")] {
+            let claims = verifier.verify_and_decode_claims(raw)?;
+            if claims.get("token_type").map(String::as_str) != Some(kind)
+                || claims.get("token_version").map(String::as_str) != Some("1")
+                || claims.get("iss").map(String::as_str) != Some(ISSUER)
+                || claims.get("tenant_id").map(String::as_str) != Some(TENANT)
+                || claims.get("app_id").map(String::as_str) != Some(APP)
+                || claims.get("aud").map(String::as_str) != Some(APP)
+                || claims.get("user_id").map(String::as_str) != Some("42")
+                || claims.get("session_id").map(String::as_str) != Some("sid")
+            {
+                return Err(WebFrameworkError::invalid_credentials(
+                    "fixture pair rejected",
+                ));
+            }
+        }
+        Ok(WebRequestPrincipal::builder()
+            .tenant_id(TENANT)
+            .organization_id(Some("0".into()))
+            .login_scope(sdkwork_web_core::WebLoginScope::Tenant)
+            .user_id("42")
+            .session_id(Some("sid".into()))
+            .app_id(APP)
+            .environment(sdkwork_web_core::WebEnvironment::Prod)
+            .deployment_mode(sdkwork_web_core::WebDeploymentMode::Saas)
+            .auth_level(sdkwork_web_core::WebAuthLevel::Password)
+            .subject_type(sdkwork_web_core::WebSubjectType::User)
+            .verification_marker(Some(sdkwork_web_core::WebCredentialVerification::AppJwt))
+            .build())
+    }
+}
+
+#[derive(Clone)]
+struct TestProof;
+#[async_trait]
+impl sdkwork_web_core::DeployVerificationCapability for TestProof {
+    async fn resolve_authenticated_pair(
+        &self,
+        auth: &str,
+        access: &str,
+    ) -> Result<WebRequestPrincipal, WebFrameworkError> {
+        sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(&TestResolver, auth, access)
+            .await
+    }
+}
+#[async_trait]
+impl sdkwork_web_core::DeployCredentialVerifier for TestProof {
+    async fn verify_deploy_pair(
+        &self,
+        principal: &WebRequestPrincipal,
+        auth: &str,
+        access: &str,
+    ) -> Result<(), WebFrameworkError> {
+        let resolved = sdkwork_web_core::DeployVerificationCapability::resolve_authenticated_pair(
+            self, auth, access,
+        )
+        .await?;
+        if resolved.tenancy != principal.tenancy
+            || resolved.app != principal.app
+            || resolved.subject != principal.subject
+        {
+            return Err(WebFrameworkError::invalid_credentials(
+                "credential binding mismatch",
+            ));
+        }
+        Ok(())
+    }
+    fn verifier_capability(
+        &self,
+    ) -> Option<Arc<dyn sdkwork_web_core::DeployVerificationCapability>> {
+        Some(Arc::new(self.clone()))
+    }
+}
+
 async fn app(
     owner: Arc<Owner>,
     route: RouteAuth,
@@ -68,63 +185,34 @@ async fn app(
     )]);
     let cache = PolicyCache::new(owner, 900, 64);
     cache.with_routes(manifest.clone());
-    let secret = "local-gateway-gate-fixture-secret";
-    let verifier = Arc::new(sdkwork_web_core::HmacSha256JwtVerifier::new(secret));
-    let resolver = sdkwork_web_core::WebRequestParserResolver::new(
-        sdkwork_web_core::VerifyingAuthTokenParser::new(verifier.clone()),
-        sdkwork_web_core::VerifyingAccessTokenParser::new(verifier),
-        sdkwork_web_core::DefaultApiKeyParser,
-        sdkwork_web_core::DisabledApiKeyLookupService,
-    );
-    use sdkwork_web_core::{DeployCredentialVerifier, WebFrameworkError, WebRequestPrincipal};
-    #[derive(Clone)]
-    struct TestProof;
-    #[async_trait]
-    impl sdkwork_web_core::DeployAppCredentialValidator for TestProof {
-        async fn validate_verified(
-            &self,
-            principal: &WebRequestPrincipal,
-            raw_auth: &str,
-            raw_access: &str,
-        ) -> Result<(), WebFrameworkError> {
-            sdkwork_iam_web_adapter::validated_deploy_credential(raw_auth, raw_access, principal)
-                .map_err(WebFrameworkError::invalid_credentials)?;
-            Ok(())
-        }
-    }
-    #[async_trait]
-    impl DeployCredentialVerifier for TestProof {
-        async fn verify_deploy_pair(
-            &self,
-            _: &WebRequestPrincipal,
-            _: &str,
-            _: &str,
-        ) -> Result<(), WebFrameworkError> {
-            Ok(())
-        }
-    }
-    let layer = sdkwork_web_bootstrap::WebFramework::builder(resolver)
+    let concrete = Arc::clone(&cache);
+    let policy: Arc<dyn sdkwork_web_core::DeployAppPolicy> = concrete;
+    let layer = sdkwork_web_bootstrap::WebFramework::builder(TestResolver)
         .route_manifest(manifest)
         .authorization_policy(Arc::new(sdkwork_web_core::AllowAllAuthorizationPolicy))
-        .deploy_credential_validator(TestProof)
         .credential_verifier(TestProof)
-        .operation_admission(
-            Arc::clone(&cache) as Arc<dyn sdkwork_web_core::DeployAppPolicy>,
-            vec!["fixture-issuer".into()],
-        )
+        .operation_admission(policy, vec![ISSUER.into()])
         .build()
         .into_layer();
-    let router = axum::Router::new()
-        .route(path, axum::routing::get(|| async { axum::http::StatusCode::OK }));
-    (sdkwork_web_axum::with_web_request_context(router, layer), cache)
+    let router = axum::Router::new().route(
+        path,
+        axum::routing::get(|| async { axum::http::StatusCode::OK }),
+    );
+    (
+        sdkwork_web_axum::with_web_request_context(router, layer),
+        cache,
+    )
 }
 #[tokio::test]
 async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response() {
     let owner = owner(Some("ACTIVE"));
-    let (router, cache) =
-        app(owner.clone(), RouteAuth::DualToken, "/app/v3/api/deploy-http-fixture").await;
-    let secret = "local-gateway-gate-fixture-secret";
-    let (auth, access) = signed_pair(secret, APP);
+    let (router, cache) = app(
+        owner.clone(),
+        RouteAuth::DualToken,
+        "/app/v3/api/deploy-http-fixture",
+    )
+    .await;
+    let (auth, access) = signed_pair(SECRET, APP);
     let (_, invalid) = signed_pair("other-secret", APP);
     let request = |a: String, b: String| {
         axum::http::Request::builder()
@@ -135,7 +223,11 @@ async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response
             .body(axum::body::Body::empty())
             .unwrap()
     };
-    let response = router.clone().oneshot(request(auth.clone(), access.clone())).await.unwrap();
+    let response = router
+        .clone()
+        .oneshot(request(auth.clone(), access.clone()))
+        .await
+        .unwrap();
     assert_eq!(response.status(), 200);
     for (a, b) in [
         (invalid, access.clone()),
@@ -143,17 +235,42 @@ async fn real_http_requires_signed_pair_then_exact_lifecycle_and_outage_response
         (String::new(), access.clone()),
         (access.clone(), auth.clone()),
     ] {
-        assert_eq!(router.clone().oneshot(request(a, b)).await.unwrap().status(), 401);
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(request(a, b))
+                .await
+                .unwrap()
+                .status(),
+            401
+        );
     }
     *owner.0.lock().unwrap() = Err("owner offline".into());
-    let response = router.clone().oneshot(request(auth.clone(), access.clone())).await.unwrap();
+    cache.invalidator().invalidate(TENANT, APP);
+    let response = router
+        .clone()
+        .oneshot(request(auth.clone(), access.clone()))
+        .await
+        .unwrap();
     assert_eq!(response.status(), 503);
-    assert_eq!(response.headers()["content-type"], "application/problem+json");
-    let body = axum::body::to_bytes(response.into_body(), 1_000_000).await.unwrap();
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/problem+json"
+    );
+    let body = axum::body::to_bytes(response.into_body(), 1_000_000)
+        .await
+        .unwrap();
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(body["code"], 50301);
     assert!(body["traceId"].is_string());
     *owner.0.lock().unwrap() = Ok(Some("PAUSED"));
     cache.invalidator().invalidate(TENANT, APP);
-    assert_eq!(router.oneshot(request(auth, access)).await.unwrap().status(), 403);
+    assert_eq!(
+        router
+            .oneshot(request(auth, access))
+            .await
+            .unwrap()
+            .status(),
+        403
+    );
 }

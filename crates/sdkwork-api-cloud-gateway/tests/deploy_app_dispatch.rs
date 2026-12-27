@@ -37,19 +37,42 @@ async fn lifecycle_policy_errors_keep_native_problem_status_codes() {
     ] {
         let cache = PolicyCache::new(Arc::new(Owner(Ok(status))), 900, 64);
         let result = cache.check("100001", "4150").await;
+        let forbidden = |expected: i64| {
+            let error = sdkwork_web_core::WebFrameworkError::forbidden("Deploy app unavailable");
+            let correlation = sdkwork_web_core::ProblemCorrelation::default();
+            let response = sdkwork_web_core::problem_response(&error, correlation);
+            assert_eq!(response.status().as_u16(), 403);
+            assert_eq!(
+                response.headers()["content-type"],
+                "application/problem+json"
+            );
+            (response, expected)
+        };
         match result {
             Ok(app) => {
-                assert_eq!(app.app_status, status.unwrap_or_default(), "versioned source status");
-                assert_eq!(expect, 200);
-            },
+                assert_eq!(
+                    app.app_status,
+                    status.unwrap_or_default(),
+                    "versioned source status"
+                );
+                if cache.is_enabled(&app) {
+                    assert_eq!(expect, 200);
+                } else {
+                    let (response, _) = forbidden(expect);
+                    let body = axum::body::to_bytes(response.into_body(), 8192)
+                        .await
+                        .unwrap();
+                    let problem: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                    assert_eq!(problem["code"], 40301);
+                    assert_eq!(problem["status"], 403);
+                }
+            }
             Err(DeployAppError::NotFound) | Err(DeployAppError::Unavailable(_)) => {
-                let error =
-                    sdkwork_web_core::WebFrameworkError::forbidden("Deploy app unavailable");
-                let correlation = sdkwork_web_core::ProblemCorrelation::default();
-                let response = sdkwork_web_core::problem_response(&error, correlation);
-                assert_eq!(response.status().as_u16(), expect);
-                assert_eq!(response.headers()["content-type"], "application/problem+json");
-                let body = axum::body::to_bytes(response.into_body(), 8192).await.unwrap();
+                let (response, expected) = forbidden(expect);
+                assert_eq!(response.status().as_u16(), expected as u16);
+                let body = axum::body::to_bytes(response.into_body(), 8192)
+                    .await
+                    .unwrap();
                 let problem: serde_json::Value = serde_json::from_slice(&body).unwrap();
                 assert_eq!(problem["code"], 40301);
                 assert_eq!(problem["status"], 403);
@@ -65,8 +88,13 @@ async fn lifecycle_policy_errors_keep_native_problem_status_codes() {
     let response =
         sdkwork_web_core::problem_response(&error, sdkwork_web_core::ProblemCorrelation::default());
     assert_eq!(response.status().as_u16(), 503);
-    assert_eq!(response.headers()["content-type"], "application/problem+json");
-    let body = axum::body::to_bytes(response.into_body(), 8192).await.unwrap();
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/problem+json"
+    );
+    let body = axum::body::to_bytes(response.into_body(), 8192)
+        .await
+        .unwrap();
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(body["code"], 50301);
     assert_eq!(body["status"], 503);

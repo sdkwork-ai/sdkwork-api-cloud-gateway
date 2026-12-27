@@ -7,9 +7,9 @@ pub mod cors_dynamic;
 pub mod database_provisioning;
 /// Embedded dependency database lifecycle shared by platform runtime consumers.
 pub mod dependency_error_observer;
-mod diagnostics;
 pub mod deploy_app_admission;
 pub mod deploy_app_refresh;
+mod diagnostics;
 pub mod embedded_database_bootstrap;
 /// Embedded dependency API contributions assembled from sibling workspaces.
 pub mod embedded_dependency_routes;
