@@ -199,13 +199,12 @@ impl sdkwork_web_core::DeployVerificationCapability for TestProof {
         auth: &str,
         access: &str,
     ) -> Result<WebRequestPrincipal, WebFrameworkError> {
-        let mut principal =
-            sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(
-                &TestResolver,
-                auth,
-                access,
-            )
-            .await?;
+        let mut principal = sdkwork_web_core::WebRequestContextResolver::resolve_dual_token(
+            &TestResolver,
+            auth,
+            access,
+        )
+        .await?;
         principal.verification = Some(sdkwork_web_core::WebCredentialVerification::AppJwt);
         Ok(principal)
     }
