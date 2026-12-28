@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.297",
+    "currentVersion": "0.1.298",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.297"
+      "BETA": "0.1.298"
     },
     "notes": [
       {
-        "version": "0.1.297",
+        "version": "0.1.298",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.298",
+        "summary": "Freezes the startup-surface duplicate-installation fix together with the latest synchronized dependency snapshot. Supersedes the unpublished 0.1.297 build after Agents advanced during its build window.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): reuse preinstalled CloudRouter and Generations embedded surfaces",
+          "deps(agents): carry the latest apps and topology snapshot",
+          "release: verify the forward fix locally against sdkwork_ai_prod before production update"
+        ]
+      },
+      {
+        "version": "0.1.297",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.297",
         "summary": "Removes duplicate embedded CloudRouter and Generations surface installation during gateway startup. Reuses the complete surfaces installed by the current CloudRouter all-in-one runtime while retaining the prior gateway fallback for older assemblies.",
         "content": "PENDING-VERIFICATION",
