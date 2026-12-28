@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.294",
+    "currentVersion": "0.1.295",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.294"
+      "BETA": "0.1.295"
     },
     "notes": [
       {
-        "version": "0.1.294",
+        "version": "0.1.295",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.295",
+        "summary": "Supersedes the unpublished 0.1.294 build after CloudRouter advanced during compilation. Freezes the latest synchronized gateway and dependency snapshot, including the CloudRouter required package build-script policy fix.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): allow required pnpm package build scripts",
+          "release: freeze the complete source identity in one immutable gateway image",
+          "release: verify locally against sdkwork_ai_prod before the production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.294",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.294",
         "summary": "Publishes the latest synchronized SDKWork gateway workspace with the refreshed Cargo dependency graph. Includes the gateway 422 and comments-proxy error mappings, 405 Allow responses, redacted problem instances, and the latest IAM, inventory, MCP, Skills, Web Framework, Deployments, Generations, CloudRouter, and Agents integration updates.",
         "content": "PENDING-VERIFICATION",
