@@ -2231,7 +2231,7 @@ fn problem_response_with_context(
     let reason = title.into();
     let mut problem = SdkWorkProblemDetail::platform(result_code, detail, trace_id);
     problem.status = status.as_u16();
-    problem.instance = Some(instance.to_owned());
+    problem.instance = Some(redacted_problem_instance(instance));
     let mut body = serde_json::to_value(problem).unwrap_or_else(|_| {
         json!({
             "type": format!("https://docs.sdkwork.com/problems/{}", result_code.as_i32()),
@@ -2258,6 +2258,17 @@ fn problem_response_with_context(
     builder
         .body(Body::from(body.to_string()))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+fn redacted_problem_instance(instance: &str) -> String {
+    match instance.split_once(' ') {
+        Some((method, path)) => format!(
+            "{} {}",
+            method,
+            sdkwork_utils_rust::redact_http_path_segments(path)
+        ),
+        None => sdkwork_utils_rust::redact_http_path_segments(instance),
+    }
 }
 
 fn trace_id_for_headers(headers: &HeaderMap) -> String {
@@ -2573,6 +2584,21 @@ mod tests {
                 .any(|window| window == b"secret_table"),
             "internal error detail must not reach the caller"
         );
+    }
+
+    #[tokio::test]
+    async fn problem_response_redacts_identifier_segments_in_instance() {
+        let response = problem_response_with_instance(
+            StatusCode::NOT_FOUND,
+            "gateway_route_not_found",
+            "no SDKWork gateway route matched the request",
+            "GET /app/v3/api/users/123456789/orders",
+        );
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("problem body bytes");
+        let json: Value = serde_json::from_slice(&body).expect("problem body json");
+        assert_eq!(json["instance"], "GET /app/v3/api/users/{id}/orders");
     }
 
     #[tokio::test]
