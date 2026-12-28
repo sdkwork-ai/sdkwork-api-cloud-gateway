@@ -9314,6 +9314,7 @@ dependencies = [
  "sdkwork-account-repository-sqlx",
  "sdkwork-account-service",
  "sdkwork-account-service-host",
+ "sdkwork-agents-tool-cloudrouter",
  "sdkwork-api-agents-assembly",
  "sdkwork-api-community-assembly",
  "sdkwork-api-course-assembly",

@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.293",
+    "currentVersion": "0.1.294",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.293"
+      "BETA": "0.1.294"
     },
     "notes": [
       {
-        "version": "0.1.293",
+        "version": "0.1.294",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.294",
+        "summary": "Publishes the latest synchronized SDKWork gateway workspace with the refreshed Cargo dependency graph. Includes the gateway 422 and comments-proxy error mappings, 405 Allow responses, redacted problem instances, and the latest IAM, inventory, MCP, Skills, Web Framework, Deployments, Generations, CloudRouter, and Agents integration updates.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): map 422 and comments-proxy failures to standard problem responses",
+          "fix(gateway): return 405 with Allow for method mismatches and redact problem instances",
+          "deps: fast-forward workspace dependencies and refresh the locked Cargo graph",
+          "release: verify locally against sdkwork_ai_prod before the production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.293",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.293",
         "summary": "Pins the final synchronized workspace snapshot after concurrent upstream updates: carries the latest CloudRouter generation-routing/account-scoping and registry error fixes, numeric legacy platform result handling in sdkwork-utils, gateway error-audit fixes, and all 0.1.292 dependency and migration updates.",
         "content": "PENDING-VERIFICATION",
