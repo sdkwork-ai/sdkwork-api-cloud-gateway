@@ -159,4 +159,15 @@
   - 厂商兼容 `/v1/models/...` 保持 OpenAI `authentication_error` wire，不套 SDKWork
     envelope。
 - 仍待后续发布验证：inventory 迁移 0003（每分钟 sweeper 告警）、cloudrouter
-  0080 组织作用域修复、deploy admission `503` 与 30s 缓存清空告警消除。。
+  0080 组织作用域修复、deploy admission `503` 与 30s 缓存清空告警消除。
+
+## 7. 后续生产窗口新增 5xx 回归（07:45–10:35 UTC）
+
+| 事件 | HTTP | 根因 | 修复 |
+| --- | --- | --- | --- |
+| `POST /app/v3/api/apps/{appId}/activate` 4 次 | `500` / `50001` | `set_app_status_repo` 先把 app id 解析为内部 `bigint` 后又绑定到 SQL 的 `uuid` varchar 列，报 `operator does not exist: character varying = bigint`；同时状态读取只按 `uuid` 匹配，传入数字内部 id 时会误报不存在 | `sdkwork-deployments` 提交 `9aaf47e`：统一先 `resolve_app_internal_id`，状态读取与更新均按内部 `id` 定位并保留 `RETURNING uuid` 用于缓存刷新 |
+| `POST /backend/v3/api/iam/installations` 20 次 | `503` / `50301` | `provision_tenant_application` 的不可变绑定冲突、OAuth clientId 冲突、权限组/配置校验失败都被统一映射为无日志的 503，既无法排障也掩盖 4xx 语义 | `sdkwork-iam` 提交 `dcf1cde6`：冲突映射 409 `iam_installation_provision_conflict`，校验失败映射 400 `iam_installation_provision_invalid`，503 分支补 `tracing::error!` 包含底层 error |
+| `POST /app/v3/api/auth/sessions` 39 次、group members 2 次 | `503` / `50301` | `failedStage=deploy-app-admission reason=deploy-app-status-unavailable`，为既有共享缓存并发锁与 30s 清缓存缺陷 | 已由 `sdkwork-web-framework` `6cc6e00`、`3b6063b` 修复，待发布 |
+| `PATCH /app/v3/api/apps/{appId}` 8 次 | `409` / `40901` | 对 `ACTIVE` 应用修改 endpoint kind 的业务状态约束，返回标准 `40901` ProblemDetail | 非后端缺陷；客户端应仅对 `DRAFT` 应用提交该字段修正 |
+| `POST /app/v3/api/apps/{appId}/activate` 4 次 | `400` / `40001` | 缺少 `Idempotency-Key`，`failedStage=idempotency`，符合命令幂等契约 | 非后端缺陷；客户端补幂等键后重试（随后触发上方 500 已修复） |
+| `POST /backend/v3/api/iam/access_credentials` 1 次 | `404` | 目标 installation 不存在，返回标准 `40401` ProblemDetail | 非后端缺陷 |。
