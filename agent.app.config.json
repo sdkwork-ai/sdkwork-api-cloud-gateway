@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.302",
+    "currentVersion": "0.1.303",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.302"
+      "BETA": "0.1.303"
     },
     "notes": [
       {
-        "version": "0.1.302",
+        "version": "0.1.303",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.303",
+        "summary": "Preserves the workspace schema search path after executing the repaired order baseline. The SQL dump no longer clears the pooled connection search path, so lifecycle history writes remain in the canonical production schema.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(order): preserve the pooled connection search path in the owned-table baseline",
+          "release: supersede 0.1.302 after isolated fresh sdkwork_ai_prod verification exposed the dump session setting"
+        ]
+      },
+      {
+        "version": "0.1.302",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.302",
         "summary": "Completes fresh production initialization by executing consolidated database baselines atomically as one transaction, removing partial-install retries. Refreshes the order baseline from its complete owned-table snapshot and aligns exchange-rate seeds with owner-inclusive uniqueness.",
         "content": "PENDING-VERIFICATION",
