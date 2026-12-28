@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.295",
+    "currentVersion": "0.1.296",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.295"
+      "BETA": "0.1.296"
     },
     "notes": [
       {
-        "version": "0.1.295",
+        "version": "0.1.296",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.296",
+        "summary": "Freezes the final synchronized gateway snapshot after the Agents apps gitlink advanced during compilation. Supersedes the unpublished 0.1.295 build and retains the CloudRouter build-script policy fix and refreshed locked Cargo graph.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps(agents): align the apps submodule with its latest main branch",
+          "release: freeze the complete source identity in one immutable gateway image",
+          "release: verify locally against sdkwork_ai_prod before the production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.295",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.295",
         "summary": "Supersedes the unpublished 0.1.294 build after CloudRouter advanced during compilation. Freezes the latest synchronized gateway and dependency snapshot, including the CloudRouter required package build-script policy fix.",
         "content": "PENDING-VERIFICATION",
