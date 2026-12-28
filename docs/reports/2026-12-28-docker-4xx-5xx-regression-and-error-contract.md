@@ -170,4 +170,6 @@
 | `POST /app/v3/api/auth/sessions` 39 次、group members 2 次 | `503` / `50301` | `failedStage=deploy-app-admission reason=deploy-app-status-unavailable`，为既有共享缓存并发锁与 30s 清缓存缺陷 | 已由 `sdkwork-web-framework` `6cc6e00`、`3b6063b` 修复，待发布 |
 | `PATCH /app/v3/api/apps/{appId}` 8 次 | `409` / `40901` | 对 `ACTIVE` 应用修改 endpoint kind 的业务状态约束，返回标准 `40901` ProblemDetail | 非后端缺陷；客户端应仅对 `DRAFT` 应用提交该字段修正 |
 | `POST /app/v3/api/apps/{appId}/activate` 4 次 | `400` / `40001` | 缺少 `Idempotency-Key`，`failedStage=idempotency`，符合命令幂等契约 | 非后端缺陷；客户端补幂等键后重试（随后触发上方 500 已修复） |
-| `POST /backend/v3/api/iam/access_credentials` 1 次 | `404` | 目标 installation 不存在，返回标准 `40401` ProblemDetail | 非后端缺陷 |。
+| `POST /backend/v3/api/iam/access_credentials` 1 次 | `404` | 目标 installation 不存在，返回标准 `40401` ProblemDetail | 非后端缺陷 |
+| `POST /backend/v3/api/ai/upstream_accounts/{accountId}/verify` 1 次 | `404` / `40401` | 目标账号 `395824787831652352` 属于组织 `2904049576270590581`，请求主体作用域不匹配，按组织隔离返回 not-found | 非后端缺陷；运营需用目标组织登录作用域验证该组织账号 |
+| 10:49–10:50 UTC 增量窗口 | — | 仅 1 次 `verify` 404；无新增 5xx，最新访问时间 10:50:35 UTC | 继续等待发布后复核既有 503/500 修复 |。
