@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.303",
+    "currentVersion": "0.1.304",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.303"
+      "BETA": "0.1.304"
     },
     "notes": [
       {
-        "version": "0.1.303",
+        "version": "0.1.304",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.304",
+        "summary": "Refreshes the cloudrouter fresh-install baseline from its complete owned-table production schema, including upstream supplier and account base-URL columns required during embedded router startup.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): converge the fresh baseline with the final owned-table schema",
+          "fix(cloudrouter): add a forward contract guard for upstream default_base_url columns",
+          "release: supersede 0.1.303 after isolated fresh sdkwork_ai_prod verification exposed the missing router column"
+        ]
+      },
+      {
+        "version": "0.1.303",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.303",
         "summary": "Preserves the workspace schema search path after executing the repaired order baseline. The SQL dump no longer clears the pooled connection search path, so lifecycle history writes remain in the canonical production schema.",
         "content": "PENDING-VERIFICATION",
