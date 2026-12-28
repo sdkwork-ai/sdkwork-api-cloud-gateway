@@ -1161,7 +1161,17 @@ async fn gateway_fallback(
     let path = uri.path().to_string();
     let instance = format!("{} {}", method.as_str(), path.as_str());
     if crate::comments_proxy::is_comments_path(path.as_str()) {
-        return crate::comments_proxy::proxy_comments_request(request).await;
+        let response = crate::comments_proxy::proxy_comments_request(request).await;
+        record_unmatched_metrics(state.as_ref(), method.as_str(), &response);
+        emit_access_log(
+            state.as_ref(),
+            None,
+            method.as_str(),
+            path.as_str(),
+            &response,
+            &headers,
+        );
+        return response;
     }
     let descriptor = state
         .registry
@@ -2184,7 +2194,7 @@ fn problem_response_with_instance(
     problem_response_with_context(status, title, detail, None, &trace_id, instance)
 }
 
-fn problem_response_with_request_headers(
+pub(crate) fn problem_response_with_request_headers(
     status: StatusCode,
     title: impl Into<String>,
     detail: impl Into<String>,
