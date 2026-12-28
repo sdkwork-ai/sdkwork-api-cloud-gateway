@@ -149,5 +149,14 @@
 - `0.1.293` 技能刷新已于 07:11 UTC 成功执行（14s，`row_count=254997`），无此前
   `skill_catalog_card` 超时告警；库存 sweeper 告警仍存在，待 inventory 0003
   随下一次发布生效。
+- 对 `0.1.293` 新增 4xx 的线上响应契约抽检（`Application/problem+json`）：
+  - `401 /app/v3/api/oauth/providers`、`/app/v3/api/system/iam/runtime`：
+    `40101`、`operationId`、`i18nKey`、`authProfile=credential-entry-bootstrap`、
+    `failedStage=request-context-resolution`、`reason=missing-bootstrap-access-token`，
+    来自过期/缺失 bootstrap Access-Token，非代码缺陷；
+  - `404 /app/v3/api/cashier/{token}`：`40401` + 安全 detail「cashier link is not payable」；
+  - 未知路由：`40401` + `reason=route-not-in-manifest`；
+  - 厂商兼容 `/v1/models/...` 保持 OpenAI `authentication_error` wire，不套 SDKWork
+    envelope。
 - 仍待后续发布验证：inventory 迁移 0003（每分钟 sweeper 告警）、cloudrouter
   0080 组织作用域修复、deploy admission `503` 与 30s 缓存清空告警消除。。
