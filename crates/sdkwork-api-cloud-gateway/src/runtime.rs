@@ -1318,6 +1318,32 @@ async fn gateway_fallback(
                 );
                 return response;
             }
+            let allowed_methods = state.registry.allowed_methods_for_path(path.as_str());
+            if !allowed_methods.is_empty() {
+                let mut response = mark_failure_class(
+                    problem_response_with_request_headers(
+                        StatusCode::METHOD_NOT_ALLOWED,
+                        "method_not_allowed",
+                        "the request method is not allowed for this route",
+                        &headers,
+                        instance.as_str(),
+                    ),
+                    "method_not_allowed",
+                );
+                if let Ok(allow) = HeaderValue::from_str(&allowed_methods.join(", ")) {
+                    response.headers_mut().insert(header::ALLOW, allow);
+                }
+                record_unmatched_metrics(state.as_ref(), method.as_str(), &response);
+                emit_access_log(
+                    state.as_ref(),
+                    None,
+                    method.as_str(),
+                    path.as_str(),
+                    &response,
+                    &headers,
+                );
+                return response;
+            }
             let response = mark_failure_class(
                 problem_response_with_request_headers(
                     StatusCode::NOT_FOUND,

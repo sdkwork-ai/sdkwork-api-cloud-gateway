@@ -144,6 +144,22 @@ impl GatewayRouteRegistry {
                 .find(|route| route.matches_method(method.as_str()) && route.matches_path(path)),
         }
     }
+
+    /// Methods declared for routes whose path matches `path`. Used to answer
+    /// `405 Method Not Allowed` (with an `Allow` header) instead of a bare
+    /// `404` when the path exists but the method does not.
+    pub fn allowed_methods_for_path(&self, path: &str) -> Vec<String> {
+        let mut methods = std::collections::BTreeSet::new();
+        for route in self.routes.iter().filter(|route| route.matches_path(path)) {
+            for method in &route.methods {
+                if method == "*" {
+                    return Vec::new();
+                }
+                methods.insert(method.to_ascii_uppercase());
+            }
+        }
+        methods.into_iter().collect()
+    }
 }
 
 fn with_index(routes: Vec<RouteDescriptor>) -> GatewayRouteRegistry {
