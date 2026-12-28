@@ -647,6 +647,7 @@ async fn bootstrap_discovered_module(
         }
     })?;
     let options = lifecycle_options_from_env(&descriptor.service_code, &manifest);
+    let seed_manifest_present = module.seeds_dir().join("seed.manifest.json").is_file();
     let orchestrator = LifecycleOrchestrator::new(pool.clone(), module)
         .with_applied_by(DATABASE_BOOTSTRAP_APPLIED_BY);
 
@@ -671,7 +672,7 @@ async fn bootstrap_discovered_module(
     }
 
     let mut applied_seeds = 0usize;
-    if force_seed || options.seed_on_boot {
+    if (force_seed || options.seed_on_boot) && seed_manifest_present {
         applied_seeds = orchestrator
             .seed(&options.seed_locale, &options.seed_profile)
             .await
@@ -680,6 +681,13 @@ async fn bootstrap_discovered_module(
                 module_id: module_id.clone(),
                 message: format!("seed failed: {error}"),
             })?;
+    } else if force_seed {
+        tracing::info!(
+            target: "sdkwork.api.cloud_gateway.database",
+            workspace,
+            module_id = %module_id,
+            "embedded database module ships no seed manifest; explicit seed skipped"
+        );
     }
 
     tracing::info!(

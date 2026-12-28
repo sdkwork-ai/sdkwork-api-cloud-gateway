@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.305",
+    "currentVersion": "0.1.306",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.305"
+      "BETA": "0.1.306"
     },
     "notes": [
       {
-        "version": "0.1.305",
+        "version": "0.1.306",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.306",
+        "summary": "Makes explicit full-database seeding tolerate packaged modules that legitimately ship no seed manifest. Modules with a seed manifest still seed fail-closed under the selected locale and profile.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): skip explicit seed only when the packaged module has no seed manifest",
+          "deploy: complete production full-module seed initialization without restart loops"
+        ]
+      },
+      {
+        "version": "0.1.305",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.305",
         "summary": "Restores the durable late-payment disposition table to the order schema contract and repairs installations where the original table registry omitted it. The compensation worker can safely claim and reconcile late payment dispositions.",
         "content": "PENDING-VERIFICATION",
