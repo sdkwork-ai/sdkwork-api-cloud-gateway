@@ -562,44 +562,69 @@ pub async fn bootstrap_embedded_dependency_contributions_with_iam_audiences(
     // every turn. Installing the dispatcher here is the composition root's
     // obligation; without it the transport fails closed rather than falling back
     // to a loopback.
+    //
+    // The current CloudRouter all-in-one runtime installs both the CloudRouter
+    // and Generations surfaces while it builds its served routers. Reusing
+    // that installation is required: installing a second dispatcher trips the
+    // process-global one-surface guard and logs an ERROR even though the first
+    // (complete) router remains authoritative. Keep this fallback for older
+    // CloudRouter assembly paths that return a contribution without installing
+    // the agent runtime surfaces themselves.
+    #[cfg(any(
+        feature = "foundation-agents-cloudrouter-embedded",
+        feature = "foundation-agents-generations-embedded"
+    ))]
+    let cloudrouter_surface_preinstalled =
+        sdkwork_agents_tool_cloudrouter::embedded_cloudrouter_surface().is_some();
+
     #[cfg(feature = "foundation-agents-cloudrouter-embedded")]
     if workspace_surface_enabled(config, "sdkwork-agents") {
-        match cloudrouter_open_surface.clone() {
-            Some(router) => {
-                let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
-                    std::sync::Arc::new(move |request: axum::extract::Request| {
-                        let router = router.clone();
-                        Box::pin(async move { tower::ServiceExt::oneshot(router, request).await })
-                    });
-                let installed =
-                    sdkwork_agents_tool_cloudrouter::install_embedded_cloudrouter_surface(
-                        dispatcher,
-                    );
-                // `false` means an earlier installation was kept, so turns keep
-                // using the first surface. The transport layer already logged an
-                // error for it; do not claim this installation took effect.
-                if installed {
-                    info!(
-                        workspace = "sdkwork-agents",
-                        "embedded cloud router turn surface installed for in-process dispatch \
+        if cloudrouter_surface_preinstalled {
+            info!(
+                workspace = "sdkwork-agents",
+                "reusing the embedded cloud router turn surface installed by the CloudRouter \
+                 runtime (no loopback HTTP base URL is used)"
+            );
+        } else {
+            match cloudrouter_open_surface.clone() {
+                Some(router) => {
+                    let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
+                        std::sync::Arc::new(move |request: axum::extract::Request| {
+                            let router = router.clone();
+                            Box::pin(
+                                async move { tower::ServiceExt::oneshot(router, request).await },
+                            )
+                        });
+                    let installed =
+                        sdkwork_agents_tool_cloudrouter::install_embedded_cloudrouter_surface(
+                            dispatcher,
+                        );
+                    // `false` means an earlier installation was kept, so turns keep
+                    // using the first surface. The transport layer already logged an
+                    // error for it; do not claim this installation took effect.
+                    if installed {
+                        info!(
+                            workspace = "sdkwork-agents",
+                            "embedded cloud router turn surface installed for in-process dispatch \
                          (no loopback HTTP base URL is used)"
-                    );
-                } else {
-                    warn!(
-                        workspace = "sdkwork-agents",
-                        "an embedded cloud router turn surface was already installed; this \
+                        );
+                    } else {
+                        warn!(
+                            workspace = "sdkwork-agents",
+                            "an embedded cloud router turn surface was already installed; this \
                          composition root's router is NOT serving turns — check for a \
                          duplicated wiring path or a changed composition order"
-                    );
+                        );
+                    }
                 }
-            }
-            None => {
-                warn!(
-                    workspace = "sdkwork-agents",
-                    "sdkwork-cloudrouter is declared as an embedded dependency surface but its \
+                None => {
+                    warn!(
+                        workspace = "sdkwork-agents",
+                        "sdkwork-cloudrouter is declared as an embedded dependency surface but its \
                      contribution router was not captured; cloud router turns will fail closed \
                      until the assembly exposes one"
-                );
+                    );
+                }
             }
         }
     }
@@ -655,42 +680,50 @@ pub async fn bootstrap_embedded_dependency_contributions_with_iam_audiences(
         modules.push(module);
         #[cfg(feature = "foundation-agents-generations-embedded")]
         if workspace_surface_enabled(config, "sdkwork-agents") {
-            match generations_app_surface {
-                Some(router) => {
-                    let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
-                        std::sync::Arc::new(move |request: axum::extract::Request| {
-                            let router = router.clone();
-                            Box::pin(
-                                async move { tower::ServiceExt::oneshot(router, request).await },
-                            )
-                        });
-                    let installed =
-                        sdkwork_api_agents_assembly::install_embedded_generations_surface(
-                            dispatcher,
-                        );
-                    // `false` means an earlier installation was kept; the
-                    // transport already logged an error for it.
-                    if installed {
-                        info!(
-                            workspace = "sdkwork-agents",
-                            "embedded generations surface installed for in-process MCP tool \
+            if cloudrouter_surface_preinstalled {
+                info!(
+                    workspace = "sdkwork-agents",
+                    "reusing the embedded generations surface installed by the CloudRouter \
+                     runtime for in-process MCP tool dispatch"
+                );
+            } else {
+                match generations_app_surface {
+                    Some(router) => {
+                        let dispatcher: sdkwork_agents_tool_cloudrouter::EmbeddedSurfaceDispatcher =
+                            std::sync::Arc::new(move |request: axum::extract::Request| {
+                                let router = router.clone();
+                                Box::pin(async move {
+                                    tower::ServiceExt::oneshot(router, request).await
+                                })
+                            });
+                        let installed =
+                            sdkwork_api_agents_assembly::install_embedded_generations_surface(
+                                dispatcher,
+                            );
+                        // `false` means an earlier installation was kept; the
+                        // transport already logged an error for it.
+                        if installed {
+                            info!(
+                                workspace = "sdkwork-agents",
+                                "embedded generations surface installed for in-process MCP tool \
                              dispatch (no loopback HTTP base URL is used)"
-                        );
-                    } else {
-                        warn!(
-                            workspace = "sdkwork-agents",
-                            "an embedded generations surface was already installed; this \
+                            );
+                        } else {
+                            warn!(
+                                workspace = "sdkwork-agents",
+                                "an embedded generations surface was already installed; this \
                              composition root's router is NOT serving generations tool calls — \
                              check for a duplicated wiring path or a changed composition order"
+                            );
+                        }
+                    }
+                    None => {
+                        warn!(
+                            workspace = "sdkwork-agents",
+                            "sdkwork-generations is composed but its app-api router was not captured; \
+                         generations tool calls will fail closed until the assembly exposes one"
                         );
                     }
-                }
-                None => {
-                    warn!(
-                        workspace = "sdkwork-agents",
-                        "sdkwork-generations is composed but its app-api router was not captured; \
-                         generations tool calls will fail closed until the assembly exposes one"
-                    );
                 }
             }
         }
