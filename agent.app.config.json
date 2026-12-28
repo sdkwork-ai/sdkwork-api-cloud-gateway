@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.299",
+    "currentVersion": "0.1.300",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.299"
+      "BETA": "0.1.300"
     },
     "notes": [
       {
-        "version": "0.1.299",
+        "version": "0.1.300",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.300",
+        "summary": "Fixes fresh production database bootstrap by recording consolidated baseline coverage only for migrations explicitly folded into baseline provenance. Historical migrations no longer replay against the final schema, while migrations added after baseline consolidation remain pending.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(database): make fresh baseline coverage follow folded-migration provenance",
+          "fix(gateway): converge packaged module baseline coverage before migration replay",
+          "release: supersede 0.1.299 after its isolated fresh sdkwork_ai_prod startup exposed the migration replay defect"
+        ]
+      },
+      {
+        "version": "0.1.299",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.299",
         "summary": "Publishes a fresh immutable gateway artifact from the synchronized workspace dependency snapshot. The release keeps the gateway behavior delivered in 0.1.298 and refreshes the aidaxuesheng.com production build inputs before clean packaging and deployment.",
         "content": "PENDING-VERIFICATION",

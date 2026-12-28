@@ -450,17 +450,26 @@ async fn init_packaged_module(
         .map_err(|error| packaged_module_error(label, "(packaged)", error.to_string()))?;
     let descriptor = module.descriptor();
     let _options = lifecycle_options_from_env(&descriptor.service_code, &manifest);
-    LifecycleOrchestrator::new(pool.clone(), module)
-        .with_applied_by(DATABASE_BOOTSTRAP_APPLIED_BY)
-        .init()
+    let orchestrator = LifecycleOrchestrator::new(pool.clone(), module)
+        .with_applied_by(DATABASE_BOOTSTRAP_APPLIED_BY);
+    orchestrator.init().await.map_err(|error| {
+        packaged_module_error(
+            label,
+            &descriptor.module_id,
+            format!("init failed: {error}"),
+        )
+    })?;
+    orchestrator
+        .converge_baseline_migration_coverage()
         .await
         .map_err(|error| {
             packaged_module_error(
                 label,
                 &descriptor.module_id,
-                format!("init failed: {error}"),
+                format!("baseline coverage convergence failed: {error}"),
             )
-        })
+        })?;
+    Ok(())
 }
 
 /// Applies the baseline (if needed) and pending migrations without seeding.
@@ -482,6 +491,16 @@ async fn migrate_packaged_module(
             format!("init failed: {error}"),
         )
     })?;
+    orchestrator
+        .converge_baseline_migration_coverage()
+        .await
+        .map_err(|error| {
+            packaged_module_error(
+                label,
+                &descriptor.module_id,
+                format!("baseline coverage convergence failed: {error}"),
+            )
+        })?;
     orchestrator.migrate().await.map_err(|error| {
         packaged_module_error(
             label,
