@@ -2226,7 +2226,8 @@ fn problem_response_with_request_id(
 
 fn result_code_for_status(status: StatusCode) -> SdkWorkResultCode {
     match status.as_u16() {
-        400 | 422 => SdkWorkResultCode::ValidationError,
+        400 => SdkWorkResultCode::ValidationError,
+        422 => SdkWorkResultCode::UnprocessableEntity,
         401 => SdkWorkResultCode::AuthenticationRequired,
         402 => SdkWorkResultCode::InsufficientBalance,
         403 => SdkWorkResultCode::PermissionRequired,
