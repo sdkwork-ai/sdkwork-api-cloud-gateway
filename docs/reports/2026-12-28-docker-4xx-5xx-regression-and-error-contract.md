@@ -26,6 +26,7 @@
 | 网关内建错误响应（例如 `421 host_not_allowed`、`429 rate_limit_exceeded`、内嵌依赖失败） | 状态码保留 | 旧 helper 生成 `type=about:blank`、`title=<内部 slug>`、缺少 `i18nKey`/`reason`，且 500/502 detail 直接拼接底层 `{error}` | 统一走 `SdkWorkProblemDetail`：标准 `https://docs.sdkwork.com/problems/<code>`、平台 title、`i18nKey=errors.result.<code>`、`instance`、`traceId`，内部 slug 存入 `reason`，内部错误 detail 脱敏为 `An internal error occurred`；底层 error 写入结构化日志 |
 | `GET /backend/v3/api/knowledge/provider_catalog`、`provider_default` | `403` | 调用方只有 `knowledge.spaces.read`；这两个运营配置接口要求 `knowledge.platform.manage`（最小权限策略，`permission.rs` 已测试拒绝通配符/低权限） | 非后端缺陷；前端/调用方仅在具备平台管理权限时请求该入口，或由平台管理员授权 |
 | 管理端/应用端读取失败（dashboard、analytics、app dashboard、api keys、cache、monitor、service node、installation status 等） | `500` / `50001` | 多处内部错误直接拼接 `DomainError`/数据库 error 到 detail，且未记录底层错误，排障只能靠复现 | `command_error::system_error_response` 统一记录 `context` + `error` 并输出安全 ProblemDetail；各模块内部错误补日志；dashboard/analytics 使用 `WebRequestContext` 关联 trace/instance/operationId/locale，validation 也走上下文 helper；`sdkwork-utils-rust` 的 `legacy_wire_result_code` 新增数字平台码识别（`from_i32`），防止 `"40401"` 等平台码误落 `50001` |
+| Web Framework Problem 归一化丢失平台码与 locale | 4xx/5xx | `sdkwork-web-core::problem::map_result_code` 只映射部分平台码，其余被改写成 `50001`；`ProblemCorrelation` 未携带 locale；路径租户/组织不匹配统一落 `40301` | `map_result_code` 统一走 `SdkWorkResultCode::from_i32`；ProblemDetail 富化透传 `locale`（CloudRouter 上下文 helper 同步携带）；`WebFrameworkError` 增加明确结果码覆盖并将路径租户/组织拒绝映射为 `40303`/`40304` |
 | 每小时 `REFRESH MATERIALIZED VIEW CONCURRENTLY skill_catalog_card` 失败（`:15:35` lock timeout、`:15:39` lock timeout、`:15:43` statement timeout） | 后台任务 WARN | ① 进程内重复 bootstrap 启动 3 个刷新任务，互相抢同一物化视图锁；② 视图逐 skill lateral 扫描（25.5 万行）约 10s+，并发刷新超过 pool 30s/10s 限制 | 共享进程级 catalog cache 与单次 refresher 启动守卫；刷新获取 `pg_try_advisory_lock`（按 schema 分键）避免多进程竞争；专用连接临时放宽 `statement_timeout/lock_timeout` 并在返回前恢复；新增迁移 `0019` 与 baseline 用一次分组聚合替代逐行 lateral |
 | 每小时 `model ranking refresh worker run failed`（`:24`/`:25` statement timeout） | 后台任务 WARN | `WITH model_scope` 与 `billable_usage` 的 planner 选择 nested loop，对每个模型重扫 usage append；7 天窗口未下推到 `billable_usage` 两个分支；JIT 放大耗时 | 将租户/组织及 7 天时间窗口下推到两分支；事务内 `SET LOCAL jit=off` + `SET LOCAL enable_nestloop=off`（读取后恢复 `on`）。生产只读 `EXPLAIN ANALYZE` 验证耗时约 1.1s（原 >120s timeout） |
 
@@ -77,7 +78,10 @@
   `check-api-response-envelope.mjs --workspace .` 均通过。
 - Utils：`cargo test -p sdkwork-utils-rust --lib http_api::tests` **27 passed**；
   `legacy_wire_result_code` 新增数字平台码识别与 `from_i32` 回归覆盖。
+- Web Framework：`problem::tests` **13 passed**、`path_resource_guard` **4 passed**、
+  `web-axum correlation` **2 passed**；`cargo check -p sdkwork-routes-web-framework-backend-api` 通过。
 - CloudRouter：`cargo check -p sdkwork-cloudrouter-router-service` 通过；
+  `api::response::tests` **19 passed**；
   `check-api-operation-patterns.mjs` 与 `check-api-response-envelope.mjs` 通过；
   dashboard SQL 契约测试
   `recent_usage_projection_references_only_existing_trace_columns` 通过；
@@ -90,5 +94,18 @@
   `check-database-framework-standard.mjs --root .` 通过。
 - Models：`cargo check -p sdkwork-models-catalog-repository-sqlx` 通过。
 - 部署前还需按发布流程执行 `bin/docker-release.sh`（生产仍运行 `0.1.291`，
-  上述修复进入下一次镜像发布后才会在 Docker 日志中生效；`0.1.292` 已由并发
-  发布流程提升版本号）。
+  上述修复进入下一次镜像发布后才会在 Docker 日志中生效；网关版本号已提升至
+  `0.1.292`，发布前请确认工作树仅包含已提交改动）。
+
+## 5. 规范治理待确认项（非本轮阻塞）
+
+- `sdkwork-utils-rust::SdkWorkResultCode` 已包含 `40201`（INSUFFICIENT_BALANCE）、
+  `41101`（PAYMENT_GATEWAY_REJECTED）、`60002`（QUOTA_EXCEEDED），但
+  `sdkwork-specs/API_SPEC.md` §15.3 与 `templates/openapi/components/schemas/sdkwork-result-code.yaml`
+  的公开枚举尚未同步登记；修改全局标准需人工评审，本轮保持运行时向后兼容并已在
+  `from_i32` 中覆盖全部枚举值。
+- 生产 `0.1.292` 发布后应再次检查 Docker 日志，确认：
+  - dashboard/analytics 的 `50001` 消失；
+  - skills 每小时 `:15` 的刷新告警消失且 row_count 更新；
+  - model ranking 每小时刷新不再出现 statement timeout；
+  - `updates/config`、`downloads/config` 的 404 是否已由运营配置消除（或保持可解释降级）。
