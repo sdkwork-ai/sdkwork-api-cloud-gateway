@@ -198,12 +198,15 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.292",
-        "summary": "Adds the skill artifact update contract so the enterprise admin console can publish and maintain artifact versions without violating the active-package published-artifact invariant. Carries the explicit artifact lifecycle update route, regenerated skills SDK surface, and the matching admin console publish/edit flow.",
+        "summary": "Refreshes the complete SDKWork workspace snapshot with the latest IAM, CloudRouter, Agents, Order, Membership, MCP, Plugins, Skills, Models, Web Framework, Documents, AppBase, and BirdCoder2 updates. Adds the skills artifact lifecycle update contract and enterprise-admin publish/edit flow, standardizes gateway problem details and vendor error diagnostics, carries five new forward migrations with synchronized baselines, and preserves production migration history and schema isolation.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "feat(skills): add PATCH artifact update contract, lifecycle transitions, and active-package guard",
-          "feat(enterprise-admin): edit skill artifacts and auto-publish a draft artifact when enabling a package",
-          "release: build immutable 0.1.292 image and deploy the updated gateway and enterprise admin console"
+          "fix(gateway): standardize problem details and vendor error diagnostics with request ids",
+          "deps: fast-forward every declared SDKWork repository and align recursive gitlinks",
+          "database: carry five new forward migrations and synchronized baselines",
+          "fix(workspace): include latest IAM, CloudRouter, Order, Membership, MCP, Plugins, and Skills updates",
+          "release: build one immutable 0.1.292 image from fresh staging and verify it locally against sdkwork_ai_prod before production upgrade"
         ]
       },
       {
