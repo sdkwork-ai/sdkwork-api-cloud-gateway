@@ -198,7 +198,15 @@ fn build_response(
     if let Some(trace_id) = trace_id {
         attach_trace_headers(&mut headers, trace_id, protocol);
     }
-    let body = vendor_error_body(protocol, status.as_u16(), message);
+    let mut body = vendor_error_body(protocol, status.as_u16(), message);
+    if protocol == VendorErrorProtocol::AnthropicMessages {
+        if let (Some(trace_id), Some(object)) = (trace_id, body.as_object_mut()) {
+            // Anthropic carries the request correlation id both in the
+            // `request-id` header and in the error body; synthesize the body
+            // field as well so a caller reading only the body can quote it.
+            object.insert("request_id".to_owned(), Value::String(trace_id.to_owned()));
+        }
+    }
     let encoded = serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec());
     let mut response = Response::new(Body::from(encoded));
     *response.status_mut() = status;
@@ -437,6 +445,10 @@ mod tests {
             "The `content[].thinking` in the thinking mode must be passed back to the API.",
             body["error"]["message"]
         );
+        assert_eq!(
+            "3f09ab08-b267-4d38-a367-255e8956221d",
+            body["request_id"].as_str().expect("request_id")
+        );
         assert!(body.get("code").is_none(), "SDKWork fields must not leak");
     }
 
@@ -505,6 +517,21 @@ mod tests {
         let (status, _, bytes) = response_json(passthrough).await;
         assert_eq!(StatusCode::BAD_REQUEST, status);
         assert_eq!(vendor_error.as_slice(), bytes.as_ref());
+
+        // The Anthropic wire (and every other external protocol) must keep the
+        // dependency's own error code/message the same way: a 503 account-pool
+        // refusal already carries the actionable sentence.
+        let anthropic_error = br#"{"type":"error","error":{"type":"overloaded_error","message":"organization login scope has 16 organization-scoped upstream account group(s) serving capability 'llm' for model 'deepseek/deepseek-flash', but none is selected as the default for this request"},"request_id":"vendor-req-1"}"#;
+        let mut anthropic_passthrough = Response::new(Body::from(anthropic_error.to_vec()));
+        *anthropic_passthrough.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+        anthropic_passthrough.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        present("/anthropic/v1/messages", &mut anthropic_passthrough).await;
+        let (status, _, bytes) = response_json(anthropic_passthrough).await;
+        assert_eq!(StatusCode::SERVICE_UNAVAILABLE, status);
+        assert_eq!(anthropic_error.as_slice(), bytes.as_ref());
     }
 
     #[tokio::test]

@@ -284,7 +284,9 @@ impl GatewayApiKeyLookup {
             ))
             .with_reason("gateway-api-key-row-invalid")
         };
-        let api_key_id: i64 = row.try_get("id").map_err(|error| decode_error("id", error))?;
+        let api_key_id: i64 = row
+            .try_get("id")
+            .map_err(|error| decode_error("id", error))?;
         let tenant_id: i64 = row
             .try_get("tenant_id")
             .map_err(|error| decode_error("tenant_id", error))?;

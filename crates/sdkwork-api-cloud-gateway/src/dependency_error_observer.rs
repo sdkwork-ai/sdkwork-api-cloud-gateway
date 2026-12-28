@@ -289,10 +289,11 @@ struct EnvelopeDiagnostics {
 impl EnvelopeDiagnostics {
     fn from_envelope(envelope: &serde_json::Map<String, Value>) -> Self {
         let vendor = envelope.get("error").and_then(Value::as_object);
-        let code = envelope
-            .get("code")
-            .and_then(json_scalar_text)
-            .or_else(|| vendor.and_then(|error| error.get("code")).and_then(json_scalar_text));
+        let code = envelope.get("code").and_then(json_scalar_text).or_else(|| {
+            vendor
+                .and_then(|error| error.get("code"))
+                .and_then(json_scalar_text)
+        });
         let kind = vendor
             .and_then(|error| error.get("type").or_else(|| error.get("status")))
             .and_then(json_scalar_text)
@@ -667,8 +668,7 @@ mod tests {
             "detail": "deploy-app-status-unavailable",
             "traceId": "3f09ab08-b267-4d38-a367-255e8956221d"
         });
-        let diagnostics =
-            EnvelopeDiagnostics::from_envelope(problem.as_object().expect("object"));
+        let diagnostics = EnvelopeDiagnostics::from_envelope(problem.as_object().expect("object"));
         assert_eq!(Some("50301"), diagnostics.code.as_deref());
         assert_eq!(Some("Service unavailable"), diagnostics.kind.as_deref());
         assert_eq!(
