@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.298",
+    "currentVersion": "0.1.299",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.298"
+      "BETA": "0.1.299"
     },
     "notes": [
       {
-        "version": "0.1.298",
+        "version": "0.1.299",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.299",
+        "summary": "Publishes a fresh immutable gateway artifact from the synchronized workspace dependency snapshot. The release keeps the gateway behavior delivered in 0.1.298 and refreshes the aidaxuesheng.com production build inputs before clean packaging and deployment.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps(workspace): include the clean fast-forwarded sdkwork-birdcoder2 build input",
+          "release: build from a fresh staging directory with Cargo target under /home/aidaxuesheng.com/cargo-target",
+          "deploy: verify against sdkwork_ai_prod locally before promoting the immutable production bundle"
+        ]
+      },
+      {
+        "version": "0.1.298",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.298",
         "summary": "Freezes the startup-surface duplicate-installation fix together with the latest synchronized dependency snapshot. Supersedes the unpublished 0.1.297 build after Agents advanced during its build window.",
         "content": "PENDING-VERIFICATION",
