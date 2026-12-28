@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.304",
+    "currentVersion": "0.1.305",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.304"
+      "BETA": "0.1.305"
     },
     "notes": [
       {
-        "version": "0.1.304",
+        "version": "0.1.305",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.305",
+        "summary": "Restores the durable late-payment disposition table to the order schema contract and repairs installations where the original table registry omitted it. The compensation worker can safely claim and reconcile late payment dispositions.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(order): restore commerce_order_late_payment to the table registry and fresh baseline",
+          "fix(order): add a forward repair migration for existing production databases",
+          "deploy: hot-upgrade the running production gateway without resetting its seeded database"
+        ]
+      },
+      {
+        "version": "0.1.304",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.304",
         "summary": "Refreshes the cloudrouter fresh-install baseline from its complete owned-table production schema, including upstream supplier and account base-URL columns required during embedded router startup.",
         "content": "PENDING-VERIFICATION",
