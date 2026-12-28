@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.301",
+    "currentVersion": "0.1.302",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.301"
+      "BETA": "0.1.302"
     },
     "notes": [
       {
-        "version": "0.1.301",
+        "version": "0.1.302",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.302",
+        "summary": "Completes fresh production initialization by executing consolidated database baselines atomically as one transaction, removing partial-install retries. Refreshes the order baseline from its complete owned-table snapshot and aligns exchange-rate seeds with owner-inclusive uniqueness.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(database): execute consolidated baseline snapshots atomically across embedded transaction boundaries",
+          "fix(order): ship a complete owned-table baseline and owner-scoped exchange-rate seed upserts",
+          "release: supersede 0.1.301 after isolated fresh sdkwork_ai_prod verification exposed partial baseline commits"
+        ]
+      },
+      {
+        "version": "0.1.301",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.301",
         "summary": "Completes the fresh production database bootstrap repair. A consolidated baseline now records coverage for its complete mirrored migration chain before migration planning, while the convergence pass remains restart-safe and idempotent.",
         "content": "PENDING-VERIFICATION",
