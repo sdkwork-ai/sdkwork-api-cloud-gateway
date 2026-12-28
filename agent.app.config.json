@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.292",
+    "currentVersion": "0.1.293",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.292"
+      "BETA": "0.1.293"
     },
     "notes": [
       {
-        "version": "0.1.292",
+        "version": "0.1.293",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.293",
+        "summary": "Pins the final synchronized workspace snapshot after concurrent upstream updates: carries the latest CloudRouter generation-routing/account-scoping and registry error fixes, numeric legacy platform result handling in sdkwork-utils, gateway error-audit fixes, and all 0.1.292 dependency and migration updates.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(cloudrouter): harden generation routing, history, account scoping, and error reporting",
+          "fix(utils): accept numeric legacy platform result codes",
+          "fix(gateway): carry standardized problem details and vendor error diagnostics",
+          "release: build one immutable 0.1.293 image and verify it locally against sdkwork_ai_prod before production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.292",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.292",
         "summary": "Refreshes the complete SDKWork workspace snapshot with the latest IAM, CloudRouter, Agents, Order, Membership, MCP, Plugins, Skills, Models, Web Framework, Documents, AppBase, and BirdCoder2 updates. Adds the skills artifact lifecycle update contract and enterprise-admin publish/edit flow, standardizes gateway problem details and vendor error diagnostics, carries five new forward migrations with synchronized baselines, and preserves production migration history and schema isolation.",
         "content": "PENDING-VERIFICATION",
