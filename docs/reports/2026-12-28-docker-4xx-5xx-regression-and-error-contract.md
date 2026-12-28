@@ -172,4 +172,32 @@
 | `POST /app/v3/api/apps/{appId}/activate` 4 次 | `400` / `40001` | 缺少 `Idempotency-Key`，`failedStage=idempotency`，符合命令幂等契约 | 非后端缺陷；客户端补幂等键后重试（随后触发上方 500 已修复） |
 | `POST /backend/v3/api/iam/access_credentials` 1 次 | `404` | 目标 installation 不存在，返回标准 `40401` ProblemDetail | 非后端缺陷 |
 | `POST /backend/v3/api/ai/upstream_accounts/{accountId}/verify` 1 次 | `404` / `40401` | 目标账号 `395824787831652352` 属于组织 `2904049576270590581`，请求主体作用域不匹配，按组织隔离返回 not-found | 非后端缺陷；运营需用目标组织登录作用域验证该组织账号 |
-| 10:49–10:50 UTC 增量窗口 | — | 仅 1 次 `verify` 404；无新增 5xx，最新访问时间 10:50:35 UTC | 继续等待发布后复核既有 503/500 修复 |。
+| 10:49–10:50 UTC 增量窗口 | — | 仅 1 次 `verify` 404；无新增 5xx，最新访问时间 10:50:35 UTC | 继续等待发布后复核既有 503/500 修复 |
+
+## 8. 0.1.293 生产窗口 09:18–13:10 UTC 4xx/5xx 复核
+
+采集对象：`sdkwork-api-cloud-gateway-production-i1-gateway-1`，镜像
+`registry.sdkwork.com/apps/sdkwork-api-cloud-gateway:0.1.293`，日志窗口
+`2026-12-28T09:18:46Z`–`2026-12-28T13:09:58Z`（143,800 行）。
+
+网关访问状态统计：`101: 1`、`200: 14000`、`201: 8`、`400: 4`、`404: 13`、
+`422: 3`、`500: 16`、`503: 8`。日志级别：`ERROR 22`、`WARN 1440`。
+
+| 事件 | HTTP | 根因与核对 | 修复/处置 |
+| --- | --- | --- | --- |
+| `POST /app/v3/api/knowledge/agent_profiles/{profileId}/bindings` 12 次（ORGANIZATION `2904049576270590581`） | `500` / `50001` | `kb_agent_knowledge_binding` 复合外键 `fk_kb_agent_binding_space_scope (tenant_id, organization_id, space_id)` 冲突。空间按请求 org `2904049576270590581` 创建；agent profile/binding 仍用部署 runtime org `1` 的固定 store 写入，FK 必然失败。同一缺陷也使 TENANT（org `0`）登录的 profile/binding 落到 org `1` 并导致跨 scope 不可见。 | 修复 `sdkwork-knowledgebase`：`PostgresKnowledgeAgentProfileStore`/`PostgresKnowledgeRetrievalProfileStore` 增加请求组织 lane（事务内 `set_config('app.current_organization_id', <lane>, true)`）；`HostedAgentService` 所有 profile/binding/preview/chat 操作按 `effective_organization_id` 构造 store；agent 检索的 space mode/RAG 校验按请求组织读取。详见 `sdkwork-knowledgebase/docs/engineering/reviews/REVIEW-20261228-knowledgebase-agent-profile-organization-lane.md`。 |
+| `POST /app/v3/api/generations/pricing/estimate` 6 次 | `503` / `50301` | CloudRouter 估算器构造 `ResourceDefinition` 时未带 `account_group_id`；session 认证（无 API key 兜底）触发 `account group id is required when no API key backs the pricing session`。 | 修复 `sdkwork-cloudrouter`：按请求 modal 与 `(tenant_id, organization_id)` 精确选择 scope 内默认 session account group，并作为 pricing subject 传入；organization 登录不借用 tenant-global 分组，缺失时返回 `priced=false` 诊断而不是 503。 |
+| `GET /v1/models` 2 次 | `503` | 组织作用域 `2904049576270590581` 有 86 个账号分组但 `is_default` 数量为 0、无 `default-group`（同租户 `organization_id=0` 有 1 个默认组/71 个分组），命中 `organization_account_group_unavailable`。 | 已由 `sdkwork-cloudrouter` 提交 `88f536f37`/`ebf834760` 补全组织初始化并增加迁移 `0080_organization_default_account_group_backfill`；发布时需执行该迁移回填既有组织默认组、成员关系与资源组授权。 |
+| `POST /app/v3/api/apps/{appId}/activate` 4 次 | `500` / `50001` | Deploy `set deploy_app status` 将内部 `bigint` id 绑定到 `varchar` uuid 列，报 `operator does not exist: character varying = bigint`。 | 已由 `sdkwork-deployments` 提交 `9aaf47e` 修复（先解析内部 app id，再按内部 id 更新并 `RETURNING uuid`），待下一次发布。 |
+| `POST /app/v3/api/apps/{appId}/activate` 4 次 | `400` / `40001` | 首次请求缺少 `Idempotency-Key`，`failedStage=idempotency`，符合命令幂等契约。 | 非后端缺陷；客户端补充幂等键后重试（后续 500 已按上项修复）。 |
+| `GET /app/v3/api/knowledge/spaces/{id}` 6 次 | `404` / `40401` | 请求来自组织 `2904049576270590581` 会话，目标空间分别属于 `organization_id=0`（5 个，TENANT/legacy）和 `organization_id=1`（1 个，legacy）。按 API_SPEC §10.4，org 登录不得回退读取其他 lanes；`spaces.retrieve` 不在 §10.4.2 fallback 白名单。 | 非缺陷；保持组织隔离 fail-closed。客户端应清理跨 scope 持久化的旧 space id。 |
+| `GET /backend/v3/api/ai/upstream_suppliers/{supplierId}/recharge/subscriptions/plans` 3 次 | `422` / `42201` | Supplier `393843428921712641`（`sdkwork-cn`，org `2904049576270590581`）唯一活跃账号 `395824788741816320` 活跃凭据数为 0，触发 `recharge_binding_missing`/连接配置校验（422）。 | 运营配置：为该供应商上游账号补充 relay recharge API key 凭据。非代码缺陷。 |
+| `GET /app/v3/api/updates/config` 5 次、`GET /app/v3/api/downloads/config/sdkwork-birdcoder2-portal-pc` 1 次 | `404` | 生产 `deploy_app_update_target`/download catalog 未配置对应目标（已知运营配置项，客户端有内置降级）。 | 运营配置 update target / download catalog；非代码缺陷。 |
+| `POST /backend/v3/api/ai/upstream_accounts/{id}/verify` 1 次 | `404` | 账号属于组织 `2904049576270590581`，调用主体 scope 不匹配，按组织隔离返回 not-found。 | 非缺陷；使用目标组织登录 scope 操作。 |
+| `WARN deploy_app_cache invalidation listener disconnected`（每 30s） | — | `0.1.293` 包含旧 `sdkwork-web-framework`；`3b6063b` 已把 30s 空闲等待视为正常而非断线清缓存。 | 已修复待发布。 |
+| `WARN inventory.sweep reserved inventory stock is inconsistent`（每分钟） | — | `sdkwork-inventory` demo 预占 seed/migration 不一致。 | 已由 `1d33f2d`/`5ffd6f3` 修复，待发布执行迁移 0003。 |
+
+发布顺序建议：构建并部署下一版本网关镜像（含 `sdkwork-knowledgebase`、
+`sdkwork-cloudrouter`、`sdkwork-deployments`、`sdkwork-web-framework`、
+`sdkwork-inventory` 上述提交），部署前执行 cloudrouter 迁移 `0080` 与
+inventory 迁移 `0003`，随后复核上述 500/503 与告警是否清零。。
