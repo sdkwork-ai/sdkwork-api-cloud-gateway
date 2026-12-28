@@ -29,6 +29,7 @@ use sdkwork_api_cloud_gateway_registry::{
     RouteVisibility,
 };
 use sdkwork_database_sqlx::DatabasePool;
+use sdkwork_utils_rust::{SdkWorkProblemDetail, SdkWorkResultCode};
 use sdkwork_web_bootstrap::{ApiModuleRegistry, WebModule};
 use sdkwork_web_contract::HttpMethod;
 use sdkwork_web_core::new_request_id;
@@ -1277,12 +1278,19 @@ async fn gateway_fallback(
             if let Some(router) = state.composed_router.clone() {
                 return match router.oneshot(request).await {
                     Ok(response) => response,
-                    Err(error) => problem_response_with_instance(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "composed_api_host_error",
-                        format!("composed API host failed: {error}"),
-                        instance.as_str(),
-                    ),
+                    Err(error) => {
+                        tracing::error!(
+                            error = %error,
+                            path = path.as_str(),
+                            "composed API host failed"
+                        );
+                        problem_response_with_instance(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "composed_api_host_error",
+                            "An internal error occurred",
+                            instance.as_str(),
+                        )
+                    }
                 };
             }
             if let Some(surface) = declared_surface_for_path(&state.config, path.as_str()) {
@@ -1509,12 +1517,20 @@ async fn route_dependency_request(
     if let Some(router) = state.composed_router.clone() {
         return match router.oneshot(request).await {
             Ok(response) => response,
-            Err(error) => problem_response_with_instance(
-                StatusCode::BAD_GATEWAY,
-                "composed_dependency_error",
-                format!("composed dependency host failed: {error}"),
-                format!("{} {}", request_method, request_path).as_str(),
-            ),
+            Err(error) => {
+                tracing::error!(
+                    error = %error,
+                    method = request_method.as_str(),
+                    path = request_path.as_str(),
+                    "composed dependency host failed"
+                );
+                problem_response_with_instance(
+                    StatusCode::BAD_GATEWAY,
+                    "composed_dependency_error",
+                    "The upstream dependency returned an invalid response",
+                    format!("{} {}", request_method, request_path).as_str(),
+                )
+            }
         };
     }
 
@@ -1525,19 +1541,34 @@ async fn route_dependency_request(
     {
         return match router.oneshot(request).await {
             Ok(response) => response,
-            Err(error) => problem_response_with_instance(
-                StatusCode::BAD_GATEWAY,
-                "embedded_dependency_error",
-                format!("embedded dependency `{}` failed: {error}", route.service_id),
-                format!("{} {}", request_method, request_path).as_str(),
-            ),
+            Err(error) => {
+                tracing::error!(
+                    error = %error,
+                    service_id = route.service_id.as_str(),
+                    method = request_method.as_str(),
+                    path = request_path.as_str(),
+                    "embedded dependency host failed"
+                );
+                problem_response_with_instance(
+                    StatusCode::BAD_GATEWAY,
+                    "embedded_dependency_error",
+                    "The upstream dependency returned an invalid response",
+                    format!("{} {}", request_method, request_path).as_str(),
+                )
+            }
         };
     }
 
+    tracing::error!(
+        service_id = route.service_id.as_str(),
+        method = request_method.as_str(),
+        path = request_path.as_str(),
+        "embedded dependency router is not registered"
+    );
     problem_response_with_instance(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "embedded_dependency_not_available",
-        format!("dependency `{}` has no embedded router", route.service_id),
+        StatusCode::SERVICE_UNAVAILABLE,
+        "embedded_dependency_unavailable",
+        "A required dependency is temporarily unavailable",
         format!("{} {}", request_method, request_path).as_str(),
     )
 }
@@ -2157,25 +2188,29 @@ fn problem_response_with_request_id(
     problem_response_with_context(status, title, detail, request_id, &trace_id, instance)
 }
 
-fn error_code_for_status(status: StatusCode) -> i32 {
+fn result_code_for_status(status: StatusCode) -> SdkWorkResultCode {
     match status.as_u16() {
-        400 | 422 => 40001,
-        401 => 40101,
-        403 => 40301,
-        404 => 40401,
-        405 => 40501,
-        408 => 40801,
-        409 => 40901,
-        412 => 41201,
-        413 => 41301,
-        429 => 42901,
-        500 => 50001,
-        501 => 50011,
-        502 => 50201,
-        503 => 50301,
-        504 => 50401,
-        status if (400..500).contains(&status) => 40001,
-        _ => 50001,
+        400 | 422 => SdkWorkResultCode::ValidationError,
+        401 => SdkWorkResultCode::AuthenticationRequired,
+        402 => SdkWorkResultCode::InsufficientBalance,
+        403 => SdkWorkResultCode::PermissionRequired,
+        404 => SdkWorkResultCode::NotFound,
+        405 => SdkWorkResultCode::MethodNotAllowed,
+        408 => SdkWorkResultCode::RequestTimeout,
+        409 => SdkWorkResultCode::Conflict,
+        410 => SdkWorkResultCode::Gone,
+        412 => SdkWorkResultCode::PreconditionFailed,
+        413 => SdkWorkResultCode::PayloadTooLarge,
+        415 => SdkWorkResultCode::UnsupportedMediaType,
+        423 => SdkWorkResultCode::Locked,
+        428 => SdkWorkResultCode::PreconditionRequired,
+        429 => SdkWorkResultCode::RateLimitExceeded,
+        500 | 501 => SdkWorkResultCode::InternalError,
+        502 => SdkWorkResultCode::BadGateway,
+        503 => SdkWorkResultCode::ServiceUnavailable,
+        504 => SdkWorkResultCode::GatewayTimeout,
+        status if (400..500).contains(&status) => SdkWorkResultCode::ValidationError,
+        _ => SdkWorkResultCode::InternalError,
     }
 }
 
@@ -2187,14 +2222,32 @@ fn problem_response_with_context(
     trace_id: &str,
     instance: &str,
 ) -> Response {
-    let mut body = serde_json::Map::new();
-    body.insert("type".to_string(), json!("about:blank"));
-    body.insert("title".to_string(), json!(title.into()));
-    body.insert("detail".to_string(), json!(detail.into()));
-    body.insert("status".to_string(), json!(status.as_u16()));
-    body.insert("code".to_string(), json!(error_code_for_status(status)));
-    body.insert("traceId".to_string(), json!(trace_id));
-    body.insert("instance".to_string(), json!(instance));
+    let result_code = result_code_for_status(status);
+    // `title` is the gateway's stable machine reason slug (for example
+    // `host_not_allowed`, `request_body_too_large`, `embedded_dependency_error`).
+    // The RFC 9457 title stays the platform catalog title; the slug travels in
+    // the standard `reason` diagnostic field. `platform` also applies
+    // `client_safe_detail` so an internal failure never leaks driver/host text.
+    let reason = title.into();
+    let mut problem = SdkWorkProblemDetail::platform(result_code, detail, trace_id);
+    problem.status = status.as_u16();
+    problem.instance = Some(instance.to_owned());
+    let mut body = serde_json::to_value(problem).unwrap_or_else(|_| {
+        json!({
+            "type": format!("https://docs.sdkwork.com/problems/{}", result_code.as_i32()),
+            "title": result_code.title(),
+            "status": status.as_u16(),
+            "detail": result_code.title(),
+            "code": result_code.as_i32(),
+            "traceId": trace_id,
+            "instance": instance,
+        })
+    });
+    if let Some(object) = body.as_object_mut() {
+        if !reason.trim().is_empty() {
+            object.insert("reason".to_owned(), json!(reason));
+        }
+    }
     let mut builder = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/problem+json")
@@ -2203,7 +2256,7 @@ fn problem_response_with_context(
         builder = builder.header("x-request-id", request_id);
     }
     builder
-        .body(Body::from(serde_json::Value::Object(body).to_string()))
+        .body(Body::from(body.to_string()))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
@@ -2476,15 +2529,73 @@ mod tests {
             .expect("problem body bytes");
         let json: Value = serde_json::from_slice(&bytes).expect("problem body json");
 
-        assert_eq!(json["type"], "about:blank");
-        assert_eq!(
-            json["title"],
-            "credential_headers_not_allowed_on_anonymous_route"
-        );
+        assert_eq!(json["type"], "https://docs.sdkwork.com/problems/40001");
+        assert_eq!(json["title"], "Validation failed");
         assert_eq!(json["status"], 400);
         assert_eq!(json["code"], 40001);
+        assert_eq!(json["i18nKey"], "errors.result.40001");
+        assert_eq!(
+            json["reason"],
+            "credential_headers_not_allowed_on_anonymous_route"
+        );
+        assert_eq!(
+            json["detail"],
+            "anonymous auth route must not carry credential header `access-token`"
+        );
         assert_eq!(json["instance"], "POST /app/v3/api/auth/sessions");
         assert_eq!(json["traceId"], "01234567-89ab-cdef-0123-456789abcdef");
+    }
+
+    #[tokio::test]
+    async fn problem_response_uses_platform_code_and_sanitizes_internal_detail() {
+        let response = problem_response_with_instance(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "embedded_dependency_error",
+            "driver error: relation secret_table does not exist",
+            "GET /backend/v3/api/system/dashboard/admin/overview",
+        );
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("problem body bytes");
+        let json: Value = serde_json::from_slice(&body).expect("problem body json");
+        assert_eq!(json["type"], "https://docs.sdkwork.com/problems/50001");
+        assert_eq!(json["title"], "Internal server error");
+        assert_eq!(json["status"], 500);
+        assert_eq!(json["code"], 50001);
+        assert_eq!(json["i18nKey"], "errors.result.50001");
+        assert_eq!(json["detail"], "An internal error occurred");
+        assert_eq!(json["reason"], "embedded_dependency_error");
+        assert!(
+            !body
+                .windows("secret_table".len())
+                .any(|window| window == b"secret_table"),
+            "internal error detail must not reach the caller"
+        );
+    }
+
+    #[tokio::test]
+    async fn misdirected_host_problem_keeps_421_and_standard_contract() {
+        let response = problem_response_with_request_headers(
+            StatusCode::MISDIRECTED_REQUEST,
+            "host_not_allowed",
+            "request host is not allowed by gateway host allowlist",
+            &HeaderMap::new(),
+            "GET /",
+        );
+        assert_eq!(response.status(), StatusCode::MISDIRECTED_REQUEST);
+
+        let body = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("problem body bytes");
+        let json: Value = serde_json::from_slice(&body).expect("problem body json");
+        assert_eq!(json["type"], "https://docs.sdkwork.com/problems/40001");
+        assert_eq!(json["title"], "Validation failed");
+        assert_eq!(json["status"], 421);
+        assert_eq!(json["code"], 40001);
+        assert_eq!(json["i18nKey"], "errors.result.40001");
+        assert_eq!(json["reason"], "host_not_allowed");
     }
 
     #[test]

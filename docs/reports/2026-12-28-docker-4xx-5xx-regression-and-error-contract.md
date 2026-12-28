@@ -1,0 +1,75 @@
+# 2026-12-28 — Docker 4xx/5xx 回归与错误码契约加固
+
+## 1. 范围与证据来源
+
+- 生产主机 `api.birdcoder.com`，容器：
+  - `sdkwork-api-cloud-gateway-production-i1-gateway-1`（镜像
+    `registry.sdkwork.com/apps/sdkwork-api-cloud-gateway:0.1.291`）
+  - `sdkwork-api-cloud-gateway-production-deps-postgres-1`
+  - `sdkwork-api-cloud-gateway-production-deps-knowledgebase-rpc-1`
+- 采集项：网关 `GatewayAccessLogEvent` 中全部 `status >= 400`、
+  `dependency_error` 拒绝事件、`ERROR`/`WARN` 日志、PostgreSQL
+  `ERROR`/`FATAL` 日志。
+- 规范依据：`API_SPEC.md` §4.5.2、§15.1、§15.2、§15.3、`LOG_SPEC.md`、
+  `WEB_FRAMEWORK_SPEC.md`、`OBSERVABILITY_SPEC.md`。
+
+## 2. 生产 4xx/5xx 与错误日志台账
+
+### 2.1 已确认并修复的应用缺陷
+
+| 事件 | HTTP/错误码 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| `GET /backend/v3/api/system/dashboard/admin/overview`（示例 trace `4d1fb9cd-a59f-4db5-a349-96349210e7f1`） | `500` / `50001` | `LOAD_RECENT_USAGE` 投影了不存在的 `ai_metering_request_trace` 列（`catalog_key`、`model`、`modality`、`request_count`）；表约 445k 行时错误直接触发 500 | 修正为实际列 `requested_model_catalog_key` 等，增加基于基线 DDL 的列存在性回归测试；处理函数记录底层 `error`，客户端只返回安全 `50001` ProblemDetail |
+| `GET /backend/v3/api/system/analytics/admin/overview`（trace `39307379-3e44-4d19-8eb0-7a8cae5faed0`） | `500` / `50001` | 冷启动 30 天聚合使用逐行 lateral 查询 + JIT，触发 pool `statement_timeout=30s` | 改为物化 `trace_snapshot` CTE 并 `SET LOCAL jit = off`；按同一份查询做成上下文关联错误日志与安全 ProblemDetail |
+| `POST /backend/v3/api/ai/upstream_accounts/initialize_defaults`（`20:25:55Z` 起 5 次） | `404` / `40401` | 供应商初始化未创建默认 `api_key` 认证方式，保存默认账号时 `validate_supplier_bindings` 返回 `active upstream supplier auth method` 的 `not_found` | 供应商初始化补齐/恢复默认 `api_key`；跳过禁用供应商/分组；账号编码查询包含软删除记录；`domain_error` 与默认账号保存补充结构化日志 |
+| `POST /anthropic/v1/messages`（ORGANIZATION 登录 19 次） | `503` / 厂商 `overloaded_error` | Web Core 把已声明的外部协议错误体重写成通用 `50301`，丢失 Cloud Router 的 `organization_account_group_unavailable` 可操作说明 | Web Core 识别外部协议路由并保留厂商错误体；网关厂商错误层透传字节并补齐 Anthropic `request_id` 与状态映射；组织登录保持 fail-closed，不回退租户分组 |
+| 网关内建错误响应（例如 `421 host_not_allowed`、`429 rate_limit_exceeded`、内嵌依赖失败） | 状态码保留 | 旧 helper 生成 `type=about:blank`、`title=<内部 slug>`、缺少 `i18nKey`/`reason`，且 500/502 detail 直接拼接底层 `{error}` | 统一走 `SdkWorkProblemDetail`：标准 `https://docs.sdkwork.com/problems/<code>`、平台 title、`i18nKey=errors.result.<code>`、`instance`、`traceId`，内部 slug 存入 `reason`，内部错误 detail 脱敏为 `An internal error occurred`；底层 error 写入结构化日志 |
+| 管理端/应用端读取失败（dashboard、analytics、app dashboard、api keys、cache、monitor、service node、installation status 等） | `500` / `50001` | 多处内部错误直接拼接 `DomainError`/数据库 error 到 detail，且未记录底层错误，排障只能靠复现 | `command_error::system_error_response` 统一记录 `context` + `error` 并输出安全 ProblemDetail；各模块内部错误补日志；dashboard/analytics 使用 `WebRequestContext` 关联 trace/instance/operationId/locale，validation 也走上下文 helper |
+| 每小时 `REFRESH MATERIALIZED VIEW CONCURRENTLY skill_catalog_card` 失败（`:15:35` lock timeout、`:15:39` lock timeout、`:15:43` statement timeout） | 后台任务 WARN | ① 进程内重复 bootstrap 启动 3 个刷新任务，互相抢同一物化视图锁；② 视图逐 skill lateral 扫描（25.5 万行）约 10s+，并发刷新超过 pool 30s/10s 限制 | 共享进程级 catalog cache 与单次 refresher 启动守卫；刷新获取 `pg_try_advisory_lock`（按 schema 分键）避免多进程竞争；专用连接临时放宽 `statement_timeout/lock_timeout` 并在返回前恢复；新增迁移 `0019` 与 baseline 用一次分组聚合替代逐行 lateral |
+| 每小时 `model ranking refresh worker run failed`（`:24`/`:25` statement timeout） | 后台任务 WARN | `WITH model_scope` 与 `billable_usage` 的 planner 选择 nested loop，对每个模型重扫 usage append；7 天窗口未下推到 `billable_usage` 两个分支；JIT 放大耗时 | 将租户/组织及 7 天时间窗口下推到两分支；事务内 `SET LOCAL jit=off` + `SET LOCAL enable_nestloop=off`（读取后恢复 `on`）。生产只读 `EXPLAIN ANALYZE` 验证耗时约 1.1s（原 >120s timeout） |
+
+### 2.2 经核对为运营配置/客户端行为，不属于网关或依赖代码缺陷
+
+| 事件 | HTTP | 核对结论 | 后续动作 |
+| --- | --- | --- | --- |
+| `GET /app/v3/api/updates/config` | `404` | 请求来自桌面端更新器（`node` UA）；生产 `deploy_app_update_target` 表 0 行，按 `public_update_target_repo` 设计返回 `no published update target ...`。客户端 `source.ts` 对非 2xx 返回 `undefined` 并回退打包 feed，不影响启动 | 运营在 Deploy 管理端配置对应 product/platform/architecture 更新目标；无配置前客户端按“暂无更新”降级 |
+| `GET /app/v3/api/downloads/config/sdkwork-birdcoder2-portal-pc` | `404` | 门户 runtime 默认 catalog key 为 `sdkwork-birdcoder2-portal-pc`，生产 `deploy_download_catalog` 仅有 `birdcoder-desktop`（`product_key=app.sdkwork.birdcoder`）。门户 `backendCatalog.ts` 捕获错误后回退内置 `downloads.config.json` | 运营发布匹配 catalog key，或把门户 `downloadCatalogKey`/runtime downloads pointer 指向 `birdcoder-desktop` |
+| `GET /api/v1/routing/host` | `429` / `42901` | 内嵌路由服务的限流器按策略返回；`42901`、`failedStage=rate-limit`、`reason=rate-limit-exceeded` 符合 §15.3 | 观察为健康探针/爬虫触发；如为内部探针可调整限流白名单 |
+| `GET /`、`GET /phpinfo` 非允许 Host | `421` / `40001` | 网关 Host allowlist 拦截；修复前响应缺标准字段，修复后为标准 `40001` ProblemDetail（`reason=host_not_allowed`），保留 421 状态 | 无（安全拦截正常） |
+| `POST /v1/chat/completions` 旧窗口 `401`（约 150 次，UA `pi/1.11.0`） | `401` | 客户端携带的 `x-api-key` 未通过 IAM 网关 key 鉴权；不是服务端 5xx/路由错误。新版本补充 `gateway-api-key-lookup-failed`/`gateway-api-key-row-invalid` 稳定 reason 并保留厂商错误 wire | 使用有效/未吊销的 SDKWork API key；若为客户端错误 key 管理问题由客户端提示 |
+| PostgreSQL 日志 `column "space_id" does not exist`、`operator does not exist: text ->> unknown`、`column p.lifecycle_status does not exist`、`relation ai_routing_change_log/deploy_update_target does not exist` | SQL ERROR | 均为每小时/手动诊断查询或只读核对查询（非应用 SQL）；应用侧 `column t.catalog_key` 已由 dashboard 修复 | 无（诊断命令不是应用路径） |
+
+## 3. 错误码与返回体规范落地清单
+
+- **SDKWork 自有 API**（`app-api`、`backend-api`、自有 `open-api`）：
+  - HTTP 4xx/5xx 必须 `application/problem+json`；
+  - 必填：`type`、`title`、`status`、`code`（数字）、`traceId`、`instance`；
+  - `code` 来自 §15.3 平台注册表：`40001/40003/40004`、`40101–40104`、
+    `40201`、`40301–40304`、`40401`、`40501`、`40801`、`40901`、`41201`、
+    `41301`、`41501`、`42201`、`42301`、`42801`、`42901`、`50001`、`50201`、
+    `50301`、`50401`；
+  - `type=https://docs.sdkwork.com/problems/<code>`，`title` 使用平台
+    `SdkWorkResultCode::title()`，`i18nKey` 默认 `errors.result.<code>`；
+  - `operationId`、`instance`、`locale` 由 Web Framework 按匹配路由与请求上下文填充；
+  - `reason` 携带稳定非敏感诊断原因（如 `host_not_allowed`、
+    `dependency_surface_unavailable`、`rate_limit_exceeded`），不承载 SQL/堆栈/凭据；
+  - 500/503 的客户端 `detail` 使用安全固定文案，底层原因只进入服务端日志；
+  - 校验错误使用 `40001` 或 `40003`，字段级细节放 `errors[]`（`field`、`message`、
+    可选 `code`/`i18nKey`/`params`）。
+- **厂商兼容 open-api**（`/v1/*`、`/anthropic/v1/*`、`/google/v1beta/*`、
+  `/v1beta/*`）：保留厂商 type/status/error shape，不再被改写为 SDKWork
+  `50301`；Anthropic 错误体携带 `request_id`，并在 `x-request-id`/`request-id`
+  头回传 traceId；OpenAI/Google 映射在网关和 Cloud Router 两端保持一致。
+- **成功响应**：HTTP 2xx JSON 使用 `SdkWorkApiResponse` 且 `code=0`；dashboard /
+  analytics / app dashboard 改为按请求上下文生成 `traceId` 与
+  `x-sdkwork-trace-id`，避免响应 traceId 与请求不一致。
+
+## 4. 回归验证计划（本轮完成后补记结果）
+
+- 网关单元测试：`problem_response_*` 标准字段、500 脱敏、421 `host_not_allowed`
+  以及既有 vendor error 测试。
+- CloudRouter：dashboard SQL 契约测试、model ranking SQL 契约测试、
+  admin analytics/dashboard 编译与路由测试。
+- Skills：repository 刷新函数编译、迁移 0019 对 baseline 一致性校验。
+- 部署前：`node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`、
+  `node ../sdkwork-specs/tools/check-api-response-envelope.mjs --workspace .`。
