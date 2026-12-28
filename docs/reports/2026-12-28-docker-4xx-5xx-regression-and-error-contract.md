@@ -143,6 +143,11 @@
   - PostgreSQL 部署变更监听器 30s 无通知是正常空闲，不再当作断线重连并清空
     本地/共享缓存（提交 `3b6063b`），消除每 30s `deploy invalidation listener
     disconnected` 告警和缓存抖动。
-- 仍待后续发布验证：inventory 迁移 0003（每分钟 sweeper 告警）、skills `:15`
-  刷新、models `:28` 刷新、cloudrouter 0080 组织作用域修复、deploy admission
-  `503` 消除。。
+- 迁移 `0080` 回滚演练结果（生产只读事务内执行后 `ROLLBACK`）：默认组 1 个、
+  成员 37 条、分组资源绑定 35+145 条、供应商资源绑定 57 条，组织账号全部加入
+  默认组（仅 `sand_ai` 无对应平台资源组模板）。
+- `0.1.293` 技能刷新已于 07:11 UTC 成功执行（14s，`row_count=254997`），无此前
+  `skill_catalog_card` 超时告警；库存 sweeper 告警仍存在，待 inventory 0003
+  随下一次发布生效。
+- 仍待后续发布验证：inventory 迁移 0003（每分钟 sweeper 告警）、cloudrouter
+  0080 组织作用域修复、deploy admission `503` 与 30s 缓存清空告警消除。。
