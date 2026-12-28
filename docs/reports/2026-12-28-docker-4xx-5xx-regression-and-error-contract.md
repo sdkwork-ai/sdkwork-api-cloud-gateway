@@ -24,7 +24,8 @@
 | `POST /backend/v3/api/ai/upstream_accounts/initialize_defaults`（`20:25:55Z` 起 5 次） | `404` / `40401` | 供应商初始化未创建默认 `api_key` 认证方式，保存默认账号时 `validate_supplier_bindings` 返回 `active upstream supplier auth method` 的 `not_found` | 供应商初始化补齐/恢复默认 `api_key`；跳过禁用供应商/分组；账号编码查询包含软删除记录；`domain_error` 与默认账号保存补充结构化日志 |
 | `POST /anthropic/v1/messages`（ORGANIZATION 登录 19 次） | `503` / 厂商 `overloaded_error` | Web Core 把已声明的外部协议错误体重写成通用 `50301`，丢失 Cloud Router 的 `organization_account_group_unavailable` 可操作说明 | Web Core 识别外部协议路由并保留厂商错误体；网关厂商错误层透传字节并补齐 Anthropic `request_id` 与状态映射；组织登录保持 fail-closed，不回退租户分组 |
 | 网关内建错误响应（例如 `421 host_not_allowed`、`429 rate_limit_exceeded`、内嵌依赖失败） | 状态码保留 | 旧 helper 生成 `type=about:blank`、`title=<内部 slug>`、缺少 `i18nKey`/`reason`，且 500/502 detail 直接拼接底层 `{error}` | 统一走 `SdkWorkProblemDetail`：标准 `https://docs.sdkwork.com/problems/<code>`、平台 title、`i18nKey=errors.result.<code>`、`instance`、`traceId`，内部 slug 存入 `reason`，内部错误 detail 脱敏为 `An internal error occurred`；底层 error 写入结构化日志 |
-| 管理端/应用端读取失败（dashboard、analytics、app dashboard、api keys、cache、monitor、service node、installation status 等） | `500` / `50001` | 多处内部错误直接拼接 `DomainError`/数据库 error 到 detail，且未记录底层错误，排障只能靠复现 | `command_error::system_error_response` 统一记录 `context` + `error` 并输出安全 ProblemDetail；各模块内部错误补日志；dashboard/analytics 使用 `WebRequestContext` 关联 trace/instance/operationId/locale，validation 也走上下文 helper |
+| `GET /backend/v3/api/knowledge/provider_catalog`、`provider_default` | `403` | 调用方只有 `knowledge.spaces.read`；这两个运营配置接口要求 `knowledge.platform.manage`（最小权限策略，`permission.rs` 已测试拒绝通配符/低权限） | 非后端缺陷；前端/调用方仅在具备平台管理权限时请求该入口，或由平台管理员授权 |
+| 管理端/应用端读取失败（dashboard、analytics、app dashboard、api keys、cache、monitor、service node、installation status 等） | `500` / `50001` | 多处内部错误直接拼接 `DomainError`/数据库 error 到 detail，且未记录底层错误，排障只能靠复现 | `command_error::system_error_response` 统一记录 `context` + `error` 并输出安全 ProblemDetail；各模块内部错误补日志；dashboard/analytics 使用 `WebRequestContext` 关联 trace/instance/operationId/locale，validation 也走上下文 helper；`sdkwork-utils-rust` 的 `legacy_wire_result_code` 新增数字平台码识别（`from_i32`），防止 `"40401"` 等平台码误落 `50001` |
 | 每小时 `REFRESH MATERIALIZED VIEW CONCURRENTLY skill_catalog_card` 失败（`:15:35` lock timeout、`:15:39` lock timeout、`:15:43` statement timeout） | 后台任务 WARN | ① 进程内重复 bootstrap 启动 3 个刷新任务，互相抢同一物化视图锁；② 视图逐 skill lateral 扫描（25.5 万行）约 10s+，并发刷新超过 pool 30s/10s 限制 | 共享进程级 catalog cache 与单次 refresher 启动守卫；刷新获取 `pg_try_advisory_lock`（按 schema 分键）避免多进程竞争；专用连接临时放宽 `statement_timeout/lock_timeout` 并在返回前恢复；新增迁移 `0019` 与 baseline 用一次分组聚合替代逐行 lateral |
 | 每小时 `model ranking refresh worker run failed`（`:24`/`:25` statement timeout） | 后台任务 WARN | `WITH model_scope` 与 `billable_usage` 的 planner 选择 nested loop，对每个模型重扫 usage append；7 天窗口未下推到 `billable_usage` 两个分支；JIT 放大耗时 | 将租户/组织及 7 天时间窗口下推到两分支；事务内 `SET LOCAL jit=off` + `SET LOCAL enable_nestloop=off`（读取后恢复 `on`）。生产只读 `EXPLAIN ANALYZE` 验证耗时约 1.1s（原 >120s timeout） |
 
@@ -69,9 +70,15 @@
 - 网关单元测试：`cargo test -p sdkwork-api-cloud-gateway --lib`
   **121 passed, 0 failed, 1 ignored**；覆盖标准 ProblemDetail 字段、500 内部细节脱敏、
   421 `host_not_allowed`、vendor error 透传与 dependency observer 日志解析。
+- 额外修复：`admin_service_registry` 的 `not_found` 响应曾传入未映射字面量 `"40401"`，
+  会落入 `50001`；已改为映射到 `40401` 的 legacy code，并在 utils 增加数字平台码识别；
+  usage logs 等内部读取失败也补齐日志与安全 detail。
 - 网关 API 契约检查：`check-api-operation-patterns.mjs --workspace .` 与
   `check-api-response-envelope.mjs --workspace .` 均通过。
+- Utils：`cargo test -p sdkwork-utils-rust --lib http_api::tests` **27 passed**；
+  `legacy_wire_result_code` 新增数字平台码识别与 `from_i32` 回归覆盖。
 - CloudRouter：`cargo check -p sdkwork-cloudrouter-router-service` 通过；
+  `check-api-operation-patterns.mjs` 与 `check-api-response-envelope.mjs` 通过；
   dashboard SQL 契约测试
   `recent_usage_projection_references_only_existing_trace_columns` 通过；
   model ranking SQL 契约测试（`postgres_model_ranking_refresh_store_sql_contract`）
