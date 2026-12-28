@@ -64,12 +64,24 @@
   analytics / app dashboard 改为按请求上下文生成 `traceId` 与
   `x-sdkwork-trace-id`，避免响应 traceId 与请求不一致。
 
-## 4. 回归验证计划（本轮完成后补记结果）
+## 4. 回归验证结果
 
-- 网关单元测试：`problem_response_*` 标准字段、500 脱敏、421 `host_not_allowed`
-  以及既有 vendor error 测试。
-- CloudRouter：dashboard SQL 契约测试、model ranking SQL 契约测试、
-  admin analytics/dashboard 编译与路由测试。
-- Skills：repository 刷新函数编译、迁移 0019 对 baseline 一致性校验。
-- 部署前：`node ../sdkwork-specs/tools/check-api-operation-patterns.mjs --workspace .`、
-  `node ../sdkwork-specs/tools/check-api-response-envelope.mjs --workspace .`。
+- 网关单元测试：`cargo test -p sdkwork-api-cloud-gateway --lib`
+  **121 passed, 0 failed, 1 ignored**；覆盖标准 ProblemDetail 字段、500 内部细节脱敏、
+  421 `host_not_allowed`、vendor error 透传与 dependency observer 日志解析。
+- 网关 API 契约检查：`check-api-operation-patterns.mjs --workspace .` 与
+  `check-api-response-envelope.mjs --workspace .` 均通过。
+- CloudRouter：`cargo check -p sdkwork-cloudrouter-router-service` 通过；
+  dashboard SQL 契约测试
+  `recent_usage_projection_references_only_existing_trace_columns` 通过；
+  model ranking SQL 契约测试（`postgres_model_ranking_refresh_store_sql_contract`）
+  **10 passed, 0 failed**（含窗口下推、branch 过滤、planner 设置回归断言）。
+- CloudRouter 生产只读 `EXPLAIN ANALYZE`（7 天窗口、platform scope）验证
+  model ranking 聚合由 >120s 超时降至约 **1.1s**（`SET enable_nestloop=off`）。
+- Skills：`cargo check -p sdkwork-intelligence-skills-repository-sqlx
+  -p sdkwork-api-skills-assembly` 通过；
+  `check-database-framework-standard.mjs --root .` 通过。
+- Models：`cargo check -p sdkwork-models-catalog-repository-sqlx` 通过。
+- 部署前还需按发布流程执行 `bin/docker-release.sh`（生产仍运行 `0.1.291`，
+  上述修复进入下一次镜像发布后才会在 Docker 日志中生效；`0.1.292` 已由并发
+  发布流程提升版本号）。
