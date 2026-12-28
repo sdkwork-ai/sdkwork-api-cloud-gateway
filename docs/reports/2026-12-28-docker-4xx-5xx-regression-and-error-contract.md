@@ -29,6 +29,8 @@
 | Web Framework Problem 归一化丢失平台码与 locale | 4xx/5xx | `sdkwork-web-core::problem::map_result_code` 只映射部分平台码，其余被改写成 `50001`；`ProblemCorrelation` 未携带 locale；路径租户/组织不匹配统一落 `40301` | `map_result_code` 统一走 `SdkWorkResultCode::from_i32`；ProblemDetail 富化透传 `locale`（CloudRouter 上下文 helper 同步携带）；`WebFrameworkError` 增加明确结果码覆盖并将路径租户/组织拒绝映射为 `40303`/`40304` |
 | 每小时 `REFRESH MATERIALIZED VIEW CONCURRENTLY skill_catalog_card` 失败（`:15:35` lock timeout、`:15:39` lock timeout、`:15:43` statement timeout） | 后台任务 WARN | ① 进程内重复 bootstrap 启动 3 个刷新任务，互相抢同一物化视图锁；② 视图逐 skill lateral 扫描（25.5 万行）约 10s+，并发刷新超过 pool 30s/10s 限制 | 共享进程级 catalog cache 与单次 refresher 启动守卫；刷新获取 `pg_try_advisory_lock`（按 schema 分键）避免多进程竞争；专用连接临时放宽 `statement_timeout/lock_timeout` 并在返回前恢复；新增迁移 `0019` 与 baseline 用一次分组聚合替代逐行 lateral |
 | 每小时 `model ranking refresh worker run failed`（`:24`/`:25` statement timeout） | 后台任务 WARN | `WITH model_scope` 与 `billable_usage` 的 planner 选择 nested loop，对每个模型重扫 usage append；7 天窗口未下推到 `billable_usage` 两个分支；JIT 放大耗时 | 将租户/组织及 7 天时间窗口下推到两分支；事务内 `SET LOCAL jit=off` + `SET LOCAL enable_nestloop=off`（读取后恢复 `on`）。生产只读 `EXPLAIN ANALYZE` 验证耗时约 1.1s（原 >120s timeout） |
+| 每分钟 `inventory.sweep` 对 `demo-order-1` 告警 `reserved inventory stock is inconsistent` | 后台任务 WARN | `sdkwork-inventory` 的 demo seed 创建了 2 件 `demo-reservation-1` 预占，但 `demo-stock-160001` 的 `reserved_quantity=0`，导致过期释放 sweeper 每分钟失败且永远无法释放 | 修正 demo stock seed 同步扣减 available 并记 `reserved_quantity=2`；seed 重跑后 sweeper 可正常释放预占并停止告警（`sdkwork-inventory` 提交 `1d33f2d`） |
+| 网关 Problem `instance` 可能回显路径中的资源 ID | 4xx/5xx | `instance` 直接使用未脱敏请求路径 | 统一通过 `redact_http_path_segments` 脱敏后写入 `instance`，保留方法前缀与路由结构 |
 
 ### 2.2 经核对为运营配置/客户端行为，不属于网关或依赖代码缺陷
 
@@ -69,8 +71,9 @@
 ## 4. 回归验证结果
 
 - 网关单元测试：`cargo test -p sdkwork-api-cloud-gateway --lib`
-  **121 passed, 0 failed, 1 ignored**；覆盖标准 ProblemDetail 字段、500 内部细节脱敏、
-  421 `host_not_allowed`、vendor error 透传与 dependency observer 日志解析。
+  **121 passed, 0 failed, 1 ignored**（`runtime::tests` 14 项通过）；覆盖标准
+  ProblemDetail 字段、500 内部细节脱敏、instance 路径脱敏、421 `host_not_allowed`、
+  vendor error 透传与 dependency observer 日志解析。
 - 额外修复：`admin_service_registry` 的 `not_found` 响应曾传入未映射字面量 `"40401"`，
   会落入 `50001`；已改为映射到 `40401` 的 legacy code，并在 utils 增加数字平台码识别；
   usage logs 等内部读取失败也补齐日志与安全 detail。
