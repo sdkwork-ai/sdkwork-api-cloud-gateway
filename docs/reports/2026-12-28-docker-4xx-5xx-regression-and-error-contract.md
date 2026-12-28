@@ -111,4 +111,38 @@
   - dashboard/analytics 的 `50001` 消失；
   - skills 每小时 `:15` 的刷新告警消失且 row_count 更新；
   - model ranking 每小时刷新不再出现 statement timeout；
-  - `updates/config`、`downloads/config` 的 404 是否已由运营配置消除（或保持可解释降级）。
+  - `updates/config`、`downloads/config` 的 404 是否已由运营配置消除（或保持可解释降级）
+
+## 6. 0.1.293 生产复核与组织登录 503 修复
+
+- 生产于 2026-12-28 06:10 UTC 升级到 `0.1.293`；已包含 `skills` 迁移 0019 与
+  `models` 排名刷新修复，但尚未包含本轮新提交的 gateway、web-framework、
+  cloudrouter、inventory 修复（这些提交在发布后推送）。
+- `0.1.293` 观测到的新 5xx：
+  - `POST /anthropic/v1/messages`、`GET /v1/models/.../groups` 返回 `503`：
+    `organization_account_group_unavailable` / `overloaded_error`。根因是
+    组织作用域的账号分组由 `upstreamAccounts.initializeDefaults` 创建，但该
+    流程未创建组织默认混合组、未把组织账号加入默认组、未为组织供应商和分组
+    写入 `ai_resource_binding`（生产组织 `2904049576270590581` 有 86 个分组、
+    37 个账号，`is_default` 分组为 0，资源绑定为 0），导致组织登录按规范
+    fail-closed。修复：
+    - `default_account_initialization` 在作用域无默认分组时创建
+      `default-group`（mixed、`is_default=true`），补齐账号成员关系，并按
+      seed 模板幂等补齐供应商/官方分组/中转分组/默认分组的资源组授权；
+    - 迁移 `0080_organization_default_account_group_backfill` 为既有组织作用域
+      回填默认组、成员关系与资源绑定（仅在事务回滚演练中验证，未直接执行于
+      生产）。
+- 网关新增修复：
+  - 已知路径方法不匹配返回标准 `405` / `40501` + `Allow` 头（提交 `df87180`）；
+  - comments proxy 的 413/502 改为标准 ProblemDetail、脱敏 `instance`、记录上游
+    错误并补齐 access log/metrics（提交 `2f14c06`）。
+- Web Framework 新增修复：
+  - 共享 deploy admission 缓存命中改为无锁读取，仅在 miss 时串行刷新并等待
+    在途刷新（`sdkwork-web-framework` 提交 `6cc6e00`）；修复高并发管理请求下
+    1s slot 超时导致的 `50301` / `failedStage=deploy-app-admission`；
+  - PostgreSQL 部署变更监听器 30s 无通知是正常空闲，不再当作断线重连并清空
+    本地/共享缓存（提交 `3b6063b`），消除每 30s `deploy invalidation listener
+    disconnected` 告警和缓存抖动。
+- 仍待后续发布验证：inventory 迁移 0003（每分钟 sweeper 告警）、skills `:15`
+  刷新、models `:28` 刷新、cloudrouter 0080 组织作用域修复、deploy admission
+  `503` 消除。。
