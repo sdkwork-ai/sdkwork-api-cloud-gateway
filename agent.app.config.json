@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.300",
+    "currentVersion": "0.1.301",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.300"
+      "BETA": "0.1.301"
     },
     "notes": [
       {
-        "version": "0.1.300",
+        "version": "0.1.301",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.301",
+        "summary": "Completes the fresh production database bootstrap repair. A consolidated baseline now records coverage for its complete mirrored migration chain before migration planning, while the convergence pass remains restart-safe and idempotent.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(database): record complete consolidated-baseline migration coverage",
+          "fix(gateway): converge baseline coverage after every packaged init before planning",
+          "release: supersede 0.1.300 after isolated fresh sdkwork_ai_prod verification exposed partial provenance coverage"
+        ]
+      },
+      {
+        "version": "0.1.300",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.300",
         "summary": "Fixes fresh production database bootstrap by recording consolidated baseline coverage only for migrations explicitly folded into baseline provenance. Historical migrations no longer replay against the final schema, while migrations added after baseline consolidation remain pending.",
         "content": "PENDING-VERIFICATION",
