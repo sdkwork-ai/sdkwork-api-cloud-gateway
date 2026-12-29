@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.321",
+    "currentVersion": "0.1.322",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.321"
+      "BETA": "0.1.322"
     },
     "notes": [
       {
-        "version": "0.1.321",
+        "version": "0.1.322",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.322",
+        "summary": "Publishes the final forward-only IAM moderator-label reconciliation and synchronized baseline on top of the 0.1.321 production snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: apply the separate 0088 forward migration for the organization moderator label",
+          "database: fold 0087 and 0088 into the authoritative baseline in migration order",
+          "release: verify the final immutable production image locally before rollout"
+        ]
+      },
+      {
+        "version": "0.1.321",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.321",
         "summary": "Publishes the fully reconciled IAM localized role catalog with upgrade-safe migration and seed convergence on top of 0.1.320.",
         "content": "PENDING-VERIFICATION",
