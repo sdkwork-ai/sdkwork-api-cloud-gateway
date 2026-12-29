@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.316",
+    "currentVersion": "0.1.317",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.316"
+      "BETA": "0.1.317"
     },
     "notes": [
       {
-        "version": "0.1.316",
+        "version": "0.1.317",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.317",
+        "summary": "Publishes deployment token initialization and the raised IAM application-token rate limit on top of the fully synchronized workspace snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deployment: initialize token bootstrap inputs in production container assemblies",
+          "iam: raise application-token rate limits for deployment workflows",
+          "release: preserve the latest database migrations, account tooling, and bundle safeguards"
+        ]
+      },
+      {
+        "version": "0.1.316",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.316",
         "summary": "Publishes the latest clean workspace synchronization with refreshed database baselines, server-only account tooling contracts, and immutable bundle reuse protection.",
         "content": "PENDING-VERIFICATION",
