@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.324",
+    "currentVersion": "0.1.325",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.324"
+      "BETA": "0.1.325"
     },
     "notes": [
       {
-        "version": "0.1.324",
+        "version": "0.1.325",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.325",
+        "summary": "Publishes conflict-safe settings bootstrap seeding so populated production databases can replay defaults without primary-key failures.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "settings: make system-setting bootstrap defaults safe for existing rows and nullable scope values",
+          "database: preserve applied history and keep seed replay idempotent under production constraints",
+          "release: verify the immutable image locally against the production database before rollout"
+        ]
+      },
+      {
+        "version": "0.1.324",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.324",
         "summary": "Publishes deterministic primary-key conflict handling for company relation seeds so populated production databases can restart without duplicate-key failures.",
         "content": "PENDING-VERIFICATION",
