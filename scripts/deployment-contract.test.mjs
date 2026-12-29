@@ -875,27 +875,31 @@ test('install bundle supports external (default) and embedded dependency modes',
   );
   assert.match(bundlePackager, /prepare-envs\.sh/u);
   const iamAccountAdapter = readFileSync(
-    path.join(appRoot, 'bin', 'docker-bundle-iam-account.sh'),
+    path.join(appRoot, 'scripts', 'docker', 'ops', 'iam-account'),
     'utf8',
   );
   assert.match(iamAccountAdapter, /BUNDLE_ROOT=.*BASH_SOURCE/u);
-  assert.match(iamAccountAdapter, /gateway server|deployment server/u);
+  assert.match(iamAccountAdapter, /Server-only deployment adapter/u);
   assert.match(iamAccountAdapter, /GATEWAY_HOST_PORT/u);
   assert.match(iamAccountAdapter, /GATEWAY_POSTGRES_DB/u);
   assert.match(iamAccountAdapter, /ops\/iam-account\.mjs/u);
-  assert.match(iamAccountAdapter, /ops\/app-access-token\.mjs/u);
-  assert.match(iamAccountAdapter, /BOOTSTRAP_APP_ID/u);
   assert.match(iamAccountAdapter, /SDKWORK_DEPLOY_APPLICATION_ID/u);
-  assert.match(iamAccountAdapter, /--bootstrap-token-file/u);
-  assert.match(iamAccountAdapter, /--actor-login-scope enterprise/u);
-  assert.match(iamAccountAdapter, /restricted to production/u);
+  assert.match(iamAccountAdapter, /list-account-types/u);
+  assert.match(iamAccountAdapter, /ENVIRONMENT="production"/u);
   assert.doesNotMatch(iamAccountAdapter, /\b(?:nc|socat|http\.createServer|listen)\b/u);
+  const accessTokenAdapter = readFileSync(
+    path.join(appRoot, 'scripts', 'docker', 'ops', 'app-access-token'),
+    'utf8',
+  );
+  assert.match(accessTokenAdapter, /BUNDLE_ROOT=.*BASH_SOURCE/u);
+  assert.match(accessTokenAdapter, /ops\/app-access-token\.mjs/u);
+  assert.match(accessTokenAdapter, /SDKWORK_DEPLOY_APPLICATION_ID/u);
+  assert.doesNotMatch(accessTokenAdapter, /\b(?:nc|socat|http\.createServer|listen)\b/u);
   assert.match(bundlePackager, /sdkwork-iam/u);
-  assert.match(bundlePackager, /tools.*operators.*iam-account/u);
-  assert.match(bundlePackager, /docker-bundle-iam-account\.sh/u);
+  assert.match(bundlePackager, /tools.*account-operations.*iam-account/u);
+  assert.match(bundlePackager, /scripts.*docker.*ops.*iam-account/u);
   assert.match(bundlePackager, /account-types\.json/u);
   assert.match(bundlePackager, /app-access-token\.mjs/u);
-  assert.match(bundlePackager, /list-account-types/u);
 
   // The shell packaging wrapper must drive the real chain (server package →
   // container image → registry tag → bundle) so operators never need pnpm.

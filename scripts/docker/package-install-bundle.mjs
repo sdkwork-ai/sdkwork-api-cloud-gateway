@@ -250,7 +250,7 @@ function bundleDirectory(settings, oemContext) {
   );
 }
 
-function reusableBundle({ bundleDir, ref, oemContext, version, imageManifest }) {
+function reusableBundle({ bundleDir, ref, oemContext, tag, version, imageManifest }) {
   const manifestPath = path.join(bundleDir, 'manifest.json');
   if (!existsSync(manifestPath)) {
     return { reuse: false, reason: '' };
@@ -274,7 +274,7 @@ function reusableBundle({ bundleDir, ref, oemContext, version, imageManifest }) 
     !sameOem
     || recorded?.version !== version
     || recorded?.image !== ref
-    || recorded?.imageTag !== imageManifest.imageTag
+    || recorded?.imageTag !== tag
     || recorded?.imageId !== imageManifest.imageId
     || recorded?.sourceIdentity?.fingerprint !== imageManifest.sourceIdentity?.fingerprint
     || !sizeMatches
@@ -453,6 +453,7 @@ async function main() {
     bundleDir,
     ref,
     oemContext,
+    tag: settings.tag,
     version: settings.version,
     imageManifest,
   });
