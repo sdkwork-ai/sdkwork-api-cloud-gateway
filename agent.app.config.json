@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.323",
+    "currentVersion": "0.1.324",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.323"
+      "BETA": "0.1.324"
     },
     "notes": [
       {
-        "version": "0.1.323",
+        "version": "0.1.324",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.324",
+        "summary": "Publishes deterministic primary-key conflict handling for company relation seeds so populated production databases can restart without duplicate-key failures.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: make controller, subsidiary, and CN holding relation seeds replay-safe by id",
+          "database: preserve all previously applied IAM and company seed history",
+          "release: verify the final immutable image locally before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.323",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.323",
         "summary": "Publishes idempotent company alias seed convergence after the 0.1.322 IAM catalog reconciliation so existing production profiles can restart and seed safely.",
         "content": "PENDING-VERIFICATION",
