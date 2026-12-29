@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.315",
+    "currentVersion": "0.1.316",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.315"
+      "BETA": "0.1.316"
     },
     "notes": [
       {
-        "version": "0.1.315",
+        "version": "0.1.316",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.316",
+        "summary": "Publishes the latest clean workspace synchronization with refreshed database baselines, server-only account tooling contracts, and immutable bundle reuse protection.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: advance all SDKWork worktrees to current clean origin/main revisions",
+          "database: ship fifteen forward migrations with synchronized baselines and seeds",
+          "release: align account operator and immutable bundle contracts for production"
+        ]
+      },
+      {
+        "version": "0.1.315",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.315",
         "summary": "Publishes the latest synchronized CloudRouter and IM dependency snapshot on top of the immutable bundle reuse fix in 0.1.314.",
         "content": "PENDING-VERIFICATION",
