@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.328",
+    "currentVersion": "0.1.329",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.328"
+      "BETA": "0.1.329"
     },
     "notes": [
       {
-        "version": "0.1.328",
+        "version": "0.1.329",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.329",
+        "summary": "Publishes conflict-safe company alias and relation seeds so production bootstrap preserves existing rows across every unique key.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: use generic conflict skipping for alias and relation seed rows",
+          "database: protect populated production data from secondary unique-key collisions",
+          "release: verify the immutable image locally and against the remote production database"
+        ]
+      },
+      {
+        "version": "0.1.328",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.328",
         "summary": "Passes the selected OEM domain into the Knowledgebase RPC sidecar so production Drive seeding can complete before the gateway starts.",
         "content": "PENDING-VERIFICATION",
