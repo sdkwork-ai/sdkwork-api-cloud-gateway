@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.320",
+    "currentVersion": "0.1.321",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.320"
+      "BETA": "0.1.321"
     },
     "notes": [
       {
-        "version": "0.1.320",
+        "version": "0.1.321",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.321",
+        "summary": "Publishes the fully reconciled IAM localized role catalog with upgrade-safe migration and seed convergence on top of 0.1.320.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: reconcile localized organization and operations moderator role names",
+          "seeds: advance the zh-CN catalog locale set and checksum deterministically",
+          "release: verify the final immutable production image against sdkwork_ai_prod"
+        ]
+      },
+      {
+        "version": "0.1.320",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.320",
         "summary": "Publishes the upgrade-safe IAM role catalog with distinct app guest and organization moderator labels on top of the 0.1.319 production snapshot.",
         "content": "PENDING-VERIFICATION",
