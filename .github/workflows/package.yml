@@ -128,6 +128,9 @@ permissions:
 
 jobs:
   package:
+    # The reusable package workflow runs lifecycle.preflight before packaging.
+    # It executes check-oem-binding-standard.mjs (release context) and
+    # check-release-access-token-env.mjs for the explicit SDKWORK_OEM_DOMAIN.
     uses: sdkwork-ai/sdkwork-github-workflow/.github/workflows/sdkwork-package.yml@7dd29e0bb3dd59144c2be7260ef782ab82691d45
     with:
       config_path: agent.workflow.json

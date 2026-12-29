@@ -511,6 +511,13 @@
     "rust": "stable"
   },
   "lifecycle": {
+    "preflight": [
+      {
+        "name": "Verify OEM release context and access tokens",
+        "shell": "bash",
+        "run": "set -euo pipefail\n: \"${SDKWORK_OEM_DOMAIN:?SDKWORK_OEM_DOMAIN is required for an OEM-hosting package}\"\nnode ../sdkwork-specs/tools/oem-build-context.mjs --root . --oem-domain \"$SDKWORK_OEM_DOMAIN\"\nnode ../sdkwork-specs/tools/check-oem-binding-standard.mjs --root . --all --release-context --oem-domain \"$SDKWORK_OEM_DOMAIN\"\nnode ../sdkwork-specs/tools/check-release-access-token-env.mjs --root . --oem-domain \"$SDKWORK_OEM_DOMAIN\" --require-anchor"
+      }
+    ],
     "build": [
       {
         "name": "Verify Rust gateway workspace",
