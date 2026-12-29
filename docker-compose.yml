@@ -289,6 +289,10 @@ services:
       SDKWORK_BIRDCODER_ENVIRONMENT: ${GATEWAY_BIRDCODER_ENVIRONMENT:-development}
       SDKWORK_BIRDCODER_DEPLOYMENT_PROFILE: ${GATEWAY_BIRDCODER_DEPLOYMENT_PROFILE:-standalone}
       SDKWORK_BIRDCODER_RUNTIME_TARGET: ${GATEWAY_BIRDCODER_RUNTIME_TARGET:-container}
+      # Opt-in IAM bootstrap credential. Leave empty for normal operation; set
+      # only for a controlled first-credential bootstrap, then clear it after
+      # the bootstrap account has a password.
+      SDKWORK_IAM_SUPER_ADMIN_PASSWORD: ${GATEWAY_IAM_SUPER_ADMIN_PASSWORD:-}
       SDKWORK_IAM_SIGNING_MASTER_SECRET_FILE: /run/secrets/sdkwork/api-gateway/iam-signing-master.key
       SDKWORK_API_CLOUD_GATEWAY_PROVISION_IAM_SIGNING_MASTER_SECRET: ${GATEWAY_PROVISION_IAM_SIGNING_MASTER_SECRET:-true}
       SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES: ${GATEWAY_IAM_ALLOWED_AUDIENCES:-sdkwork-api-cloud-gateway}

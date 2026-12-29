@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.306",
+    "currentVersion": "0.1.307",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.306"
+      "BETA": "0.1.307"
     },
     "notes": [
       {
-        "version": "0.1.306",
+        "version": "0.1.307",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.307",
+        "summary": "Adds an opt-in, empty-by-default bootstrap password bridge to the container compositions so an operator can recover the canonical IAM super-admin credential through the official startup provisioner, then create dedicated production accounts and clear the temporary secret.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: forward the optional IAM bootstrap password only when explicitly configured",
+          "docs: document the one-time credential bootstrap and cleanup contract"
+        ]
+      },
+      {
+        "version": "0.1.306",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.306",
         "summary": "Makes explicit full-database seeding tolerate packaged modules that legitimately ship no seed manifest. Modules with a seed manifest still seed fail-closed under the selected locale and profile.",
         "content": "PENDING-VERIFICATION",
