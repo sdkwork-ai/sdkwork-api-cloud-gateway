@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.327",
+    "currentVersion": "0.1.328",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.327"
+      "BETA": "0.1.328"
     },
     "notes": [
       {
-        "version": "0.1.327",
+        "version": "0.1.328",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.328",
+        "summary": "Passes the selected OEM domain into the Knowledgebase RPC sidecar so production Drive seeding can complete before the gateway starts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: forward SDKWORK_OEM_DOMAIN to the Knowledgebase RPC sidecar",
+          "knowledgebase: let production Drive schema and OEM seed bootstrap complete",
+          "release: verify the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.327",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.327",
         "summary": "Routes generated IAM bootstrap credential logs to the writable runtime log volume so the production container can finish startup.",
         "content": "PENDING-VERIFICATION",
