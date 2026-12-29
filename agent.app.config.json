@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.319",
+    "currentVersion": "0.1.320",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.319"
+      "BETA": "0.1.320"
     },
     "notes": [
       {
-        "version": "0.1.319",
+        "version": "0.1.320",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.320",
+        "summary": "Publishes the upgrade-safe IAM role catalog with distinct app guest and organization moderator labels on top of the 0.1.319 production snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: disambiguate organization moderator naming against existing ops roles",
+          "database: keep migration and localized seed constraints conflict-free on initialized prod data",
+          "release: verify the corrected immutable image locally before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.319",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.319",
         "summary": "Publishes the current production snapshot with the IAM role-label migration fix, deployment token bootstrap, and enforced OEM preflight.",
         "content": "PENDING-VERIFICATION",
