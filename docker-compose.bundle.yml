@@ -222,6 +222,11 @@ x-gateway-common: &gateway-common
     SDKWORK_IAM_SIGNING_MASTER_SECRET_FILE: /run/secrets/sdkwork/api-gateway/iam-signing-master.key
     SDKWORK_API_CLOUD_GATEWAY_PROVISION_IAM_SIGNING_MASTER_SECRET: ${GATEWAY_PROVISION_IAM_SIGNING_MASTER_SECRET:-true}
     SDKWORK_API_CLOUD_GATEWAY_IAM_ALLOWED_AUDIENCES: ${GATEWAY_IAM_ALLOWED_AUDIENCES:-sdkwork-api-cloud-gateway}
+    # Application-token minting throttle. A workspace initialization issues one
+    # credential per surface (hundreds across the workspace), so the IAM app-api
+    # bucket must not starve a legitimate sync at its 10/60s default.
+    SDKWORK_IAM_RATE_LIMIT_MAX_REQUESTS: ${GATEWAY_IAM_RATE_LIMIT_MAX_REQUESTS:-1000}
+    SDKWORK_IAM_RATE_LIMIT_WINDOW_SECONDS: ${GATEWAY_IAM_RATE_LIMIT_WINDOW_SECONDS:-60}
     # Hosted SDKWork OAuth login page origin. The IAM authorization endpoint
     # redirects to <login base>/login; without it the Location is the relative
     # /auth/login and resolves on the API host, which serves no login page.
