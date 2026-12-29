@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.326",
+    "currentVersion": "0.1.327",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.326"
+      "BETA": "0.1.327"
     },
     "notes": [
       {
-        "version": "0.1.326",
+        "version": "0.1.327",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.327",
+        "summary": "Routes generated IAM bootstrap credential logs to the writable runtime log volume so the production container can finish startup.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: set SDKWORK_IAM_LOG_DIR under the writable /var/log/sdkwork/api-gateway volume",
+          "container: preserve read-only application assets while keeping restricted bootstrap credentials writable",
+          "release: validate the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.326",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.326",
         "summary": "Publishes transactional IAM permission materialization before tenant role grants so production role expansion respects the permission foreign key.",
         "content": "PENDING-VERIFICATION",
