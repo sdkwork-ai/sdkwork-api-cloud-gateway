@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.322",
+    "currentVersion": "0.1.323",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.322"
+      "BETA": "0.1.323"
     },
     "notes": [
       {
-        "version": "0.1.322",
+        "version": "0.1.323",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.323",
+        "summary": "Publishes idempotent company alias seed convergence after the 0.1.322 IAM catalog reconciliation so existing production profiles can restart and seed safely.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: update deterministic alias rows by primary key on seed replays",
+          "database: preserve already-published IAM migrations and apply the separate 0088 forward fix",
+          "release: verify the rebuilt immutable image locally against the production database"
+        ]
+      },
+      {
+        "version": "0.1.322",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.322",
         "summary": "Publishes the final forward-only IAM moderator-label reconciliation and synchronized baseline on top of the 0.1.321 production snapshot.",
         "content": "PENDING-VERIFICATION",
