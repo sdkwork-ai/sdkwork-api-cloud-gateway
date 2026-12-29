@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.310",
+    "currentVersion": "0.1.311",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.310"
+      "BETA": "0.1.311"
     },
     "notes": [
       {
-        "version": "0.1.310",
+        "version": "0.1.311",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.311",
+        "summary": "Refreshes the bundled IAM account operator so declarative account types such as admin, operator, and ops provision their required organization membership before role assignment and login verification.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(iam): add declarative organization membership to account type catalogs",
+          "fix(deploy): ensure admin receives root-organization owner membership before verification"
+        ]
+      },
+      {
+        "version": "0.1.310",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.310",
         "summary": "Passes the verified OEM deployment application id and UUID into the gateway runtime so startup reconciliation preserves the canonical public application anchor instead of replacing it with the IAM slug. The server-only account command now derives its bootstrap token from that same verified anchor.",
         "content": "PENDING-VERIFICATION",
