@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.325",
+    "currentVersion": "0.1.326",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.325"
+      "BETA": "0.1.326"
     },
     "notes": [
       {
-        "version": "0.1.325",
+        "version": "0.1.326",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.326",
+        "summary": "Publishes transactional IAM permission materialization before tenant role grants so production role expansion respects the permission foreign key.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: upsert permission groups and live catalog permissions before role grants",
+          "database: keep permission materialization and authorization grants in one transaction",
+          "release: validate the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.325",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.325",
         "summary": "Publishes conflict-safe settings bootstrap seeding so populated production databases can replay defaults without primary-key failures.",
         "content": "PENDING-VERIFICATION",
