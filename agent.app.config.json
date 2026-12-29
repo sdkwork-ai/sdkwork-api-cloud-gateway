@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.317",
+    "currentVersion": "0.1.318",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.317"
+      "BETA": "0.1.318"
     },
     "notes": [
       {
-        "version": "0.1.317",
+        "version": "0.1.318",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.318",
+        "summary": "Publishes the current production gateway snapshot with enforced OEM preflight before packaging, deployment token initialization, and refreshed IAM rate limits.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "release: enforce OEM preflight before every packaging path",
+          "deployment: retain token bootstrap initialization in production container assemblies",
+          "iam: include raised application-token limits and the latest synchronized database migrations"
+        ]
+      },
+      {
+        "version": "0.1.317",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.317",
         "summary": "Publishes deployment token initialization and the raised IAM application-token rate limit on top of the fully synchronized workspace snapshot.",
         "content": "PENDING-VERIFICATION",
