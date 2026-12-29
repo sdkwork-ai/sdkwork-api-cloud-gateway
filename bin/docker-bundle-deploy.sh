@@ -255,7 +255,7 @@ load_bundle_oem_contract() {
   while IFS= read -r line; do
     case "${line}" in
       ''|'#'*) continue ;;
-      SDKWORK_OEM*=*)
+      SDKWORK_OEM*=*|SDKWORK_DEPLOY_APPLICATION_ID=*|SDKWORK_DEPLOY_APPLICATION_ID_*=*|SDKWORK_DEPLOY_APPLICATION_UUID=*|SDKWORK_DEPLOY_APPLICATION_UUID_*=*)
         export "${line}"
         ;;
     esac

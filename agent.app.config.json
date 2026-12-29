@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.309",
+    "currentVersion": "0.1.310",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.309"
+      "BETA": "0.1.310"
     },
     "notes": [
       {
-        "version": "0.1.309",
+        "version": "0.1.310",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.310",
+        "summary": "Passes the verified OEM deployment application id and UUID into the gateway runtime so startup reconciliation preserves the canonical public application anchor instead of replacing it with the IAM slug. The server-only account command now derives its bootstrap token from that same verified anchor.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(deploy): propagate SDKWORK_DEPLOY_APPLICATION_ID and UUID from the verified OEM bundle",
+          "fix(deploy): preserve the canonical installation anchor across production restarts",
+          "fix(deploy): issue account-operator bootstrap tokens for the OEM deployment application"
+        ]
+      },
+      {
+        "version": "0.1.309",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.309",
         "summary": "Makes the server-only IAM account command operational with the deployed installation identity and repairs credential-entry bootstrap over the shared CloudRouter HTTP bridge, so real IAM sessions can be created before using the topology-neutral account operator.",
         "content": "PENDING-VERIFICATION",

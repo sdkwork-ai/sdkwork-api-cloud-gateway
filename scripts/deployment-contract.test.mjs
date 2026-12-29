@@ -863,6 +863,8 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(deploy, /docker-compose\.bundle\.embedded\.yml/u);
   assert.match(deploy, /POSTGRES_ASSETS_DIR/u);
   assert.match(deploy, /postgres-data redis-data postgres-tls/u);
+  assert.match(deploy, /SDKWORK_DEPLOY_APPLICATION_ID/u);
+  assert.match(deploy, /SDKWORK_DEPLOY_APPLICATION_UUID/u);
 
   // The packager ships prepare-envs.sh alongside deploy.sh: it recreates the
   // per-environment env files with distinct snowflake node ids for co-located
@@ -883,6 +885,7 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(iamAccountAdapter, /ops\/iam-account\.mjs/u);
   assert.match(iamAccountAdapter, /ops\/app-access-token\.mjs/u);
   assert.match(iamAccountAdapter, /BOOTSTRAP_APP_ID/u);
+  assert.match(iamAccountAdapter, /SDKWORK_DEPLOY_APPLICATION_ID/u);
   assert.match(iamAccountAdapter, /--bootstrap-token-file/u);
   assert.match(iamAccountAdapter, /--actor-login-scope enterprise/u);
   assert.match(iamAccountAdapter, /restricted to production/u);
