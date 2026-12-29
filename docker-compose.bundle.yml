@@ -231,6 +231,7 @@ x-gateway-common: &gateway-common
     # redirects to <login base>/login; without it the Location is the relative
     # /auth/login and resolves on the API host, which serves no login page.
     SDKWORK_IAM_LOGIN_BASE_URL: ${GATEWAY_IAM_LOGIN_BASE_URL:-}
+    SDKWORK_IAM_LOG_DIR: ${GATEWAY_IAM_LOG_DIR:-/var/log/sdkwork/api-gateway/iam}
     SDKWORK_IM_GROUP_KNOWLEDGEBASE_LAUNCH_TICKET_SECRET_FILE: /run/secrets/sdkwork/api-gateway/knowledgebase-rpc/im-launch-ticket.key
     # IM -> Knowledgebase RPC over the per-environment shared network: the
     # deps-project knowledgebase-rpc singleton resolves by service DNS name.
