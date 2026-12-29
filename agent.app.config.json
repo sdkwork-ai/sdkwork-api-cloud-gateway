@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.314",
+    "currentVersion": "0.1.315",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.314"
+      "BETA": "0.1.315"
     },
     "notes": [
       {
-        "version": "0.1.314",
+        "version": "0.1.315",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.315",
+        "summary": "Publishes the latest synchronized CloudRouter and IM dependency snapshot on top of the immutable bundle reuse fix in 0.1.314.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: refresh CloudRouter and IM after the complete workspace pull",
+          "release: preserve immutable bundle reuse and aligned package, workflow, and app version identity",
+          "release: verify the fresh production snapshot against sdkwork_ai_prod before deployment"
+        ]
+      },
+      {
+        "version": "0.1.314",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.314",
         "summary": "Fixes immutable install-bundle reuse by comparing the recorded and requested image tags in their canonical short-tag form.",
         "content": "The production release health gates verify the rebuilt immutable image and OEM-isolated bundle.",
