@@ -6827,6 +6827,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-agents-automation"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "sdkwork-utils-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-agents-contract"
 version = "0.1.0"
 dependencies = [
@@ -6846,6 +6857,16 @@ dependencies = [
  "sdkwork-utils-rust",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "sdkwork-agents-growth"
+version = "0.1.0"
+dependencies = [
+ "sdkwork-utils-rust",
+ "serde",
+ "serde_json",
+ "time",
 ]
 
 [[package]]
@@ -7097,6 +7118,9 @@ dependencies = [
  "sdkwork-aiot-storage-sqlx",
  "sdkwork-aiot-transport",
  "sdkwork-database-sqlx",
+ "sdkwork-drive-object-runtime",
+ "sdkwork-drive-storage-contract",
+ "sdkwork-drive-workspace-service",
  "sdkwork-utils-rust",
  "serde_json",
  "sqlx",
@@ -7109,6 +7133,8 @@ dependencies = [
  "base64 0.22.1",
  "cloudrouter-open-sdk",
  "sdkwork-aiot-adapter-xiaozhi",
+ "sdkwork-memory-app-sdk",
+ "sdkwork-models 0.1.0",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -12043,7 +12069,9 @@ dependencies = [
  "rand 0.9.5",
  "reqwest 0.12.28",
  "sdkwork-agent-kernel",
+ "sdkwork-agents-automation",
  "sdkwork-agents-contract",
+ "sdkwork-agents-growth",
  "sdkwork-agents-remote-transport",
  "sdkwork-agents-runtime-facade",
  "sdkwork-agents-tool-audio",
@@ -12604,6 +12632,7 @@ dependencies = [
  "axum 0.8.9",
  "sdkwork-aiot-app-context",
  "sdkwork-aiot-contract",
+ "sdkwork-aiot-device-edge-runtime",
  "sdkwork-aiot-intelligence-bridge",
  "sdkwork-aiot-observability",
  "sdkwork-aiot-protocol",
