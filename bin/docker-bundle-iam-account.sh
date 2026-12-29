@@ -4,6 +4,7 @@ set -euo pipefail
 
 BUNDLE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IAM_ACCOUNT="$BUNDLE_ROOT/ops/iam-account.mjs"
+APP_ACCESS_TOKEN_TOOL="$BUNDLE_ROOT/ops/app-access-token.mjs"
 ENVIRONMENT="production"
 ACTOR_PASSWORD_KEY=""
 FORWARD_ARGS=()
@@ -72,6 +73,11 @@ env_value() {
 PORT="$(env_value GATEWAY_HOST_PORT "$ENV_FILE")"
 DATABASE_NAME="$(env_value GATEWAY_POSTGRES_DB "$ENV_FILE")"
 CONSOLE_URL="$(env_value GATEWAY_IAM_LOGIN_BASE_URL "$ENV_FILE")"
+BOOTSTRAP_APP_ID="$(env_value GATEWAY_IAM_ALLOWED_AUDIENCES "$ENV_FILE")"
+BOOTSTRAP_APP_ID="${BOOTSTRAP_APP_ID%%,*}"
+BOOTSTRAP_APP_ID="${BOOTSTRAP_APP_ID:-sdkwork-api-cloud-gateway}"
+BOOTSTRAP_TENANT_ID="$(env_value GATEWAY_IAM_TENANT_ID "$ENV_FILE")"
+BOOTSTRAP_TENANT_ID="${BOOTSTRAP_TENANT_ID:-100001}"
 PUBLIC_HOST=""
 if [[ -r "$OEM_FILE" ]]; then
   PUBLIC_HOST="$(env_value SDKWORK_OEM_PUBLIC_HOSTS "$OEM_FILE")"
@@ -87,7 +93,6 @@ if [[ -z "$CONSOLE_URL" ]]; then
 fi
 
 BASE_ARGS=(
-  "$IAM_ACCOUNT"
   "--api-base-url" "http://127.0.0.1:${PORT}"
   "--console-url" "$CONSOLE_URL"
   "--host" "$PUBLIC_HOST"
@@ -95,13 +100,26 @@ BASE_ARGS=(
   "--database-name" "$DATABASE_NAME"
 )
 
+generate_bootstrap_token() {
+  node "$APP_ACCESS_TOKEN_TOOL" generate \
+    --app-id "$BOOTSTRAP_APP_ID" \
+    --tenant-id "$BOOTSTRAP_TENANT_ID" \
+    --organization-id 0 \
+    --environment production \
+    --deployment-profile cloud \
+    --runtime-target browser \
+    --permission-scope iam:self
+}
+
 if [[ -n "$ACTOR_PASSWORD_KEY" ]]; then
   [[ "$ACTOR_PASSWORD_KEY" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "invalid actor password env key"
   ACTOR_PASSWORD="$(env_value "$ACTOR_PASSWORD_KEY" "$ENV_FILE")"
   [[ -n "$ACTOR_PASSWORD" ]] || die "actor password env key is empty: $ACTOR_PASSWORD_KEY"
-  exec node "${BASE_ARGS[@]}" \
+  exec node "$IAM_ACCOUNT" "${FORWARD_ARGS[@]}" "${BASE_ARGS[@]}" \
+    --bootstrap-token-file <(generate_bootstrap_token) \
     --actor-password-file <(printf '%s' "$ACTOR_PASSWORD") \
-    "${FORWARD_ARGS[@]}"
+    --actor-login-scope enterprise
 fi
 
-exec node "${BASE_ARGS[@]}" "${FORWARD_ARGS[@]}"
+exec node "$IAM_ACCOUNT" "${FORWARD_ARGS[@]}" "${BASE_ARGS[@]}" \
+  --bootstrap-token-file <(generate_bootstrap_token)

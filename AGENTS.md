@@ -842,3 +842,49 @@ Also add repository/service/UI regression tests proving the query or request cou
 
 Authority: `../sdkwork-specs/LIST_QUERY_SPEC.md`, `../sdkwork-specs/PAGINATION_SPEC.md`, `../sdkwork-specs/API_SPEC.md` §14.1/§16, `../sdkwork-specs/DATABASE_SPEC.md` §20.5, `../sdkwork-specs/WEB_BACKEND_SPEC.md` §12, `../sdkwork-specs/SDK_SPEC.md` §4.2/§6, `../sdkwork-specs/FRONTEND_SPEC.md`, `../sdkwork-specs/APP_SDK_INTEGRATION_SPEC.md` §9, `../sdkwork-specs/PERFORMANCE_SPEC.md`.
 <!-- /SDKWORK-LIST-QUERY-STANDARD: v1 -->
+
+<!-- SDKWORK-IAM-ACCOUNT-OPERATIONS-STANDARD: v1 -->
+## Server-Side IAM Accounts And Password Reset
+
+Authority: `../sdkwork-specs/IAM_ACCOUNT_OPERATIONS_SPEC.md` (also
+`IAM_SPEC.md`, `SECURITY_SPEC.md`, `APP_ACCESS_TOKEN_SPEC.md`, and
+`OPERATIONS_SPEC.md`).
+
+Before registering `admin`, `operator`, `ops`, or any future account type,
+resetting a password, or assigning account roles in a deployed backend:
+
+- Use the server-only `iam-account` command supplied by the deployment bundle.
+  It is owned by `sdkwork-iam/tools/operators/iam-account/`, has no listener,
+  must not be exposed through HTTP/CGI/an agent tool, and reuses the deployed
+  production configuration instead of a new database URL.
+- `register` creates or idempotently resolves an account, expands declarative
+  `--account-type` roles (`admin`, `operator`, `ops` built in), applies any
+  explicit `--role` additions, and verifies a real login. Adding a future type
+  is a catalog overlay, not a code branch or redeployment.
+- Password reset is explicit:
+  `sudo ./iam-account reset-password --actor <admin> --user <account-or-email>`.
+  It uses the official IAM backend user update with Argon2 hashing and lockout
+  clearing, then verifies the replacement password. Repeating `register` must
+  never overwrite an existing password.
+- Passwords and tokens must not enter argv, shell history, generated profiles,
+  or output. Use a hidden interactive prompt, stdin, or a protected file
+  descriptor/file whose mode is 0600.
+- Never insert users, password hashes, credentials, memberships, or role
+  bindings with raw SQL. Standalone and cloud backends both call their deployed
+  IAM HTTP authority through a server-local/private endpoint.
+- For the first missing administrator credential, use the shipped server-local
+  deployment-account command (for the gateway,
+  `sdkwork-api-cloud-gateway --account-set-password admin`) with its password
+  supplied through a protected environment/file descriptor. Automatic
+  super-admin password bootstrapping from normal service startup environment is
+  forbidden outside explicit development IAM deployments.
+- Verify the deployment environment/database evidence, active role resolution,
+  tenant or organization scope, repeated-registration idempotency, and the
+  resulting login/current-session roles before reporting success.
+
+Verification (from the repository root):
+
+```bash
+node ../sdkwork-specs/tools/sync-agent-iam-account-operations-standard.mjs --root . --check
+```
+<!-- /SDKWORK-IAM-ACCOUNT-OPERATIONS-STANDARD: v1 -->

@@ -553,9 +553,21 @@ async function main() {
       path.join(stageDir, 'ops', file),
     );
   }
+  copyBundleFile(
+    path.join(REPO_ROOT, '..', 'sdkwork-specs', 'tools', 'app-access-token.mjs'),
+    path.join(stageDir, 'ops', 'app-access-token.mjs'),
+  );
   const chmod = spawnSync(
     'chmod',
-    ['0755', deployScript, prepareEnvsScript, releaseScript, iamAccountScript, path.join(stageDir, 'ops', 'iam-account.mjs')],
+    [
+      '0755',
+      deployScript,
+      prepareEnvsScript,
+      releaseScript,
+      iamAccountScript,
+      path.join(stageDir, 'ops', 'iam-account.mjs'),
+      path.join(stageDir, 'ops', 'app-access-token.mjs'),
+    ],
     { stdio: 'ignore' },
   );
   if (chmod.status !== 0) {

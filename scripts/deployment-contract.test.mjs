@@ -881,12 +881,17 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(iamAccountAdapter, /GATEWAY_HOST_PORT/u);
   assert.match(iamAccountAdapter, /GATEWAY_POSTGRES_DB/u);
   assert.match(iamAccountAdapter, /ops\/iam-account\.mjs/u);
+  assert.match(iamAccountAdapter, /ops\/app-access-token\.mjs/u);
+  assert.match(iamAccountAdapter, /BOOTSTRAP_APP_ID/u);
+  assert.match(iamAccountAdapter, /--bootstrap-token-file/u);
+  assert.match(iamAccountAdapter, /--actor-login-scope enterprise/u);
   assert.match(iamAccountAdapter, /restricted to production/u);
   assert.doesNotMatch(iamAccountAdapter, /\b(?:nc|socat|http\.createServer|listen)\b/u);
   assert.match(bundlePackager, /sdkwork-iam/u);
   assert.match(bundlePackager, /tools.*operators.*iam-account/u);
   assert.match(bundlePackager, /docker-bundle-iam-account\.sh/u);
   assert.match(bundlePackager, /account-types\.json/u);
+  assert.match(bundlePackager, /app-access-token\.mjs/u);
   assert.match(bundlePackager, /list-account-types/u);
 
   // The shell packaging wrapper must drive the real chain (server package →
