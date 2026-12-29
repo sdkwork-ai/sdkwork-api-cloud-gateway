@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.313",
+    "currentVersion": "0.1.314",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.313"
+      "BETA": "0.1.314"
     },
     "notes": [
       {
-        "version": "0.1.313",
+        "version": "0.1.314",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.314",
+        "summary": "Fixes immutable install-bundle reuse by comparing the recorded and requested image tags in their canonical short-tag form.",
+        "content": "The production release health gates verify the rebuilt immutable image and OEM-isolated bundle.",
+        "highlights": [
+          "release: preserve idempotent immutable bundle reuse across package and release phases",
+          "test: protect the short-tag reuse contract with a regression assertion",
+          "release: rebuild and publish the corrected production artifact"
+        ]
+      },
+      {
+        "version": "0.1.313",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.313",
         "summary": "Refreshes the production gateway from the latest synchronized SDKWork workspace dependencies and applies six forward database migrations after the complete fast contract preflight.",
         "content": "PENDING-VERIFICATION",

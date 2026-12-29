@@ -988,6 +988,11 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(packager, /docker-compose\.bundle\.embedded\.yml/u);
   assert.match(packager, /postgres/, 'packager must ship the embedded postgres assets');
   assert.match(packager, /dependencyModes: \['external', 'embedded'\]/u);
+  assert.match(
+    packager,
+    /recorded\?\.imageTag !== tag/u,
+    'immutable bundle reuse must compare the recorded short tag with the requested tag',
+  );
 });
 
 test('compose passes the cloudrouter web environment through to the container', () => {
