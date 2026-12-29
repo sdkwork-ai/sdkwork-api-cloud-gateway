@@ -373,6 +373,14 @@ Quick start on any Docker host:
     bash deploy.sh --environment test --down
     bash deploy.sh --environment test --down --purge
 
+    # Server-only IAM accounts (no API listener; reads env/production.env)
+    sudo ./iam-account register --account-type operator \
+      --actor admin@example.com --username operator@example.com \
+      --display-name "Platform Operator" --email operator@example.com
+    sudo ./iam-account reset-password \
+      --actor admin@example.com --user operator@example.com
+    sudo ./iam-account list-account-types
+
 Release lifecycle (deploy with health gate + auto rollback + version ledger):
 
     bash release.sh deploy   --environment test --oem-domain <domain> # upgrade in place
@@ -444,6 +452,7 @@ async function main() {
     console.log(`env templates: ${ENVIRONMENTS.map((env) => `docker/env/${env}.env.example`).join(', ')}`);
     console.log(`deploy script: bin/docker-bundle-deploy.sh -> deploy.sh`);
     console.log(`release lifecycle script: bin/docker-bundle-release.sh -> release.sh`);
+    console.log(`IAM account operator: sdkwork-iam/tools/operators/iam-account + bin/docker-bundle-iam-account.sh`);
     return;
   }
 
@@ -476,6 +485,7 @@ async function main() {
   // local build into another OEM/release artifact.
   mkdirSync(path.join(stageDir, 'compose'), { recursive: true });
   mkdirSync(path.join(stageDir, 'env'), { recursive: true });
+  mkdirSync(path.join(stageDir, 'ops'), { recursive: true });
   mkdirSync(path.join(stageDir, 'postgres'), { recursive: true });
 
   console.log(`saving image ${ref} (gzip, this can take several minutes)...`);
@@ -534,7 +544,20 @@ async function main() {
   );
   const releaseScript = path.join(stageDir, 'release.sh');
   copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-release.sh'), releaseScript);
-  const chmod = spawnSync('chmod', ['0755', deployScript, prepareEnvsScript, releaseScript], { stdio: 'ignore' });
+  const iamAccountScript = path.join(stageDir, 'iam-account');
+  copyBundleFile(path.join(REPO_ROOT, 'bin', 'docker-bundle-iam-account.sh'), iamAccountScript);
+  const iamOperatorRoot = path.join(REPO_ROOT, '..', 'sdkwork-iam', 'tools', 'operators', 'iam-account');
+  for (const file of ['iam-account.mjs', 'account-types.json', 'account-types.schema.json', 'README.md']) {
+    copyBundleFile(
+      path.join(iamOperatorRoot, file),
+      path.join(stageDir, 'ops', file),
+    );
+  }
+  const chmod = spawnSync(
+    'chmod',
+    ['0755', deployScript, prepareEnvsScript, releaseScript, iamAccountScript, path.join(stageDir, 'ops', 'iam-account.mjs')],
+    { stdio: 'ignore' },
+  );
   if (chmod.status !== 0) {
     // Windows filesystems ignore the POSIX mode; harmless.
   }

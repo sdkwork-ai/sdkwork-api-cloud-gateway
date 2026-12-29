@@ -50,7 +50,7 @@ hand:
 | `container/` | scripts baked into the image: `entrypoint` (container `ENTRYPOINT`), `knowledgebase-rpc-entrypoint`, `postgres/{entrypoint.sh,init/}` (embedded-mode assets) |
 | `host/` | docker / WSL host preparation: `prepare-host.sh`, `provision-external-databases.sh`, `external-schema.sql`, `wsl-reset-db-passwords.sh`, `bind-windows-hosts.ps1` |
 | `packaging/` | package-builder inputs: `install-ubuntu.sh` (shipped as `install/install-ubuntu.sh`), `build-install-bundle.sh`, `validate-ubuntu-package.sh` |
-| `docker-bundle-*.sh` | target-side bundle executors, copied to the bundle root as `deploy.sh` / `release.sh` / `prepare-envs.sh` |
+| `docker-bundle-*.sh` | target-side bundle executors, copied to the bundle root as `deploy.sh` / `release.sh` / `prepare-envs.sh`; the IAM account adapter is installed as root-only `iam-account` |
 
 The build outputs the artifact copies: `Dockerfile` stages `bin/container/*`
 into the image's `container/` directory, and the packagers copy
@@ -130,6 +130,32 @@ package the previous version and install it instead.
 line with its exit status to `target/bin-evidence/evidence.log`.
 
 Run `bin/<script>.sh doctor` for the environment self-check.
+
+## Server-only IAM account operations
+
+The production bundle installs a server-side `iam-account` command from the
+topology-neutral `sdkwork-iam` account operator. It has no HTTP listener or
+remote endpoint. It reads the deployed production env and OEM host, then calls
+the normal IAM login, user, role, and binding APIs through `127.0.0.1`; the
+deployed database and tenant remain authoritative.
+
+```sh
+ssh ubuntu@api.aidaxuesheng.com
+cd /opt/deploy/sdkwork-api-cloud-gateway/bundle
+sudo ./iam-account list-account-types
+sudo ./iam-account register --actor admin@example.com \
+  --username operator@example.com --display-name "Platform Operator" \
+  --email operator@example.com --account-type operator
+sudo ./iam-account reset-password --actor admin@example.com \
+  --user operator@example.com
+```
+
+`admin`, `operator`, and `ops` are built-in declarative account types. A
+deployment can pass `--account-types-file /root/iam-account-types.json` to add
+future types without changing or redeploying the executable. Passwords are
+prompted without echo or supplied through stdin; they are never accepted as
+command-line arguments. The generic implementation and extension schema live
+in `../sdkwork-iam/tools/operators/iam-account/`.
 
 ## Operations lifecycle
 
