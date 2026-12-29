@@ -75,9 +75,8 @@
   },
   "surfaces": {
     "sdkwork-api-cloud-gateway": {
-      "primaryDomain": "sdkwork-api-cloud-gateway{envSuffix}.{suffix}",
-      "deployApplicationId": "390912056045342720",
-      "deployApplicationUuid": "b99321cd-b0ac-46c5-ad47-c5aaafd65732"
+      "deployApplicationId": "396337207834578944",
+      "deployApplicationUuid": "172f0c53-ded5-4227-b439-8c5d4856ffa8"
     }
   },
   "tokens": {
@@ -87,7 +86,7 @@
     "ownershipScope": "TENANT"
   },
   "repository": {
-    "deployApplicationId": "390912056045342720",
-    "deployApplicationUuid": "b99321cd-b0ac-46c5-ad47-c5aaafd65732"
+    "deployApplicationId": "396337207834578944",
+    "deployApplicationUuid": "172f0c53-ded5-4227-b439-8c5d4856ffa8"
   }
 }

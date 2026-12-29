@@ -455,6 +455,18 @@ function validateDatabaseAssets(databaseModules) {
       moduleIds.set(manifest.moduleId, module.workspace);
     }
 
+    const workspaceRoot = path.resolve(module.databaseRoot, '..');
+    const oemDir = path.join(workspaceRoot, 'etc', 'oem');
+    if (existsSync(oemDir)) {
+      const oemCatalog = path.join(oemDir, 'oem.catalog.json');
+      if (!existsSync(oemCatalog)) {
+        issues.push(`${module.workspace}: etc/oem must contain oem.catalog.json`);
+      }
+      if (!Array.isArray(module.extraPaths) || !module.extraPaths.includes('etc/oem')) {
+        issues.push(`${module.workspace}: packaged database module must include etc/oem beside database/`);
+      }
+    }
+
     const baselineDir = path.join(module.databaseRoot, 'ddl', 'baseline', 'postgres');
     const baselineFiles = listFilesRecursive(baselineDir, '.sql');
     if (baselineFiles.length === 0) {

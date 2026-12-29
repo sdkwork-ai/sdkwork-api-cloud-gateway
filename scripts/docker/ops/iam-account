@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Server-only deployment adapter for the canonical sdkwork-iam iam-account
+# command. It reads the bundle's deployment env/oem files, materializes a
+# non-secret operation profile, and forwards the operation to the tool.
+set -euo pipefail
+
+BUNDLE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOOL="$BUNDLE_ROOT/ops/iam-account.mjs"
+ENVIRONMENT="production"
+ACTOR_PASSWORD_KEY=""
+FORWARD_ARGS=()
+
+die() {
+  echo "iam-account: $*" >&2
+  exit 2
+}
+
+env_value() {
+  local key="$1"
+  local file="$2"
+  [[ -r "$file" ]] || return 0
+  awk -v key="$key" '
+    index($0, key "=") == 1 {
+      value = substr($0, length(key) + 2)
+      sub(/\r$/, "", value)
+      print value
+      exit
+    }
+  ' "$file"
+}
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --environment)
+      [[ "$#" -ge 2 ]] || die "--environment requires a value"
+      ENVIRONMENT="$2"
+      shift 2
+      ;;
+    --environment=*)
+      ENVIRONMENT="${1#*=}"
+      shift
+      ;;
+    --actor-password-env)
+      [[ "$#" -ge 2 ]] || die "--actor-password-env requires an env-file key"
+      ACTOR_PASSWORD_KEY="$2"
+      shift 2
+      ;;
+    --actor-password-env=*)
+      ACTOR_PASSWORD_KEY="${1#*=}"
+      shift
+      ;;
+    --)
+      shift
+      FORWARD_ARGS+=("$@")
+      break
+      ;;
+    *)
+      FORWARD_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+ENV_FILE="$BUNDLE_ROOT/env/$ENVIRONMENT.env"
+OEM_FILE="$BUNDLE_ROOT/oem/$ENVIRONMENT.env"
+[[ -r "$ENV_FILE" ]] || die "deployment env file is missing: $ENV_FILE"
+
+if [[ "$(id -u)" -eq 0 ]]; then
+  :
+fi
+
+PORT="$(env_value GATEWAY_HOST_PORT "$ENV_FILE")"
+DATABASE_NAME="$(env_value GATEWAY_POSTGRES_DB "$ENV_FILE")"
+PUBLIC_HOST="$(env_value SDKWORK_OEM_PUBLIC_HOSTS "$OEM_FILE")"
+PUBLIC_HOST="${PUBLIC_HOST%%,*}"
+TENANT_ID="$(env_value GATEWAY_IAM_TENANT_ID "$ENV_FILE")"
+TENANT_ID="${TENANT_ID:-100001}"
+ORGANIZATION_ID="$(env_value GATEWAY_IAM_ORGANIZATION_ID "$ENV_FILE")"
+ORGANIZATION_ID="${ORGANIZATION_ID:-0}"
+APP_ID="$(env_value SDKWORK_DEPLOY_APPLICATION_ID "$OEM_FILE")"
+[[ -n "$APP_ID" ]] || APP_ID="$(env_value GATEWAY_IAM_ALLOWED_AUDIENCES "$ENV_FILE")"
+APP_ID="${APP_ID%%,*}"
+OEM_DOMAIN="$(env_value SDKWORK_OEM_DOMAIN "$OEM_FILE")"
+OEM_DOMAIN="${OEM_DOMAIN:-aidaxuesheng.com}"
+[[ -n "$PORT" ]] || die "GATEWAY_HOST_PORT is missing in $ENV_FILE"
+[[ -n "$DATABASE_NAME" ]] || die "GATEWAY_POSTGRES_DB is missing in $ENV_FILE"
+[[ -n "$PUBLIC_HOST" ]] || die "SDKWORK_OEM_PUBLIC_HOSTS is missing in $OEM_FILE"
+
+if [[ "${FORWARD_ARGS[0]:-}" == "list-account-types" ]]; then
+  exec node "$TOOL" list-account-types "${FORWARD_ARGS[@]:1}"
+fi
+
+PROFILE_FILE="$(mktemp "${TMPDIR:-/tmp}/sdkwork-iam-account-profile.XXXXXX.json")"
+ACTOR_PASSWORD_FILE=""
+cleanup() {
+  rm -f "$PROFILE_FILE"
+  [[ -z "$ACTOR_PASSWORD_FILE" ]] || rm -f "$ACTOR_PASSWORD_FILE"
+}
+trap cleanup EXIT
+cat > "$PROFILE_FILE" <<JSON
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.iam.account-operation-profile",
+  "environment": "$ENVIRONMENT",
+  "databaseName": "$DATABASE_NAME",
+  "iamBaseUrl": "http://127.0.0.1:$PORT",
+  "publicHost": "$PUBLIC_HOST",
+  "oem": { "domain": "$OEM_DOMAIN" },
+  "appId": "$APP_ID",
+  "tenantId": "$TENANT_ID",
+  "organizationId": "$ORGANIZATION_ID"
+}
+JSON
+
+EXTRA_ARGS=(--profile "$PROFILE_FILE" --iam-base-url "http://127.0.0.1:$PORT" --environment "$ENVIRONMENT" --database-name "$DATABASE_NAME" --public-host "$PUBLIC_HOST" --oem-domain "$OEM_DOMAIN" --app-id "$APP_ID" --tenant-id "$TENANT_ID" --organization-id "$ORGANIZATION_ID")
+if [[ -n "$ACTOR_PASSWORD_KEY" ]]; then
+  [[ "$ACTOR_PASSWORD_KEY" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "invalid actor password env key"
+  ACTOR_PASSWORD="$(env_value "$ACTOR_PASSWORD_KEY" "$ENV_FILE")"
+  [[ -n "$ACTOR_PASSWORD" ]] || die "actor password env key is empty: $ACTOR_PASSWORD_KEY"
+  ACTOR_PASSWORD_FILE="$(mktemp "${TMPDIR:-/tmp}/sdkwork-iam-actor-password.XXXXXX")"
+  chmod 0600 "$ACTOR_PASSWORD_FILE"
+  printf '%s' "$ACTOR_PASSWORD" > "$ACTOR_PASSWORD_FILE"
+  unset ACTOR_PASSWORD
+  node "$TOOL" "${FORWARD_ARGS[@]}" "${EXTRA_ARGS[@]}" \
+    --actor-password-stdin "$ACTOR_PASSWORD_FILE"
+  status=$?
+  exit "$status"
+fi
+exec node "$TOOL" "${FORWARD_ARGS[@]}" "${EXTRA_ARGS[@]}"

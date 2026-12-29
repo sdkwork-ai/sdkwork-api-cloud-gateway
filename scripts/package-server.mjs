@@ -663,12 +663,22 @@ export function resolveDatabaseAssetModulesFromMetadata(metadata) {
     if (typeof manifest.moduleId !== 'string' || !manifest.moduleId.trim()) {
       throw new Error(`${manifestPath} must declare a non-empty moduleId`);
     }
+    const extraPaths = [...(EXTRA_DATABASE_MODULE_PATHS[workspace] ?? [])];
+    // Packaged database modules resolve their OEM seed scope from the module's
+    // own repository `etc/oem` catalog. Ship it beside `database/` so a
+    // domain-selected deployment seeds the same OEM data as a source checkout.
+    if (
+      existsSync(path.join(workspaceRoot, 'etc', 'oem'))
+      && !extraPaths.includes('etc/oem')
+    ) {
+      extraPaths.push('etc/oem');
+    }
     modules.push({
       databaseRoot,
       hostCrate: hostCrate.name,
       moduleId: manifest.moduleId,
       workspace,
-      extraPaths: EXTRA_DATABASE_MODULE_PATHS[workspace] ?? [],
+      extraPaths,
     });
     discoveredWorkspaces.add(workspace);
   }
@@ -1054,6 +1064,11 @@ async function validateArchive(context) {
     ...context.databaseModules.map(
       (module) => `${context.stageName}/database-modules/${module.workspace}/database/database.manifest.json`,
     ),
+    ...context.databaseModules
+      .filter((module) => module.extraPaths.includes('etc/oem'))
+      .map(
+        (module) => `${context.stageName}/database-modules/${module.workspace}/etc/oem/oem.catalog.json`,
+      ),
     // First-install catalog seeding reads these files at gateway boot. An
     // archive without them is a broken release even when every other asset
     // passes the checksum gate.

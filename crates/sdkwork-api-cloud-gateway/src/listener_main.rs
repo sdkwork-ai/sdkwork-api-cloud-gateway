@@ -402,8 +402,10 @@ fn print_help() {
                                  selected locale/profile) and exit; run after\n\
                                  --migrate-databases\n\
            --account-create <kind>\n\
-                                 Create a deployment account (admin, operator,\n\
-                                 manager) when it does not exist; the password\n\
+                                 Create a deployment account (admin, developer,\n\
+                                 manager, publisher, open_developer, ops,\n\
+                                 finance, content_operator) when it does not\n\
+                                 exist; the password\n\
                                  comes from SDKWORK_DEPLOY_ACCOUNT_PASSWORD\n\
            --account-set-password <kind>\n\
                                  Reset an existing deployment account password\n\
@@ -442,7 +444,8 @@ async fn run_deployment_account_command(
         if kind.trim().is_empty() {
             anyhow::bail!(
                 "deployment account commands require an account kind \
-                 (admin, operator, manager)"
+                 (admin, developer, manager, publisher, open_developer, ops, \
+                 finance, content_operator)"
             );
         }
         let Some(pool) = bootstrap_embedded_databases(config).await? else {
@@ -1090,12 +1093,12 @@ mod tests {
             ProcessMode::AccountCreate("admin".to_owned())
         );
         assert_eq!(
-            process_mode_from_args([ACCOUNT_SET_PASSWORD_ARG, "operator"]),
-            ProcessMode::AccountSetPassword("operator".to_owned())
+            process_mode_from_args([ACCOUNT_SET_PASSWORD_ARG, "developer"]),
+            ProcessMode::AccountSetPassword("developer".to_owned())
         );
         assert_eq!(
-            process_mode_from_args(["--config", "gateway.toml", ACCOUNT_STATUS_ARG, "operator"]),
-            ProcessMode::AccountStatus("operator".to_owned())
+            process_mode_from_args(["--config", "gateway.toml", ACCOUNT_STATUS_ARG, "developer"]),
+            ProcessMode::AccountStatus("developer".to_owned())
         );
         // A missing kind is surfaced as an error by the command, never silently
         // defaulted to a privileged account.

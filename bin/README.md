@@ -54,7 +54,9 @@ hand:
 
 The build outputs the artifact copies: `Dockerfile` stages `bin/container/*`
 into the image's `container/` directory, and the packagers copy
-`bin/docker-bundle-*.sh` and `bin/container/postgres/*` into the bundle.
+`bin/docker-bundle-*.sh`, `bin/container/postgres/*`, and the server-only
+credential commands (`iam-account`, `app-access-token`, `ops/*`) into the
+bundle (`APP_ACCESS_TOKEN_SPEC.md` §10, `DOCKER_SPEC.md` §4.1).
 
 ## Container path (every environment) — canonical
 

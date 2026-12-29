@@ -306,7 +306,7 @@ mod tests {
     }
 
     #[test]
-    fn platform_admin_permission_code_is_the_bootstrap_operator_grant() {
+    fn platform_admin_permission_code_matches_the_platform_authority_contract() {
         assert_eq!("iam:platform:admin", PLATFORM_ADMIN_PERMISSION);
     }
 
