@@ -863,6 +863,8 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(deploy, /docker-compose\.bundle\.embedded\.yml/u);
   assert.match(deploy, /POSTGRES_ASSETS_DIR/u);
   assert.match(deploy, /postgres-data redis-data postgres-tls/u);
+  assert.match(deploy, /SDKWORK_DEPLOY_APPLICATION_ID/u);
+  assert.match(deploy, /SDKWORK_DEPLOY_APPLICATION_UUID/u);
 
   // The packager ships prepare-envs.sh alongside deploy.sh: it recreates the
   // per-environment env files with distinct snowflake node ids for co-located
@@ -872,6 +874,28 @@ test('install bundle supports external (default) and embedded dependency modes',
     'utf8',
   );
   assert.match(bundlePackager, /prepare-envs\.sh/u);
+  const iamAccountAdapter = readFileSync(
+    path.join(appRoot, 'bin', 'docker-bundle-iam-account.sh'),
+    'utf8',
+  );
+  assert.match(iamAccountAdapter, /BUNDLE_ROOT=.*BASH_SOURCE/u);
+  assert.match(iamAccountAdapter, /gateway server|deployment server/u);
+  assert.match(iamAccountAdapter, /GATEWAY_HOST_PORT/u);
+  assert.match(iamAccountAdapter, /GATEWAY_POSTGRES_DB/u);
+  assert.match(iamAccountAdapter, /ops\/iam-account\.mjs/u);
+  assert.match(iamAccountAdapter, /ops\/app-access-token\.mjs/u);
+  assert.match(iamAccountAdapter, /BOOTSTRAP_APP_ID/u);
+  assert.match(iamAccountAdapter, /SDKWORK_DEPLOY_APPLICATION_ID/u);
+  assert.match(iamAccountAdapter, /--bootstrap-token-file/u);
+  assert.match(iamAccountAdapter, /--actor-login-scope enterprise/u);
+  assert.match(iamAccountAdapter, /restricted to production/u);
+  assert.doesNotMatch(iamAccountAdapter, /\b(?:nc|socat|http\.createServer|listen)\b/u);
+  assert.match(bundlePackager, /sdkwork-iam/u);
+  assert.match(bundlePackager, /tools.*operators.*iam-account/u);
+  assert.match(bundlePackager, /docker-bundle-iam-account\.sh/u);
+  assert.match(bundlePackager, /account-types\.json/u);
+  assert.match(bundlePackager, /app-access-token\.mjs/u);
+  assert.match(bundlePackager, /list-account-types/u);
 
   // The shell packaging wrapper must drive the real chain (server package →
   // container image → registry tag → bundle) so operators never need pnpm.
@@ -964,6 +988,11 @@ test('install bundle supports external (default) and embedded dependency modes',
   assert.match(packager, /docker-compose\.bundle\.embedded\.yml/u);
   assert.match(packager, /postgres/, 'packager must ship the embedded postgres assets');
   assert.match(packager, /dependencyModes: \['external', 'embedded'\]/u);
+  assert.match(
+    packager,
+    /recorded\?\.imageTag !== tag/u,
+    'immutable bundle reuse must compare the recorded short tag with the requested tag',
+  );
 });
 
 test('compose passes the cloudrouter web environment through to the container', () => {

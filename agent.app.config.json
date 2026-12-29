@@ -187,16 +187,156 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.304",
+    "currentVersion": "0.1.315",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.304"
+      "BETA": "0.1.315"
     },
     "notes": [
       {
-        "version": "0.1.304",
+        "version": "0.1.315",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.315",
+        "summary": "Publishes the latest synchronized CloudRouter and IM dependency snapshot on top of the immutable bundle reuse fix in 0.1.314.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: refresh CloudRouter and IM after the complete workspace pull",
+          "release: preserve immutable bundle reuse and aligned package, workflow, and app version identity",
+          "release: verify the fresh production snapshot against sdkwork_ai_prod before deployment"
+        ]
+      },
+      {
+        "version": "0.1.314",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.314",
+        "summary": "Fixes immutable install-bundle reuse by comparing the recorded and requested image tags in their canonical short-tag form.",
+        "content": "The production release health gates verify the rebuilt immutable image and OEM-isolated bundle.",
+        "highlights": [
+          "release: preserve idempotent immutable bundle reuse across package and release phases",
+          "test: protect the short-tag reuse contract with a regression assertion",
+          "release: rebuild and publish the corrected production artifact"
+        ]
+      },
+      {
+        "version": "0.1.313",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.313",
+        "summary": "Refreshes the production gateway from the latest synchronized SDKWork workspace dependencies and applies six forward database migrations after the complete fast contract preflight.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: assemble the latest clean synchronization of all 114 SDKWork worktrees",
+          "database: include six forward migrations with synchronized fresh baselines",
+          "release: rebuild an immutable OEM-isolated production artifact"
+        ]
+      },
+      {
+        "version": "0.1.312",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.312",
+        "summary": "Corrects the reusable IAM account operator to bind tenant roles with the backend contract's tenant sentinel and keeps organization membership declarations optional and overlay-driven.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): bind tenant roles with scopeKind=tenant and scopeId=0",
+          "fix(iam): remove environment-specific organization defaults from built-in account types"
+        ]
+      },
+      {
+        "version": "0.1.311",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.311",
+        "summary": "Refreshes the bundled IAM account operator so declarative account types such as admin, operator, and ops provision their required organization membership before role assignment and login verification.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "feat(iam): add declarative organization membership to account type catalogs",
+          "fix(deploy): ensure admin receives root-organization owner membership before verification"
+        ]
+      },
+      {
+        "version": "0.1.310",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.310",
+        "summary": "Passes the verified OEM deployment application id and UUID into the gateway runtime so startup reconciliation preserves the canonical public application anchor instead of replacing it with the IAM slug. The server-only account command now derives its bootstrap token from that same verified anchor.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(deploy): propagate SDKWORK_DEPLOY_APPLICATION_ID and UUID from the verified OEM bundle",
+          "fix(deploy): preserve the canonical installation anchor across production restarts",
+          "fix(deploy): issue account-operator bootstrap tokens for the OEM deployment application"
+        ]
+      },
+      {
+        "version": "0.1.309",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.309",
+        "summary": "Makes the server-only IAM account command operational with the deployed installation identity and repairs credential-entry bootstrap over the shared CloudRouter HTTP bridge, so real IAM sessions can be created before using the topology-neutral account operator.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam-account): keep the subcommand first in the server adapter",
+          "fix(deploy): generate the canonical public application token from the deployed audience",
+          "fix(cloudrouter): admit the verified bootstrap service principal only for credential entry"
+        ]
+      },
+      {
+        "version": "0.1.308",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.308",
+        "summary": "Removes the 0.1.307 startup-password bridge that production IAM correctly rejected, and integrates the topology-neutral sdkwork-iam account operator into the server-only install bundle. Operators can register admin, operator, ops, or declaratively-added future account types and reset passwords against the deployed production IAM authority without rebuilding or redeploying the gateway.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(deploy): remove the forbidden production auto-bootstrap password environment path",
+          "feat(iam): reusable account operator with register, reset-password, and role assignment",
+          "feat(iam): data-driven account type catalog with admin, operator, and ops defaults",
+          "deploy: install a loopback-only per-deployment adapter that reads the live production env"
+        ]
+      },
+      {
+        "version": "0.1.307",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.307",
+        "summary": "SUPERSEDED by 0.1.308: this build exposed an opt-in startup bootstrap password bridge. Production IAM correctly rejects automatic super-admin password provisioning outside explicit development deployments; use the server-side sdkwork-iam account operator delivered by 0.1.308 instead.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: forward the optional IAM bootstrap password only when explicitly configured",
+          "docs: document the one-time credential bootstrap and cleanup contract"
+        ]
+      },
+      {
+        "version": "0.1.306",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.306",
+        "summary": "Makes explicit full-database seeding tolerate packaged modules that legitimately ship no seed manifest. Modules with a seed manifest still seed fail-closed under the selected locale and profile.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(gateway): skip explicit seed only when the packaged module has no seed manifest",
+          "deploy: complete production full-module seed initialization without restart loops"
+        ]
+      },
+      {
+        "version": "0.1.305",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.305",
+        "summary": "Restores the durable late-payment disposition table to the order schema contract and repairs installations where the original table registry omitted it. The compensation worker can safely claim and reconcile late payment dispositions.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(order): restore commerce_order_late_payment to the table registry and fresh baseline",
+          "fix(order): add a forward repair migration for existing production databases",
+          "deploy: hot-upgrade the running production gateway without resetting its seeded database"
+        ]
+      },
+      {
+        "version": "0.1.304",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.304",
         "summary": "Refreshes the cloudrouter fresh-install baseline from its complete owned-table production schema, including upstream supplier and account base-URL columns required during embedded router startup.",
         "content": "PENDING-VERIFICATION",
