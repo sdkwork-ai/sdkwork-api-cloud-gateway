@@ -198,9 +198,10 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.308",
-        "summary": "Integrates the topology-neutral sdkwork-iam account operator into the server-only install bundle. Operators can register admin, operator, ops, or declaratively-added future account types and reset passwords against the deployed production IAM authority without rebuilding or redeploying the gateway.",
+        "summary": "Removes the 0.1.307 startup-password bridge that production IAM correctly rejected, and integrates the topology-neutral sdkwork-iam account operator into the server-only install bundle. Operators can register admin, operator, ops, or declaratively-added future account types and reset passwords against the deployed production IAM authority without rebuilding or redeploying the gateway.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
+          "fix(deploy): remove the forbidden production auto-bootstrap password environment path",
           "feat(iam): reusable account operator with register, reset-password, and role assignment",
           "feat(iam): data-driven account type catalog with admin, operator, and ops defaults",
           "deploy: install a loopback-only per-deployment adapter that reads the live production env"
@@ -211,7 +212,7 @@
         "channel": "BETA",
         "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.307",
-        "summary": "Adds an opt-in, empty-by-default bootstrap password bridge to the container compositions so an operator can recover the canonical IAM super-admin credential through the official startup provisioner, then create dedicated production accounts and clear the temporary secret.",
+        "summary": "SUPERSEDED by 0.1.308: this build exposed an opt-in startup bootstrap password bridge. Production IAM correctly rejects automatic super-admin password provisioning outside explicit development deployments; use the server-side sdkwork-iam account operator delivered by 0.1.308 instead.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
           "deploy: forward the optional IAM bootstrap password only when explicitly configured",
