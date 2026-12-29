@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.318",
+    "currentVersion": "0.1.319",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.318"
+      "BETA": "0.1.319"
     },
     "notes": [
       {
-        "version": "0.1.318",
+        "version": "0.1.319",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.319",
+        "summary": "Publishes the current production snapshot with the IAM role-label migration fix, deployment token bootstrap, and enforced OEM preflight.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: keep app_guest and apps_guest labels distinct for upgrade-safe role convergence",
+          "database: refresh the IAM baseline and localized seed manifest checksum",
+          "release: verify the corrected production image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.318",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.318",
         "summary": "Publishes the current production gateway snapshot with enforced OEM preflight before packaging, deployment token initialization, and refreshed IAM rate limits.",
         "content": "PENDING-VERIFICATION",
