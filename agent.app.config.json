@@ -187,16 +187,28 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.311",
+    "currentVersion": "0.1.312",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.311"
+      "BETA": "0.1.312"
     },
     "notes": [
       {
-        "version": "0.1.311",
+        "version": "0.1.312",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.312",
+        "summary": "Corrects the reusable IAM account operator to bind tenant roles with the backend contract's tenant sentinel and keeps organization membership declarations optional and overlay-driven.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "fix(iam): bind tenant roles with scopeKind=tenant and scopeId=0",
+          "fix(iam): remove environment-specific organization defaults from built-in account types"
+        ]
+      },
+      {
+        "version": "0.1.311",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.311",
         "summary": "Refreshes the bundled IAM account operator so declarative account types such as admin, operator, and ops provision their required organization membership before role assignment and login verification.",
         "content": "PENDING-VERIFICATION",
