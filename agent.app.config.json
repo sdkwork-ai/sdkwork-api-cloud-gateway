@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.312",
+    "currentVersion": "0.1.313",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.312"
+      "BETA": "0.1.313"
     },
     "notes": [
       {
-        "version": "0.1.312",
+        "version": "0.1.313",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.313",
+        "summary": "Refreshes the production gateway from the latest synchronized SDKWork workspace dependencies and applies six forward database migrations after the complete fast contract preflight.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deps: assemble the latest clean synchronization of all 114 SDKWork worktrees",
+          "database: include six forward migrations with synchronized fresh baselines",
+          "release: rebuild an immutable OEM-isolated production artifact"
+        ]
+      },
+      {
+        "version": "0.1.312",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.312",
         "summary": "Corrects the reusable IAM account operator to bind tenant roles with the backend contract's tenant sentinel and keeps organization membership declarations optional and overlay-driven.",
         "content": "PENDING-VERIFICATION",
