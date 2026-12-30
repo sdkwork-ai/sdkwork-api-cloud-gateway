@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.331",
+    "currentVersion": "0.1.332",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.331"
+      "BETA": "0.1.332"
     },
     "notes": [
       {
-        "version": "0.1.331",
+        "version": "0.1.332",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.332",
+        "summary": "Fixes release preflight to compare executable database baseline content while accepting standards-mandated folded provenance relabels, and publishes the latest synchronized production database assets without weakening DDL or migration drift checks.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "release-preflight: canonicalize folded baseline provenance comments before hashing",
+          "database gate: still reject baseline DDL edits and retroactive migration edits without a forward migration",
+          "database assets: include the latest reconciled baselines and forward migrations from all bundled modules",
+          "release: publish a new immutable production artifact after local prod-identity validation"
+        ]
+      },
+      {
+        "version": "0.1.331",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.331",
         "summary": "Reconciles baseline-plus-migrations schema drift across the bundled SDKWork modules and enforces baseline completeness in the shared database gate: IAM role localization, tenant profile columns, and session principal nullability; CloudRouter pricing/billing runtime objects and root baseline columns/indexes; account/MCP cross-module indexes; plus consolidated baselines for company, deployments, generations, log, mcp, and order.",
         "content": "PENDING-VERIFICATION",

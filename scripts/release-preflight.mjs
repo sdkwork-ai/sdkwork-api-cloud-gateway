@@ -126,6 +126,21 @@ function normalizeLf(text) {
   return text.replace(/\r\n/gu, '\n');
 }
 
+function normalizeDatabaseSnapshotSource(key, source) {
+  const normalized = normalizeLf(source);
+  if (!key.includes('/ddl/baseline/')) return normalized;
+
+  // DATABASE_FRAMEWORK_SPEC requires source-less folded baseline sections to
+  // be relabelled as legacy baseline blocks without changing their DDL or
+  // execution order. Treat both provenance comments as the same bootstrap
+  // content so the release diff still detects schema changes without failing
+  // on that standards-mandated relabel.
+  return normalized.replace(
+    /^-- (?:folded migration|baseline legacy block):.*$/gmu,
+    '-- baseline legacy block',
+  );
+}
+
 function parseArgs(argv = process.argv.slice(2)) {
   const settings = {
     allowDirty: false,
@@ -396,7 +411,7 @@ function addSqlSnapshot(snapshot, workspace, databaseRoot, sectionDir, issues) {
     if (!source.trim()) {
       issues.push(`${workspace}: empty SQL asset ${relative}`);
     }
-    snapshot.set(key, sha256Text(normalizeLf(source)));
+    snapshot.set(key, sha256Text(normalizeDatabaseSnapshotSource(key, source)));
   }
   return count;
 }
@@ -873,6 +888,7 @@ export {
   compareDatabaseSnapshots,
   loadBaselineSnapshot,
   parseArgs,
+  normalizeDatabaseSnapshotSource,
   validateDatabaseDiff,
   validateDatabaseAssets,
 };

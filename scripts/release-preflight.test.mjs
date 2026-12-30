@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   compareDatabaseSnapshots,
   loadBaselineSnapshot,
+  normalizeDatabaseSnapshotSource,
   parseArgs,
   validateDatabaseDiff,
   validateDatabaseAssets,
@@ -178,4 +179,47 @@ test('database diff allows a baseline fold only with a new forward migration', (
     removed: [],
   });
   assert.match(editedMigration.issues.join('\n'), /retroactive database migration edits/u);
+});
+
+test('database snapshot normalization accepts standards-mandated folded marker relabels', async () => {
+  assert.equal(
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      'CREATE TABLE alpha(id BIGINT);\n-- folded migration: migrations/postgres/0001_init.up.sql\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      'CREATE TABLE alpha(id BIGINT);\n-- baseline legacy block: migrations/postgres/0001_init.up.sql\n',
+    ),
+  );
+  assert.equal(
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      '-- folded migration: database/migrations/postgres/0004_download.up.sql\nCREATE TABLE alpha(id BIGINT);\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      '-- baseline legacy block: migrations/postgres/0004_download.up.sql\nCREATE TABLE alpha(id BIGINT);\n',
+    ),
+  );
+  assert.notEqual(
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      'CREATE TABLE alpha(id BIGINT);\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql',
+      'CREATE TABLE alpha(id BIGINT, name TEXT);\n',
+    ),
+  );
+  assert.notEqual(
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/migrations/postgres/0001_init.up.sql',
+      '-- folded migration: marker\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/migrations/postgres/0001_init.up.sql',
+      '-- baseline legacy block: marker\n',
+    ),
+  );
 });
