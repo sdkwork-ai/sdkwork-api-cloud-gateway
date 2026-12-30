@@ -187,16 +187,159 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.319",
+    "currentVersion": "0.1.330",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.319"
+      "BETA": "0.1.330"
     },
     "notes": [
       {
-        "version": "0.1.319",
+        "version": "0.1.330",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.330",
+        "summary": "Publishes bootstrap-safe IAM account allocation when canonical numeric ids are already owned by production users.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: preserve existing users when canonical bootstrap ids are occupied",
+          "iam: bind publisher and operational accounts to their actual persisted ids",
+          "release: verify the immutable image locally before restoring production"
+        ]
+      },
+      {
+        "version": "0.1.329",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.329",
+        "summary": "Publishes conflict-safe company alias and relation seeds so production bootstrap preserves existing rows across every unique key.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: use generic conflict skipping for alias and relation seed rows",
+          "database: protect populated production data from secondary unique-key collisions",
+          "release: verify the immutable image locally and against the remote production database"
+        ]
+      },
+      {
+        "version": "0.1.328",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.328",
+        "summary": "Passes the selected OEM domain into the Knowledgebase RPC sidecar so production Drive seeding can complete before the gateway starts.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: forward SDKWORK_OEM_DOMAIN to the Knowledgebase RPC sidecar",
+          "knowledgebase: let production Drive schema and OEM seed bootstrap complete",
+          "release: verify the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.327",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.327",
+        "summary": "Routes generated IAM bootstrap credential logs to the writable runtime log volume so the production container can finish startup.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: set SDKWORK_IAM_LOG_DIR under the writable /var/log/sdkwork/api-gateway volume",
+          "container: preserve read-only application assets while keeping restricted bootstrap credentials writable",
+          "release: validate the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.326",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.326",
+        "summary": "Publishes transactional IAM permission materialization before tenant role grants so production role expansion respects the permission foreign key.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: upsert permission groups and live catalog permissions before role grants",
+          "database: keep permission materialization and authorization grants in one transaction",
+          "release: validate the immutable image locally against sdkwork_ai_prod before rollout"
+        ]
+      },
+      {
+        "version": "0.1.325",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.325",
+        "summary": "Publishes conflict-safe settings bootstrap seeding so populated production databases can replay defaults without primary-key failures.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "settings: make system-setting bootstrap defaults safe for existing rows and nullable scope values",
+          "database: preserve applied history and keep seed replay idempotent under production constraints",
+          "release: verify the immutable image locally against the production database before rollout"
+        ]
+      },
+      {
+        "version": "0.1.324",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.324",
+        "summary": "Publishes deterministic primary-key conflict handling for company relation seeds so populated production databases can restart without duplicate-key failures.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: make controller, subsidiary, and CN holding relation seeds replay-safe by id",
+          "database: preserve all previously applied IAM and company seed history",
+          "release: verify the final immutable image locally before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.323",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.323",
+        "summary": "Publishes idempotent company alias seed convergence after the 0.1.322 IAM catalog reconciliation so existing production profiles can restart and seed safely.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "company: update deterministic alias rows by primary key on seed replays",
+          "database: preserve already-published IAM migrations and apply the separate 0088 forward fix",
+          "release: verify the rebuilt immutable image locally against the production database"
+        ]
+      },
+      {
+        "version": "0.1.322",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.322",
+        "summary": "Publishes the final forward-only IAM moderator-label reconciliation and synchronized baseline on top of the 0.1.321 production snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: apply the separate 0088 forward migration for the organization moderator label",
+          "database: fold 0087 and 0088 into the authoritative baseline in migration order",
+          "release: verify the final immutable production image locally before rollout"
+        ]
+      },
+      {
+        "version": "0.1.321",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.321",
+        "summary": "Publishes the fully reconciled IAM localized role catalog with upgrade-safe migration and seed convergence on top of 0.1.320.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: reconcile localized organization and operations moderator role names",
+          "seeds: advance the zh-CN catalog locale set and checksum deterministically",
+          "release: verify the final immutable production image against sdkwork_ai_prod"
+        ]
+      },
+      {
+        "version": "0.1.320",
+        "channel": "BETA",
+        "current": false,
+        "title": "sdkwork-api-cloud-gateway-v0.1.320",
+        "summary": "Publishes the upgrade-safe IAM role catalog with distinct app guest and organization moderator labels on top of the 0.1.319 production snapshot.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: disambiguate organization moderator naming against existing ops roles",
+          "database: keep migration and localized seed constraints conflict-free on initialized prod data",
+          "release: verify the corrected immutable image locally before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.319",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.319",
         "summary": "Publishes the current production snapshot with the IAM role-label migration fix, deployment token bootstrap, and enforced OEM preflight.",
         "content": "PENDING-VERIFICATION",

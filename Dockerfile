@@ -145,6 +145,9 @@ ENV SDKWORK_API_CLOUD_GATEWAY_RUNTIME_TARGET=container
 # are installed at the install root; the gateway resolves the component
 # contract and IAM tenant provisioning through it (application root ".").
 ENV SDKWORK_APP_ROOT=${INSTALL_ROOT}
+# Generated IAM bootstrap credentials must live under the writable log volume,
+# not the read-only application asset root inherited as the service HOME.
+ENV SDKWORK_IAM_LOG_DIR=/var/log/sdkwork/api-gateway/iam
 # Local filesystem drive export root for the in-process memory grounding
 # (sdkwork-memory-drive): the gateway-data volume keeps the content-addressed
 # object store alongside the rest of the gateway's writable state.
