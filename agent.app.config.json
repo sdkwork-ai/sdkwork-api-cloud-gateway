@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.330",
+    "currentVersion": "0.1.331",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.330"
+      "BETA": "0.1.331"
     },
     "notes": [
       {
-        "version": "0.1.330",
+        "version": "0.1.331",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.331",
+        "summary": "Fixes organization creation after IAM role localization moved to iam_role_translation, so POST /backend/v3/api/iam/organizations no longer fails on the retired iam_role label columns.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: clone organization standard role labels from iam_role_translation instead of retired iam_role columns",
+          "iam: keep organization role initialization on the current localized catalog schema",
+          "release: verify organization creation against the production database before deployment"
+        ]
+      },
+      {
+        "version": "0.1.330",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.330",
         "summary": "Publishes bootstrap-safe IAM account allocation when canonical numeric ids are already owned by production users.",
         "content": "PENDING-VERIFICATION",
