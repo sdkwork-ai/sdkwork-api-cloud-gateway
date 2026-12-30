@@ -198,13 +198,13 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.331",
-        "summary": "Fixes IAM organization creation, tenant profile retrieval, and CloudRouter pricing runtime objects against the production schema: organization roles clone translations from iam_role_translation, iam_tenant restores its profile columns, and pricing/billing baseline installs reconcile missing functions, triggers, views, and resource-key indexes.",
+        "summary": "Reconciles baseline-plus-migrations schema drift across the bundled SDKWork modules: IAM organization role localization and tenant profile columns, CloudRouter pricing/billing runtime objects and root baseline columns/indexes, plus consolidated baselines for company, deployments, generations, log, mcp, and order.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
-          "iam: clone organization standard role labels from iam_role_translation instead of retired iam_role columns",
-          "iam: restore iam_tenant profile columns skipped by baseline coverage and fold the forward migration into the baseline",
-          "cloudrouter: reconcile pricing and billing runtime functions, triggers, views, and indexes in forward migrations and generated baselines",
-          "release: verify organization creation, tenant retrieval, and official pricing reads against the production database before deployment"
+          "iam: clone organization standard role labels from iam_role_translation and restore iam_tenant profile columns",
+          "cloudrouter: reconcile pricing/billing runtime objects and root baseline columns/indexes",
+          "workspace: reconcile company, deployments, generations, log, mcp, and order baselines with forward migration coverage",
+          "release: verify baseline fresh install and production rollback validation across bundled modules before deployment"
         ]
       },
       {
