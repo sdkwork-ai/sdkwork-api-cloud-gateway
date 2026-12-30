@@ -152,12 +152,24 @@
 
 - `sdkwork-account`: `cargo test -p sdkwork-account-repository-sqlx --lib billing_projection --no-fail-fast`
   — `1 passed; 0 failed`（账本历史投影列顺序/类型转换回归）。
-- `sdkwork-cloudrouter`: 有序路由/归因/席位积分相关单测与 edge auth-token 路由回归（见下）。
+- `sdkwork-cloudrouter` 定向单测（最新代码树）：
+  - `--lib openai_auth_token` — `20 passed; 0 failed`（含组织登录固定租户池、
+    不回落组织自有分组、header/用户规则不能选组织分组、无租户池 fail-closed）。
+  - `--lib account_group_routing` — `10 passed; 0 failed`。
+  - `--lib team_service_credit` — `27 passed; 0 failed`。
+  - `--lib billing_subject_resolver` — `4 passed; 0 failed`。
+  - `--lib upstream_account_group_selection` — `15 passed; 0 failed`。
+- `sdkwork-cloudrouter` 全量 lib 回归：`1158 passed; 1 failed`；唯一失败为
+  `infrastructure::sql::model_catalog_import::tests::decision_models_use_only_native_endpoints_with_the_declared_protocol`
+  （`src/infrastructure/sql/model_catalog_import.rs:4473`，本次未改动该文件，
+  与本次路由/计费改动无关，属既有失败）。
 - 规范检查（网关仓库）：`check-api-operation-patterns.mjs` 通过、
   `check-api-response-envelope.mjs` 通过。
 - `sdkwork-cloudrouter` SQL 租户隔离检查：`check-tenant-isolation-sql.mjs --root .` 通过。
 - Rust 命名/清单检查：`check-rust-crate-naming-standard.mjs --root .` 0 error、
   `check-rust-manifest-standard.mjs --root .` 0 error。
+- 未执行：cloudrouter edge-runtime 集成测试二进制编译（Windows 侧 AWS-LC/链接环境受限，
+  见既有报告），以及真实生产部署后的端到端验证（待发布后核对）。
 
 ## 6. 发布与运维核对
 
