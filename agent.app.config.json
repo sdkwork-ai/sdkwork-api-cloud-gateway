@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.332",
+    "currentVersion": "0.1.333",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.332"
+      "BETA": "0.1.333"
     },
     "notes": [
       {
-        "version": "0.1.332",
+        "version": "0.1.333",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.333",
+        "summary": "Publishes the reconciled workspace database baselines, release-preflight provenance fixes, and final release audit record under a fresh immutable source identity.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "database: include the latest reconciled baselines and forward migrations across bundled modules",
+          "release-preflight: accept standards-mandated folded baseline provenance relabels while retaining DDL and migration drift gates",
+          "release: build a fresh immutable source identity from the current verified workspace heads",
+          "release: verify locally against sdkwork_ai_prod before production deployment"
+        ]
+      },
+      {
+        "version": "0.1.332",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.332",
         "summary": "Fixes release preflight to compare executable database baseline content while accepting standards-mandated folded provenance relabels, and publishes the latest synchronized production database assets without weakening DDL or migration drift checks.",
         "content": "PENDING-VERIFICATION",
