@@ -198,11 +198,13 @@
         "channel": "BETA",
         "current": true,
         "title": "sdkwork-api-cloud-gateway-v0.1.331",
-        "summary": "Reconciles baseline-plus-migrations schema drift across the bundled SDKWork modules: IAM organization role localization and tenant profile columns, CloudRouter pricing/billing runtime objects and root baseline columns/indexes, plus consolidated baselines for company, deployments, generations, log, mcp, and order.",
+        "summary": "Reconciles baseline-plus-migrations schema drift across the bundled SDKWork modules and enforces baseline completeness in the shared database gate: IAM role localization, tenant profile columns, and session principal nullability; CloudRouter pricing/billing runtime objects and root baseline columns/indexes; account/MCP cross-module indexes; plus consolidated baselines for company, deployments, generations, log, mcp, and order.",
         "content": "PENDING-VERIFICATION",
         "highlights": [
-          "iam: clone organization standard role labels from iam_role_translation and restore iam_tenant profile columns",
-          "cloudrouter: reconcile pricing/billing runtime objects and root baseline columns/indexes",
+          "iam: clone organization standard role labels from iam_role_translation, restore iam_tenant profile columns, clear folded-block ledger debt, and reconcile iam_session.principal_id nullability",
+          "cloudrouter: reconcile pricing/billing runtime objects, root baseline columns/indexes, and cross-module baseline ownership exceptions",
+          "account/mcp: reconcile finance ledger and MCP server/tool scope indexes into their owning module baselines",
+          "database gate: enforce static baseline completeness and dangling-marker checks through db:validate",
           "workspace: reconcile company, deployments, generations, log, mcp, and order baselines with forward migration coverage",
           "release: verify baseline fresh install and production rollback validation across bundled modules before deployment"
         ]
