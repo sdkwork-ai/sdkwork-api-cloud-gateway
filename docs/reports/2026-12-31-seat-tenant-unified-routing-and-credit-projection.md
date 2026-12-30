@@ -148,18 +148,58 @@
 - `sdkwork-cloudrouter/specs/enterprise-subscription-invocation.md`、ADR
   `ADR-20261130-usage-seat-attribution.md` 2026-12-31 addendum、router-service README 同步。
 
+## 4.4 补充回归：BirdCoder auth token 与 `ok-` 外部账号两条调用链路
+
+### 凭据与路由边界
+
+| 调用来源 | 凭据 | 路由池 | 上游账号计费标记 | Token Bank / 客户扣费 |
+| --- | --- | --- | --- | --- |
+| BirdCoder model provider（组织成员登录后调用模型） | 当前登录 `auth_token`（`api_key_id=0`，`loginScope=ORGANIZATION`，`api-key-or-dual-token`） | 仅验证租户统一池 `organization_id=0`（含平台全局租户维度） | 租户全局账号 `organization_id=0` 且 `billing_enabled=true` | 扣公司组织 Token Bank 钱包及坐席积分 lot |
+| 组织自身配置的提供商账号 | `ok-<supplier_id>-...` 或 `ok-0-...` API key（`api_key_id>0`，组织成员 key） | 组织自有分组（正 `organization_id`）；`upstream_id>0` 限制供应商，`ok-0-` 用组织默认分组 | 组织外部账号 `organization_id>0`，有效 `billing_enabled=false` | 不扣：不预扣/不 hold、不扣 Token Bank、客户费用 0、无 charge line（`account_billing_disabled` waiver，usage `debit_points=0`） |
+| 个人 `sk-`/`sp-` key | 租户级 API key（`organization_id=0`） | 仅 `organization_id=0` 租户池 | 租户账号自身计费标记 | 个人钱包规则；不得使用组织自有账号 |
+
+- `validate_api_key_context_scope` 现在拒绝非 `ok-` 前缀但声明正组织作用域的 key：
+  `organization-scoped account groups are reserved for ok- API keys; non-ok keys must use tenant-level routing`。
+- `ok-` 外部账号仍要求有效商业团队坐席（`403 team_seat_required`），但跳过可用 Credits
+  校验（因为无可扣 Token Bank 余额）；调用数据仍必须完整记录。
+- 测试夹具中组织作用域的 pseudo-`sk-` key 已统一改为 `ok-0-` 以匹配标准职责边界。
+
+### usage / request log 完整记录
+
+- 修复组织登录 auth-token 会话（production `/anthropic/v1/messages` invocation 管线）：
+  `InvocationSubject::apply_billing_resolution` 为已有 session attribution 补齐
+  `billing_organization_name_snapshot` / `authorization_organization_name_snapshot`，
+  invocation 管线 trace 与 settlement usage 命令从 attribution 带上
+  `billing_owner_name`（`owner_name_snapshot` 不再为空）。
+- 异步 usage 持久化上下文增加可选 `billingOrganizationNameSnapshot`，完成结算时还原到
+  usage attribution 与命令 `billing_owner_name`；旧任务缺失该字段仍可兼容解析。
+- 两条组织链路均记录：验证组织 id 与名称快照、`authorization/billing_organization_id`、
+  商业订阅/席位 id/席位号/状态（`membership_subscription_id`、`membership_seat_assignment_id`、
+  `membership_seat_no`、`membership_subscription_status`）、`organization_member_id`、
+  路由到的账号分组/上游账号/供应商快照；`ok-` 链路额外记录 `api_key_id`/API key 快照，
+  BirdCoder auth-token 链路记录 `api_key_id=0` 与 `auth-token-session`。
+- `ok-` 外部账号/BYOK 的零费用 usage 仍写入完整 usage fact 与 request trace（
+  `debit_points=0`、`customer_charge_amount=0`），不会因不扣 Token Bank 而丢失调用统计。
+- `openai_usage::usage_billing_waived` 明确统一判断两条零费用来源：显式 BYOK 策略
+  (`byok_exempt`) 或路由账号 `billing_enabled=false`（组织外部账号）。
+
 ## 5. 验证
 
 - `sdkwork-account`: `cargo test -p sdkwork-account-repository-sqlx --lib billing_projection --no-fail-fast`
   — `1 passed; 0 failed`（账本历史投影列顺序/类型转换回归）。
 - `sdkwork-cloudrouter` 定向单测（最新代码树）：
-  - `--lib openai_auth_token` — `20 passed; 0 failed`（含组织登录固定租户池、
-    不回落组织自有分组、header/用户规则不能选组织分组、无租户池 fail-closed）。
+  - `--lib openai_auth_token` — `21 passed; 0 failed`（组织登录固定租户池、
+    不回落组织自有分组、header/用户规则不能选组织分组、无租户池 fail-closed、
+    非 `ok-` 组织作用域 key 拒绝）。
+  - `--lib openai_usage` — `18 passed; 0 failed`（含 auth-token 组织登录与 `ok-`
+    外部账号的 usage/request trace 归因、席位成员字段、零费用 waiver 区分）。
+  - `--lib invocation::subject` — `4 passed; 0 failed`（auth-token session 继承组织名称
+    与席位证据）。
   - `--lib account_group_routing` — `10 passed; 0 failed`。
   - `--lib team_service_credit` — `27 passed; 0 failed`。
   - `--lib billing_subject_resolver` — `4 passed; 0 failed`。
   - `--lib upstream_account_group_selection` — `15 passed; 0 failed`。
-- `sdkwork-cloudrouter` 全量 lib 回归：`1158 passed; 1 failed`；唯一失败为
+- `sdkwork-cloudrouter` 全量 lib 回归：`1161 passed; 1 failed`；唯一失败为
   `infrastructure::sql::model_catalog_import::tests::decision_models_use_only_native_endpoints_with_the_declared_protocol`
   （`src/infrastructure/sql/model_catalog_import.rs:4473`，本次未改动该文件，
   与本次路由/计费改动无关，属既有失败）。
