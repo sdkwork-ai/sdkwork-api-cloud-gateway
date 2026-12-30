@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.329",
+    "currentVersion": "0.1.330",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.329"
+      "BETA": "0.1.330"
     },
     "notes": [
       {
-        "version": "0.1.329",
+        "version": "0.1.330",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.330",
+        "summary": "Publishes bootstrap-safe IAM account allocation when canonical numeric ids are already owned by production users.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: preserve existing users when canonical bootstrap ids are occupied",
+          "iam: bind publisher and operational accounts to their actual persisted ids",
+          "release: verify the immutable image locally before restoring production"
+        ]
+      },
+      {
+        "version": "0.1.329",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.329",
         "summary": "Publishes conflict-safe company alias and relation seeds so production bootstrap preserves existing rows across every unique key.",
         "content": "PENDING-VERIFICATION",
