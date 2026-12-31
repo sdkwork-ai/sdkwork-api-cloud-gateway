@@ -460,7 +460,7 @@ fn is_anonymous_auth_route(path: &str) -> bool {
         "/app/v3/api/oauth/device_authorizations",
         "/oauth/device_authorizations",
     ];
-    const ANONYMOUS_DEVICE_EXCHANGE_PREFIXES: &[&str] = &[
+    const ANONYMOUS_DEVICE_PREFIXES: &[&str] = &[
         "/app/v3/api/oauth/device_authorizations/",
         "/oauth/device_authorizations/",
     ];
@@ -470,10 +470,19 @@ fn is_anonymous_auth_route(path: &str) -> bool {
     {
         return true;
     }
-    ANONYMOUS_DEVICE_EXCHANGE_PREFIXES
-        .iter()
-        .any(|prefix| path.starts_with(prefix))
-        && (path.contains("/session_exchanges") || path.ends_with("/token"))
+    ANONYMOUS_DEVICE_PREFIXES.iter().any(|prefix| {
+        let Some(rest) = path.strip_prefix(prefix) else {
+            return false;
+        };
+        if rest.is_empty() {
+            return true;
+        }
+        // Retrieval (`/{deviceAuthorizationId}`) is pure anonymous polling.
+        if !rest.contains('/') {
+            return true;
+        }
+        rest.ends_with("/session_exchanges") || rest.ends_with("/token")
+    })
 }
 
 fn inspect_waf(
@@ -748,6 +757,8 @@ mod tests {
         for path in [
             "/app/v3/api/oauth/device_authorizations",
             "/oauth/device_authorizations",
+            "/app/v3/api/oauth/device_authorizations/abc",
+            "/oauth/device_authorizations/abc",
             "/app/v3/api/oauth/device_authorizations/abc/session_exchanges",
             "/oauth/device_authorizations/abc/session_exchanges",
             "/app/v3/api/oauth/device_authorizations/abc/token",
