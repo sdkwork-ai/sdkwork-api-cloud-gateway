@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.334",
+    "currentVersion": "0.1.335",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.334"
+      "BETA": "0.1.335"
     },
     "notes": [
       {
-        "version": "0.1.334",
+        "version": "0.1.335",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.335",
+        "summary": "Publishes the latest synchronized IAM, CloudRouter, RTC, and aidaxuesheng desktop dependencies with fast preflight green and no database migration drift.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: enforce active organization membership for organization-scoped sessions and keep deployed-schema status lookup compatible",
+          "cloudrouter: stabilize session permission scope sync, register the IAM module, and refine admin menu access",
+          "rtc: pin the injected admin services instance to stop request loops",
+          "birdcoder2: add aidaxuesheng brand, development-port isolation, and IAM browser login support",
+          "release: verify the exact immutable artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.334",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.334",
         "summary": "Publishes the latest synchronized SDKWork dependencies with a minimal Cargo.lock update, preserves applied database migration checksums, and relies on forward migrations for retired CloudRouter tables, MCP table-prefix alignment, and order baseline qualifier normalization.",
         "content": "PENDING-VERIFICATION",
