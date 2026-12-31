@@ -322,10 +322,14 @@ fn validate_csrf(
     Ok(())
 }
 
-/// Reject caller-attached credential headers on anonymous auth entry points
-/// when `rejectCredentialHeadersOnAnonymousAuthRoutes` is enabled. Anonymous
-/// routes cannot act on a credential, so forwarding one risks credential
-/// leakage to downstream services and silent auth confusion.
+/// Reject caller-attached session credentials on anonymous auth entry points
+/// when `rejectCredentialHeadersOnAnonymousAuthRoutes` is enabled.
+///
+/// `Access-Token` is intentionally NOT in this set. Anonymous auth entry points
+/// (for example per-application QR device authorization) still carry the
+/// `Access-Token` header so the downstream IAM surface can resolve the
+/// application/tenant context; rejecting it breaks multi-tenant login. The
+/// header must be forwarded unchanged and parsed by the owning service.
 ///
 /// `Cookie` is intentionally NOT in this set. A same-origin browser `fetch`
 /// always carries every cookie stored for the origin, and the generated SDKs
@@ -347,7 +351,6 @@ fn validate_credential_headers_on_anonymous_routes(
     }
     let credential_headers = [
         header::AUTHORIZATION,
-        HeaderName::from_static("access-token"),
         HeaderName::from_static("x-api-key"),
     ];
     if let Some(name) = credential_headers
@@ -786,20 +789,6 @@ mod tests {
             reject_credential_headers_on_anonymous_auth_routes: true,
             ..GatewaySecurityConfig::default()
         };
-        let create_request = Request::builder()
-            .method(Method::POST)
-            .uri("/app/v3/api/oauth/device_authorizations")
-            .header(HeaderName::from_static("access-token"), "bootstrap-token")
-            .body(Body::empty())
-            .expect("device authorization create request");
-        let create_rejection =
-            validate_credential_headers_on_anonymous_routes(&config, &create_request)
-                .expect_err("anonymous QR creation must reject caller-attached credentials");
-        assert_eq!(
-            create_rejection.title,
-            "credential_headers_not_allowed_on_anonymous_route"
-        );
-
         let scan_request = Request::builder()
             .method(Method::POST)
             .uri("/app/v3/api/oauth/device_authorizations/abc/scans")
@@ -808,6 +797,36 @@ mod tests {
             .expect("device authorization scan request");
         validate_credential_headers_on_anonymous_routes(&config, &scan_request)
             .expect("bootstrap access-token must pass through to credential-entry routes");
+    }
+
+    #[test]
+    fn anonymous_device_flow_routes_allow_access_token_for_tenant_resolution() {
+        let config = GatewaySecurityConfig {
+            reject_credential_headers_on_anonymous_auth_routes: true,
+            ..GatewaySecurityConfig::default()
+        };
+        for (method, path) in [
+            (Method::POST, "/app/v3/api/oauth/device_authorizations"),
+            (Method::GET, "/app/v3/api/oauth/device_authorizations/abc"),
+            (
+                Method::POST,
+                "/app/v3/api/oauth/device_authorizations/abc/session_exchanges",
+            ),
+        ] {
+            assert!(
+                is_anonymous_auth_route(path),
+                "expected `{path}` to stay classified as anonymous"
+            );
+            let request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header(HeaderName::from_static("access-token"), "tenant-access-token")
+                .body(Body::empty())
+                .expect("anonymous device authorization request");
+            validate_credential_headers_on_anonymous_routes(&config, &request).expect(
+                "access-token on an anonymous route must pass through for tenant resolution",
+            );
+        }
     }
 
     fn anonymous_route_request(
@@ -831,10 +850,6 @@ mod tests {
 
         for (name, value) in [
             (header::AUTHORIZATION, "Bearer stale-session-token"),
-            (
-                HeaderName::from_static("access-token"),
-                "stale-access-token",
-            ),
             (HeaderName::from_static("x-api-key"), "stale-api-key"),
         ] {
             let request = anonymous_route_request(name.clone(), value);
@@ -867,15 +882,12 @@ mod tests {
         validate_credential_headers_on_anonymous_routes(&config, &request)
             .expect("browser-attached cookie must not block an anonymous device route");
 
-        // Tolerating the ambient cookie never masks an explicit credential.
+        // Tolerating the ambient cookie never masks an explicit rejected credential.
         let mixed = Request::builder()
             .method(Method::POST)
             .uri("/app/v3/api/oauth/device_authorizations/abc/session_exchanges")
             .header(header::COOKIE, "sdkwork_session=unrelated")
-            .header(
-                HeaderName::from_static("access-token"),
-                "stale-access-token",
-            )
+            .header(header::AUTHORIZATION, "Bearer stale-session-token")
             .body(Body::empty())
             .expect("mixed anonymous device authorization request");
         let mixed_rejection = validate_credential_headers_on_anonymous_routes(&config, &mixed)
@@ -884,6 +896,17 @@ mod tests {
             mixed_rejection.title,
             "credential_headers_not_allowed_on_anonymous_route"
         );
+
+        // The tenant-resolving access-token stays allowed alongside the ambient cookie.
+        let tenant_mixed = Request::builder()
+            .method(Method::POST)
+            .uri("/app/v3/api/oauth/device_authorizations/abc/session_exchanges")
+            .header(header::COOKIE, "sdkwork_session=unrelated")
+            .header(HeaderName::from_static("access-token"), "tenant-access-token")
+            .body(Body::empty())
+            .expect("mixed anonymous device authorization request with access-token");
+        validate_credential_headers_on_anonymous_routes(&config, &tenant_mixed)
+            .expect("access-token must pass through alongside an ambient cookie");
     }
 
     #[test]
