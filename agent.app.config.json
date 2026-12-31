@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.338",
+    "currentVersion": "0.1.339",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.338"
+      "BETA": "0.1.339"
     },
     "notes": [
       {
-        "version": "0.1.338",
+        "version": "0.1.339",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.339",
+        "summary": "Publishes the latest synchronized workspace dependencies and gateway documentation under a fresh immutable source identity, with no new database schema delta relative to production 0.1.338.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "dependencies: refresh Gateway, Specs, IAM, IM, BirdCoder, ModelKit, Appbase, Audio, Knowledgebase, and workspace repositories",
+          "database: retain the verified 1183-migration 0.1.338 schema baseline with zero additional delta",
+          "gateway: include the latest SDK integration and open-source baseline documentation",
+          "release: verify locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.338",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.338",
         "summary": "Publishes the latest synchronized specs, IAM, BirdCoder, IM, Missory, ModelKit, and workspace dependencies with 26 forward migrations relative to production 0.1.333.",
         "content": "PENDING-VERIFICATION",
