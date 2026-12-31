@@ -187,16 +187,32 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.335",
+    "currentVersion": "0.1.336",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.335"
+      "BETA": "0.1.336"
     },
     "notes": [
       {
-        "version": "0.1.335",
+        "version": "0.1.336",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.336",
+        "summary": "Publishes the latest synchronized gateway security hardening, IAM credential-entry and typed-contract fixes, CloudRouter client alignment, and IM/spec dependency updates.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "gateway: harden security middleware and checks",
+          "iam: tighten credential-entry and HTTP route handling and regenerate typed app/backend SDK contracts",
+          "cloudrouter: align the PC SDK client with typed OAuth and IAM service contracts",
+          "birdcoder2: harden about, deploy, and message-center client surfaces",
+          "specs/im: update consumer package references and multi-tenant scale notes",
+          "release: verify locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.335",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.335",
         "summary": "Publishes the latest synchronized IAM, CloudRouter, RTC, and aidaxuesheng desktop dependencies with fast preflight green and no database migration drift.",
         "content": "PENDING-VERIFICATION",
