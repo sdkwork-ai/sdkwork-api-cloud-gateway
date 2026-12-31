@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.336",
+    "currentVersion": "0.1.337",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.336"
+      "BETA": "0.1.337"
     },
     "notes": [
       {
-        "version": "0.1.336",
+        "version": "0.1.337",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.337",
+        "summary": "Publishes the latest synchronized gateway security-validation fixes, formatting correction, and updated IAM, CloudRouter, audio, collections, core, IM, MCP, web, and workspace dependencies.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "gateway: refine anonymous-route credential validation and add security regression coverage",
+          "gateway: format the security validation module so the clean source preflight passes",
+          "iam/im: include the latest typed contract, credential, messaging, and scale updates",
+          "cloudrouter/audio/collections/core/web: publish the latest synchronized runtime dependencies",
+          "release: verify the exact immutable artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.336",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.336",
         "summary": "Publishes the latest synchronized gateway security hardening, IAM credential-entry and typed-contract fixes, CloudRouter client alignment, and IM/spec dependency updates.",
         "content": "PENDING-VERIFICATION",
