@@ -450,15 +450,26 @@ fn normalize_authority(value: &str) -> String {
 /// Anonymous auth entry points where credential headers are rejected.
 /// Keep this list intentionally narrow: many `/app/v3/api/auth/*` and
 /// `/app/v3/api/oauth/*` routes use the IAM app-api credential bootstrap
-/// flow and legitimately carry `access-token`. Device authorization creation
-/// (`POST /app/v3/api/oauth/device_authorizations`), scans, and completions are
-/// credential-entry-bootstrap routes and MUST keep their bootstrap
-/// `access-token`; only the credentialless session exchange is anonymous.
+/// flow and legitimately carry `access-token`. Browser QR device
+/// authorization creation, polling, and the session exchange are pure
+/// anonymous (`IAM_LOGIN_INTEGRATION_SPEC.md`, `IAM_CREDENTIAL_ENTRY_SPEC.md`)
+/// and must not receive caller-attached credential headers; scans and
+/// password/session completions remain credential-entry-bootstrap.
 fn is_anonymous_auth_route(path: &str) -> bool {
+    const ANONYMOUS_EXACT_PATHS: &[&str] = &[
+        "/app/v3/api/oauth/device_authorizations",
+        "/oauth/device_authorizations",
+    ];
     const ANONYMOUS_DEVICE_EXCHANGE_PREFIXES: &[&str] = &[
         "/app/v3/api/oauth/device_authorizations/",
         "/oauth/device_authorizations/",
     ];
+    if ANONYMOUS_EXACT_PATHS
+        .iter()
+        .any(|candidate| path.eq_ignore_ascii_case(candidate))
+    {
+        return true;
+    }
     ANONYMOUS_DEVICE_EXCHANGE_PREFIXES
         .iter()
         .any(|prefix| path.starts_with(prefix))
@@ -735,6 +746,8 @@ mod tests {
     #[test]
     fn anonymous_device_flow_routes_still_reject_credential_headers() {
         for path in [
+            "/app/v3/api/oauth/device_authorizations",
+            "/oauth/device_authorizations",
             "/app/v3/api/oauth/device_authorizations/abc/session_exchanges",
             "/oauth/device_authorizations/abc/session_exchanges",
             "/app/v3/api/oauth/device_authorizations/abc/token",
@@ -749,7 +762,6 @@ mod tests {
     #[test]
     fn credential_entry_bootstrap_device_routes_allow_bootstrap_access_token() {
         for path in [
-            "/app/v3/api/oauth/device_authorizations",
             "/app/v3/api/oauth/device_authorizations/abc/scans",
             "/app/v3/api/oauth/device_authorizations/abc/password_completions",
             "/app/v3/api/oauth/device_authorizations/abc/session_completions",
@@ -763,13 +775,27 @@ mod tests {
             reject_credential_headers_on_anonymous_auth_routes: true,
             ..GatewaySecurityConfig::default()
         };
-        let request = Request::builder()
+        let create_request = Request::builder()
             .method(Method::POST)
             .uri("/app/v3/api/oauth/device_authorizations")
             .header(HeaderName::from_static("access-token"), "bootstrap-token")
             .body(Body::empty())
             .expect("device authorization create request");
-        validate_credential_headers_on_anonymous_routes(&config, &request)
+        let create_rejection =
+            validate_credential_headers_on_anonymous_routes(&config, &create_request)
+                .expect_err("anonymous QR creation must reject caller-attached credentials");
+        assert_eq!(
+            create_rejection.title,
+            "credential_headers_not_allowed_on_anonymous_route"
+        );
+
+        let scan_request = Request::builder()
+            .method(Method::POST)
+            .uri("/app/v3/api/oauth/device_authorizations/abc/scans")
+            .header(HeaderName::from_static("access-token"), "bootstrap-token")
+            .body(Body::empty())
+            .expect("device authorization scan request");
+        validate_credential_headers_on_anonymous_routes(&config, &scan_request)
             .expect("bootstrap access-token must pass through to credential-entry routes");
     }
 
