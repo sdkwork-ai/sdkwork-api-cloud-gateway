@@ -187,16 +187,31 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.333",
+    "currentVersion": "0.1.334",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.333"
+      "BETA": "0.1.334"
     },
     "notes": [
       {
-        "version": "0.1.333",
+        "version": "0.1.334",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.334",
+        "summary": "Publishes the latest synchronized SDKWork dependencies with a minimal Cargo.lock update, preserves applied database migration checksums, and relies on forward migrations for retired CloudRouter tables, MCP table-prefix alignment, and order baseline qualifier normalization.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "dependencies: fast-forward all workspace submodules and align nested SDKWork application and plugin pins",
+          "cloudrouter: restore the applied 0085 migration checksum and use 0089 for retired legacy tables",
+          "mcp: restore applied migration checksums and use 0018 to rename existing tables to ai_mcp_",
+          "order: pair baseline schema-qualifier normalization with forward contract migration 0054",
+          "release: preflight, build, locally verify against sdkwork_ai_prod, then publish 0.1.334"
+        ]
+      },
+      {
+        "version": "0.1.333",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.333",
         "summary": "Publishes the reconciled workspace database baselines, release-preflight provenance fixes, and final release audit record under a fresh immutable source identity.",
         "content": "PENDING-VERIFICATION",

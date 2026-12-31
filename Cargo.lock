@@ -15042,6 +15042,7 @@ dependencies = [
 name = "sdkwork-routes-collections-app-api"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum 0.8.9",
  "sdkwork-collections-items-service",
  "sdkwork-iam-web-adapter",
