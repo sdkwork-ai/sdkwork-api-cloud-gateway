@@ -349,10 +349,7 @@ fn validate_credential_headers_on_anonymous_routes(
     if !is_anonymous_auth_route(request.uri().path()) {
         return Ok(());
     }
-    let credential_headers = [
-        header::AUTHORIZATION,
-        HeaderName::from_static("x-api-key"),
-    ];
+    let credential_headers = [header::AUTHORIZATION, HeaderName::from_static("x-api-key")];
     if let Some(name) = credential_headers
         .iter()
         .find(|name| request.headers().contains_key(*name))
@@ -820,7 +817,10 @@ mod tests {
             let request = Request::builder()
                 .method(method)
                 .uri(path)
-                .header(HeaderName::from_static("access-token"), "tenant-access-token")
+                .header(
+                    HeaderName::from_static("access-token"),
+                    "tenant-access-token",
+                )
                 .body(Body::empty())
                 .expect("anonymous device authorization request");
             validate_credential_headers_on_anonymous_routes(&config, &request).expect(
@@ -902,7 +902,10 @@ mod tests {
             .method(Method::POST)
             .uri("/app/v3/api/oauth/device_authorizations/abc/session_exchanges")
             .header(header::COOKIE, "sdkwork_session=unrelated")
-            .header(HeaderName::from_static("access-token"), "tenant-access-token")
+            .header(
+                HeaderName::from_static("access-token"),
+                "tenant-access-token",
+            )
             .body(Body::empty())
             .expect("mixed anonymous device authorization request with access-token");
         validate_credential_headers_on_anonymous_routes(&config, &tenant_mixed)
