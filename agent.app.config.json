@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.339",
+    "currentVersion": "0.1.340",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.339"
+      "BETA": "0.1.340"
     },
     "notes": [
       {
-        "version": "0.1.339",
+        "version": "0.1.340",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.340",
+        "summary": "Publishes the latest synchronized workspace dependencies, including the concurrent CloudRouter webserver HTTP-to-HTTPS HSTS redirect update, under a fresh immutable source identity.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "cloudrouter: redirect aidaxuesheng HTTP traffic to HTTPS with HSTS",
+          "dependencies: retain the latest synchronized Gateway, Specs, IAM, IM, BirdCoder, ModelKit, Appbase, and workspace repositories",
+          "database: keep the verified production baseline with zero additional schema delta",
+          "release: verify locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.339",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.339",
         "summary": "Publishes the latest synchronized workspace dependencies and gateway documentation under a fresh immutable source identity, with no new database schema delta relative to production 0.1.338.",
         "content": "PENDING-VERIFICATION",
