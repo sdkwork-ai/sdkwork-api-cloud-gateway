@@ -330,11 +330,11 @@ fn validate_csrf(
 /// `Cookie` is intentionally NOT in this set. A same-origin browser `fetch`
 /// always carries every cookie stored for the origin, and the generated SDKs
 /// never suppress it, so rejecting `Cookie` here turns a normal browser
-/// device/QR login (`POST /app/v3/api/oauth/device_authorizations`) into a
-/// `400` for any visitor who happens to hold an unrelated session cookie —
-/// including the desktop/web clients that call this gateway. Cookies are
-/// ambient browser state, not a credential the calling code attaches; the
-/// cookie-bearing state-changing path stays governed by `validate_csrf`.
+/// device/QR session exchange into a `400` for any visitor who happens to hold
+/// an unrelated session cookie — including the desktop/web clients that call
+/// this gateway. Cookies are ambient browser state, not a credential the calling
+/// code attaches; the cookie-bearing state-changing path stays governed by
+/// `validate_csrf`.
 fn validate_credential_headers_on_anonymous_routes(
     config: &GatewaySecurityConfig,
     request: &Request<Body>,
@@ -450,20 +450,16 @@ fn normalize_authority(value: &str) -> String {
 /// Anonymous auth entry points where credential headers are rejected.
 /// Keep this list intentionally narrow: many `/app/v3/api/auth/*` and
 /// `/app/v3/api/oauth/*` routes use the IAM app-api credential bootstrap
-/// flow and legitimately carry `access-token`.
+/// flow and legitimately carry `access-token`. Device authorization creation
+/// (`POST /app/v3/api/oauth/device_authorizations`), scans, and completions are
+/// credential-entry-bootstrap routes and MUST keep their bootstrap
+/// `access-token`; only the credentialless session exchange is anonymous.
 fn is_anonymous_auth_route(path: &str) -> bool {
-    const ANONYMOUS_EXACT_PATHS: &[&str] = &["/app/v3/api/oauth/device_authorizations"];
-    const ANONYMOUS_PATH_PREFIXES: &[&str] = &[
+    const ANONYMOUS_DEVICE_EXCHANGE_PREFIXES: &[&str] = &[
         "/app/v3/api/oauth/device_authorizations/",
         "/oauth/device_authorizations/",
     ];
-    if ANONYMOUS_EXACT_PATHS
-        .iter()
-        .any(|candidate| path.eq_ignore_ascii_case(candidate))
-    {
-        return true;
-    }
-    ANONYMOUS_PATH_PREFIXES
+    ANONYMOUS_DEVICE_EXCHANGE_PREFIXES
         .iter()
         .any(|prefix| path.starts_with(prefix))
         && (path.contains("/session_exchanges") || path.ends_with("/token"))
@@ -739,8 +735,9 @@ mod tests {
     #[test]
     fn anonymous_device_flow_routes_still_reject_credential_headers() {
         for path in [
-            "/app/v3/api/oauth/device_authorizations",
             "/app/v3/api/oauth/device_authorizations/abc/session_exchanges",
+            "/oauth/device_authorizations/abc/session_exchanges",
+            "/app/v3/api/oauth/device_authorizations/abc/token",
         ] {
             assert!(
                 is_anonymous_auth_route(path),
@@ -749,13 +746,40 @@ mod tests {
         }
     }
 
+    #[test]
+    fn credential_entry_bootstrap_device_routes_allow_bootstrap_access_token() {
+        for path in [
+            "/app/v3/api/oauth/device_authorizations",
+            "/app/v3/api/oauth/device_authorizations/abc/scans",
+            "/app/v3/api/oauth/device_authorizations/abc/password_completions",
+            "/app/v3/api/oauth/device_authorizations/abc/session_completions",
+        ] {
+            assert!(
+                !is_anonymous_auth_route(path),
+                "expected credential-entry-bootstrap route `{path}` to allow credential headers"
+            );
+        }
+        let config = GatewaySecurityConfig {
+            reject_credential_headers_on_anonymous_auth_routes: true,
+            ..GatewaySecurityConfig::default()
+        };
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/app/v3/api/oauth/device_authorizations")
+            .header(HeaderName::from_static("access-token"), "bootstrap-token")
+            .body(Body::empty())
+            .expect("device authorization create request");
+        validate_credential_headers_on_anonymous_routes(&config, &request)
+            .expect("bootstrap access-token must pass through to credential-entry routes");
+    }
+
     fn anonymous_route_request(
         header_name: HeaderName,
         header_value: &'static str,
     ) -> Request<Body> {
         Request::builder()
             .method(Method::POST)
-            .uri("/app/v3/api/oauth/device_authorizations")
+            .uri("/app/v3/api/oauth/device_authorizations/abc/session_exchanges")
             .header(header_name, header_value)
             .body(Body::empty())
             .expect("anonymous device authorization request")
@@ -809,7 +833,7 @@ mod tests {
         // Tolerating the ambient cookie never masks an explicit credential.
         let mixed = Request::builder()
             .method(Method::POST)
-            .uri("/app/v3/api/oauth/device_authorizations")
+            .uri("/app/v3/api/oauth/device_authorizations/abc/session_exchanges")
             .header(header::COOKIE, "sdkwork_session=unrelated")
             .header(
                 HeaderName::from_static("access-token"),
