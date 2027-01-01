@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.345",
+    "currentVersion": "0.1.346",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.345"
+      "BETA": "0.1.346"
     },
     "notes": [
       {
-        "version": "0.1.345",
+        "version": "0.1.346",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.346",
+        "summary": "Wires CloudRouter's production rate-limit replica guard through the gateway deployment and publishes the verified fixed configuration.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: pass the Redis-degraded CloudRouter rate-limit instance guard to every standalone and cloud container",
+          "deploy: derive the guard from the requested replica count while preserving an explicit operator override",
+          "release: verify a clean startup with no production configuration errors before rollout"
+        ]
+      },
+      {
+        "version": "0.1.345",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.345",
         "summary": "Publishes the latest synchronized BirdCoder workspace as an immutable production artifact with a verified zero-delta database baseline.",
         "content": "PENDING-VERIFICATION",
