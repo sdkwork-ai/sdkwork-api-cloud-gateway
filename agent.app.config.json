@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.342",
+    "currentVersion": "0.1.343",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.342"
+      "BETA": "0.1.343"
     },
     "notes": [
       {
-        "version": "0.1.342",
+        "version": "0.1.343",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.343",
+        "summary": "Publishes the latest synchronized workspace dependencies, including CloudRouter adaptive-location HSTS edge updates, under a clean immutable source identity after concurrent build completion.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "cloudrouter: emit HSTS from adaptive locations and redirect platform HTTP traffic on the BirdCoder edge",
+          "workspace: include the latest synchronized BirdCoder, Daxuedazi, IM, and release dependency heads",
+          "database: preserve the verified production schema baseline with zero delta",
+          "release: verify locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.342",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.342",
         "summary": "Rebuilds the verified release source snapshot after a clean birdcoder upstream advance, preserving the applied IM migration checksum and all latest synchronized dependencies.",
         "content": "PENDING-VERIFICATION",
