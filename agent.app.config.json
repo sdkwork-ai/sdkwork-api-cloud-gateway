@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.346",
+    "currentVersion": "0.1.347",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.346"
+      "BETA": "0.1.347"
     },
     "notes": [
       {
-        "version": "0.1.346",
+        "version": "0.1.347",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.347",
+        "summary": "Publishes BirdCoder with the CloudRouter production rate-limit replica guard and a verified zero-delta production database baseline.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "deploy: pass the CloudRouter rate-limit replica guard through every production container",
+          "database: preserve the verified production migration checksum and zero-delta schema baseline",
+          "release: verify the immutable artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.346",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.346",
         "summary": "Wires CloudRouter's production rate-limit replica guard through the gateway deployment and publishes the verified fixed configuration.",
         "content": "PENDING-VERIFICATION",
