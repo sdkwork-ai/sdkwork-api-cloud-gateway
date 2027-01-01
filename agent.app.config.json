@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.343",
+    "currentVersion": "0.1.344",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.343"
+      "BETA": "0.1.344"
     },
     "notes": [
       {
-        "version": "0.1.343",
+        "version": "0.1.344",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.344",
+        "summary": "Publishes the fully synchronized SDKWork workspace under a fresh immutable source identity after build contention on the shared host.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "workspace: include the latest clean CloudRouter and Daxuedazi dependency updates",
+          "database: preserve the verified production migration checksum and schema baseline",
+          "release: build and verify the exact artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.343",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.343",
         "summary": "Publishes the latest synchronized workspace dependencies, including CloudRouter adaptive-location HSTS edge updates, under a clean immutable source identity after concurrent build completion.",
         "content": "PENDING-VERIFICATION",
