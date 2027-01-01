@@ -749,6 +749,17 @@ REPLICAS="${REPLICAS:-1}"
 case "${REPLICAS}" in ''|*[!0-9]*) die "--replicas must be a positive integer" ;; esac
 [ "${REPLICAS}" -ge 1 ] || die "--replicas must be a positive integer"
 
+# CloudRouter's Redis-degraded limiter divides each replica's local quota by
+# the maximum fleet size. Derive that guard from the deployed replica count
+# unless the operator pins it explicitly in the env file. Passing the value
+# through Compose also satisfies the production configuration audit instead
+# of silently relying on the single-instance default.
+RATE_LIMIT_INSTANCES="$(env_key GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT)"
+RATE_LIMIT_INSTANCES="${RATE_LIMIT_INSTANCES:-$REPLICAS}"
+case "${RATE_LIMIT_INSTANCES}" in ''|*[!0-9]*) die "GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT must be a positive integer" ;; esac
+[ "${RATE_LIMIT_INSTANCES}" -ge 1 ] || die "GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT must be a positive integer"
+export GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT="${RATE_LIMIT_INSTANCES}"
+
 HOST_PORT_BASE="$(env_key GATEWAY_HOST_PORT)"
 HOST_PORT_BASE="${HOST_PORT_BASE:-3910}"
 case "${HOST_PORT_BASE}" in ''|*[!0-9]*) die "GATEWAY_HOST_PORT must be a positive integer" ;; esac
