@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.344",
+    "currentVersion": "0.1.345",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.344"
+      "BETA": "0.1.345"
     },
     "notes": [
       {
-        "version": "0.1.344",
+        "version": "0.1.345",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.345",
+        "summary": "Publishes the latest synchronized BirdCoder workspace as an immutable production artifact with a verified zero-delta database baseline.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "workspace: include the latest synchronized CloudRouter and BirdCoder dependency updates",
+          "database: preserve the verified production migration checksum and zero-delta schema baseline",
+          "release: verify the exact artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.344",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.344",
         "summary": "Publishes the fully synchronized SDKWork workspace under a fresh immutable source identity after build contention on the shared host.",
         "content": "PENDING-VERIFICATION",
