@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.341",
+    "currentVersion": "0.1.342",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.341"
+      "BETA": "0.1.342"
     },
     "notes": [
       {
-        "version": "0.1.341",
+        "version": "0.1.342",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.342",
+        "summary": "Rebuilds the verified release source snapshot after a clean birdcoder upstream advance, preserving the applied IM migration checksum and all latest synchronized dependencies.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "source-freeze: include the clean birdcoder production-script update before packaging",
+          "im: preserve the production 0013_im_cloud_core checksum and metadata sidecar contract",
+          "workspace: publish the latest synchronized agents, AIOT, CloudRouter, company, database, IAM, IM, MCP, order, specs, and web dependencies",
+          "release: verify the exact immutable artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.341",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.341",
         "summary": "Publishes the latest synchronized SDKWork dependency updates while preserving applied IM migration checksums and the production database contract.",
         "content": "PENDING-VERIFICATION",
