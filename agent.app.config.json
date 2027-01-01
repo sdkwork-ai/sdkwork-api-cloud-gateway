@@ -187,16 +187,29 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.340",
+    "currentVersion": "0.1.341",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.340"
+      "BETA": "0.1.341"
     },
     "notes": [
       {
-        "version": "0.1.340",
+        "version": "0.1.341",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.341",
+        "summary": "Publishes the latest synchronized SDKWork dependency updates while preserving applied IM migration checksums and the production database contract.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "im: restore the applied 0013_im_cloud_core migration bytes and production checksum",
+          "workspace: publish the latest synchronized agents, cloudrouter, company, database, IAM, IM, MCP, order, specs, and web dependencies",
+          "release: verify the exact immutable artifact locally against sdkwork_ai_prod before production rollout"
+        ]
+      },
+      {
+        "version": "0.1.340",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.340",
         "summary": "Publishes the latest synchronized workspace dependencies, including the concurrent CloudRouter webserver HTTP-to-HTTPS HSTS redirect update, under a fresh immutable source identity.",
         "content": "PENDING-VERIFICATION",
