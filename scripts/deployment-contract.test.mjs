@@ -242,12 +242,15 @@ test('all source topology profiles select the durable IM principal directory', (
 
 test('default compose uses external PostgreSQL/Redis; embedded is opt-in', () => {
   const compose = readFileSync(path.join(appRoot, 'docker-compose.yml'), 'utf8');
+  const bundleCompose = readFileSync(path.join(appRoot, 'docker-compose.bundle.yml'), 'utf8');
   const embedded = readFileSync(path.join(appRoot, 'docker-compose.embedded.yml'), 'utf8');
   const externalShim = readFileSync(path.join(appRoot, 'docker-compose.external.yml'), 'utf8');
   assert.match(compose, /profiles: \["embedded"\]/u);
   assert.match(compose, /GATEWAY_POSTGRES_HOST:-host\.docker\.internal/u);
   assert.match(compose, /GATEWAY_CLOUDROUTER_REDIS_HOST:-host\.docker\.internal/u);
   assert.match(compose, /GATEWAY_CLOUDROUTER_REDIS_PORT:-6379/u);
+  assert.match(compose, /SDKWORK_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT: \$\{GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT:-1\}/u);
+  assert.match(bundleCompose, /SDKWORK_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT: \$\{GATEWAY_CLOUDROUTER_PROVIDER_RATE_LIMIT_ESTIMATED_INSTANCE_COUNT:-1\}/u);
   assert.match(compose, /SDKWORK_CLOUDROUTER_REDIS_PASSWORD: \$\{GATEWAY_CLOUDROUTER_REDIS_PASSWORD:-\}/u);
   assert.match(compose, /\/etc\/sdkwork\/api-gateway\/config\.toml/u);
   assert.match(compose, /host\.docker\.internal:host-gateway/u);
