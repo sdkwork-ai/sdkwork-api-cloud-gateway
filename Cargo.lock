@@ -10523,6 +10523,7 @@ dependencies = [
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-contract",
  "sdkwork-open-aliyun",
+ "sdkwork-open-cloudflare",
  "sdkwork-open-core",
  "sdkwork-open-tencentcloud",
  "serde",
@@ -13327,7 +13328,6 @@ dependencies = [
 name = "sdkwork-mail-adapter-smtp"
 version = "0.1.0"
 dependencies = [
- "lettre",
  "sdkwork-communication-mail-service",
  "sdkwork-open-messaging",
  "sdkwork-open-smtp",
@@ -14053,6 +14053,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-adyen"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "sdkwork-open-agora"
 version = "0.4.0"
 dependencies = [
@@ -14163,6 +14174,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-cloudflare"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-core"
 version = "0.4.0"
 dependencies = [
@@ -14177,6 +14197,14 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.20",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-dnspod"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -14707,11 +14735,13 @@ dependencies = [
  "ring",
  "rsa",
  "sdkwork-contract-service",
+ "sdkwork-open-adyen",
  "sdkwork-open-alipay",
  "sdkwork-open-paypal",
  "sdkwork-open-stripe",
  "sdkwork-payment-service",
  "sdkwork-utils-rust",
+ "sdkwork-wechat-payment",
  "sdkwork-wechat-protocol",
  "serde",
  "serde_json",
@@ -19249,6 +19279,8 @@ dependencies = [
  "rustls-pki-types",
  "sdkwork-deploy-core",
  "sdkwork-open-aliyun",
+ "sdkwork-open-cloudflare",
+ "sdkwork-open-dnspod",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -19500,6 +19532,7 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.20",
  "url",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
