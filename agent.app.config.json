@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.351",
+    "currentVersion": "0.1.352",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.351"
+      "BETA": "0.1.352"
     },
     "notes": [
       {
-        "version": "0.1.351",
+        "version": "0.1.352",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.352",
+        "summary": "Publishes a fresh BirdCoder production gateway from the latest synchronized SDKWork workspace.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "workspace: include the synchronized SDKWork dependency graph and refreshed container lockfile",
+          "release: build one immutable OEM-neutral image for birdcoder.com using /home/birdcoder.com/cargo-target and fresh non-timestamp-preserving staging",
+          "database: validate migration checksums and schema ownership against sdkwork_ai_prod with no cross-schema duplicate tables",
+          "deploy: verify the exact image locally on an isolated production-parity stack before the minimal-interruption production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.351",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.351",
         "summary": "Publishes the aidaxuesheng.com production gateway from the latest synchronized SDKWork workspace with verified CORS, wildcard TLS, prod database parity, and safe deployment controls.",
         "content": "All 115 sdkwork-space repositories were pulled to their latest main heads, the Cargo lockfile was refreshed for both default and container feature graphs, and fast unit/schema/API/CORS/release preflight checks passed. The immutable image is built with /home/aidaxuesheng.com/cargo-target and fresh non-timestamp-preserving staging, verified locally on an isolated production-parity stack using sdkwork_ai_prod, then promoted to api.aidaxuesheng.com with installer-package-only backups retained to the newest five.",
