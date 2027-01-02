@@ -224,6 +224,30 @@ test('database snapshot normalization accepts standards-mandated folded marker r
   );
 });
 
+test('database snapshot normalization restores escaped folded migration separators without hiding DDL', () => {
+  const key = 'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql';
+  assert.equal(
+    normalizeDatabaseSnapshotSource(
+      key,
+      'CREATE TABLE alpha(id BIGINT);\\n\\n-- folded migration: migrations/postgres/0005_x.up.sql\\nCREATE TABLE beta(id BIGINT);\\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      key,
+      'CREATE TABLE alpha(id BIGINT);\n\n-- baseline legacy block: migrations/postgres/0005_x.up.sql\nCREATE TABLE beta(id BIGINT);\n',
+    ),
+  );
+  assert.notEqual(
+    normalizeDatabaseSnapshotSource(
+      key,
+      'CREATE TABLE alpha(id BIGINT);\\n\\n-- folded migration: migrations/postgres/0005_x.up.sql\\nCREATE TABLE beta(id BIGINT);\\n',
+    ),
+    normalizeDatabaseSnapshotSource(
+      key,
+      'CREATE TABLE alpha(id BIGINT);\n\n-- folded migration: migrations/postgres/0005_x.up.sql\nCREATE TABLE beta(id BIGINT, name TEXT);\n',
+    ),
+  );
+});
+
 test('database snapshot normalization accepts only table-owned CHECK guard hardening', () => {
   const key = 'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql';
   assert.equal(

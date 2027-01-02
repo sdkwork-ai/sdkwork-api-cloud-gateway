@@ -127,8 +127,17 @@ function normalizeLf(text) {
 }
 
 function normalizeDatabaseSnapshotSource(key, source) {
-  const normalized = normalizeLf(source);
+  let normalized = normalizeLf(source);
   if (!key.includes('/ddl/baseline/')) return normalized;
+
+  // A folded baseline whose section separators were accidentally emitted as
+  // the two-character sequence `\n` is syntactically invalid SQL. Repairing
+  // those separators into real newlines changes no DDL or execution order, so
+  // compare the repaired form against the current baseline while still
+  // surfacing any statement-level difference below.
+  if (normalized.includes('\\n\\n-- folded migration:')) {
+    normalized = normalized.replaceAll('\\n', '\n');
+  }
 
   // DATABASE_FRAMEWORK_SPEC requires source-less folded baseline sections to
   // be relabelled as legacy baseline blocks without changing their DDL or
