@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.351",
+    "currentVersion": "0.1.353",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.351"
+      "BETA": "0.1.353"
     },
     "notes": [
       {
-        "version": "0.1.351",
+        "version": "0.1.353",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.353",
+        "summary": "Publishes the aidaxuesheng.com production gateway with the SDKWork AIoT fresh-install baseline repair and synchronized latest dependencies.",
+        "content": "Includes the sdkwork-aiot folded-migration separator repair required for fresh PostgreSQL bootstraps, synchronized latest SDKWork dependencies, refreshed Cargo lockfile, and the aidaxuesheng.com production CORS/TLS edge. The immutable image is built with /home/aidaxuesheng.com/cargo-target and fresh non-timestamp-preserving staging, verified locally on an isolated production-parity sdkwork_ai_prod stack, then promoted to api.aidaxuesheng.com with installer-package-only backups retained to the newest five.",
+        "highlights": [
+          "aiot: replace literal backslash-n separators in 0001_aiot_baseline.sql with real folded-migration newlines",
+          "workspace: include the latest synchronized SDKWork repositories and updated Open Libraries dependencies",
+          "database: verify the full fresh sdkwork_ai_prod bootstrap reaches schema_current without migration errors",
+          "deploy: verify the exact image locally before the production upgrade and validate health, readiness, TLS, and wildcard CORS"
+        ]
+      },
+      {
+        "version": "0.1.351",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.351",
         "summary": "Publishes the aidaxuesheng.com production gateway from the latest synchronized SDKWork workspace with verified CORS, wildcard TLS, prod database parity, and safe deployment controls.",
         "content": "All 115 sdkwork-space repositories were pulled to their latest main heads, the Cargo lockfile was refreshed for both default and container feature graphs, and fast unit/schema/API/CORS/release preflight checks passed. The immutable image is built with /home/aidaxuesheng.com/cargo-target and fresh non-timestamp-preserving staging, verified locally on an isolated production-parity stack using sdkwork_ai_prod, then promoted to api.aidaxuesheng.com with installer-package-only backups retained to the newest five.",
