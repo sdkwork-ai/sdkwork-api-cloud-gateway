@@ -223,3 +223,37 @@ test('database snapshot normalization accepts standards-mandated folded marker r
     ),
   );
 });
+
+test('database snapshot normalization accepts only table-owned CHECK guard hardening', () => {
+  const key = 'sdkwork-alpha/ddl/baseline/postgres/0001_alpha_baseline.sql';
+  assert.equal(
+    normalizeDatabaseSnapshotSource(
+      key,
+      "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_alpha_owner') THEN\n",
+    ),
+    normalizeDatabaseSnapshotSource(
+      key,
+      "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_alpha_owner' AND conrelid = 'alpha'::regclass) THEN\n",
+    ),
+  );
+  assert.notEqual(
+    normalizeDatabaseSnapshotSource(
+      key,
+      "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_alpha_owner') THEN\n",
+    ),
+    normalizeDatabaseSnapshotSource(
+      key,
+      "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_alpha_owner' AND conrelid = 'beta'::regclass) THEN\n",
+    ),
+  );
+  assert.notEqual(
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/migrations/postgres/0002_guard.up.sql',
+      "WHERE conname = 'chk_alpha_owner' AND conrelid = 'alpha'::regclass\n",
+    ),
+    normalizeDatabaseSnapshotSource(
+      'sdkwork-alpha/migrations/postgres/0002_guard.up.sql',
+      "WHERE conname = 'chk_alpha_owner'\n",
+    ),
+  );
+});

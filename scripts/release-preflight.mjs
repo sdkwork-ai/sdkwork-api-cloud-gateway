@@ -135,9 +135,22 @@ function normalizeDatabaseSnapshotSource(key, source) {
   // execution order. Treat both provenance comments as the same bootstrap
   // content so the release diff still detects schema changes without failing
   // on that standards-mandated relabel.
-  return normalized.replace(
+  const identicalBaseline = normalized.replace(
     /^-- (?:folded migration|baseline legacy block):.*$/gmu,
     '-- baseline legacy block',
+  );
+
+  // A baseline folded from a table-owned CHECK constraint may add the table
+  // identity to an existing conname guard. PostgreSQL constraint names are not
+  // database-global, so the guard is bootstrap hardening rather than a schema
+  // change. Ignore it only when the convention proves the table owns the name.
+  return identicalBaseline.replace(
+    /WHERE conname = '([a-z0-9_]+)' AND conrelid = '([a-z0-9_]+)'::regclass/gu,
+    (match, constraintName, tableName) => (
+      constraintName.startsWith(`chk_${tableName}_`)
+        ? `WHERE conname = '${constraintName}'`
+        : match
+    ),
   );
 }
 

@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.347",
+    "currentVersion": "0.1.348",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.347"
+      "BETA": "0.1.348"
     },
     "notes": [
       {
-        "version": "0.1.347",
+        "version": "0.1.348",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.348",
+        "summary": "Publishes the synchronized workspace and Open Libraries dependencies with fresh CORS and production deployment verification.",
+        "content": "Fast preflight, schema contracts, unit tests, and production CORS checks passed before packaging. The release uses a fresh staging directory, non-timestamp-preserving copies, and the aidaxuesheng.com Cargo target; the exact image is validated against sdkwork_ai_prod before rollout.",
+        "highlights": [
+          "workspace: synchronize SDKWork repositories and declare the new sdkwork-open-libs build dependency",
+          "database: refresh the locked Cargo graph while preserving a zero-delta production schema baseline",
+          "cors: verify the aidaxuesheng.com apex and every valid sub-domain depth on the production edge",
+          "deploy: build a fresh immutable artifact and keep installer-package-only backups newest five"
+        ]
+      },
+      {
+        "version": "0.1.347",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.347",
         "summary": "Publishes BirdCoder with the CloudRouter production rate-limit replica guard and a verified zero-delta production database baseline.",
         "content": "PENDING-VERIFICATION",
