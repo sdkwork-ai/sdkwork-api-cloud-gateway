@@ -12121,6 +12121,7 @@ dependencies = [
  "sdkwork-deploy-runtime-compiler",
  "sdkwork-deploy-web-port",
  "sdkwork-intelligence-deploy-service",
+ "sdkwork-open-acme",
  "sdkwork-utils-rust",
  "serde_json",
  "sqlx",
