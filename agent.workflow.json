@@ -397,6 +397,12 @@
       "ref": "main"
     },
     {
+      "id": "sdkwork-open-libs",
+      "repository": "sdkwork-ai/sdkwork-open-libs",
+      "tokenSecret": "SDKWORK_RELEASE_TOKEN",
+      "ref": "main"
+    },
+    {
       "id": "sdkwork-portal",
       "repository": "sdkwork-ai/sdkwork-portal",
       "tokenSecret": "SDKWORK_RELEASE_TOKEN",
