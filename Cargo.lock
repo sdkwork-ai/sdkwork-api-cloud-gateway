@@ -9604,6 +9604,8 @@ dependencies = [
  "sdkwork-models 0.1.0",
  "sdkwork-models-catalog-service",
  "sdkwork-models-contract-service",
+ "sdkwork-open-core",
+ "sdkwork-open-stripe",
  "sdkwork-payment-service",
  "sdkwork-sdk-generator-client",
  "sdkwork-utils-rust",
@@ -9979,6 +9981,8 @@ dependencies = [
 name = "sdkwork-communication-rtc-service"
 version = "0.1.0"
 dependencies = [
+ "sdkwork-open-core",
+ "sdkwork-open-livekit",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -10515,6 +10519,9 @@ dependencies = [
  "reqwest 0.13.1",
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-contract",
+ "sdkwork-open-aliyun",
+ "sdkwork-open-core",
+ "sdkwork-open-tencentcloud",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -11066,6 +11073,7 @@ dependencies = [
  "futures-util",
  "md-5 0.11.0",
  "sdkwork-drive-storage-contract",
+ "sdkwork-open-storage",
  "tokio",
 ]
 
@@ -11428,13 +11436,13 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "rand 0.8.8",
- "reqwest 0.12.28",
+ "sdkwork-open-core",
+ "sdkwork-open-github",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.20",
  "tracing",
- "urlencoding",
  "uuid",
 ]
 
@@ -11617,6 +11625,7 @@ dependencies = [
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
  "sdkwork-iam-context-service",
+ "sdkwork-open",
  "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-bootstrap",
@@ -12241,6 +12250,8 @@ dependencies = [
  "sdkwork-knowledgebase-agent-provider",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-observability",
+ "sdkwork-open-core",
+ "sdkwork-open-github",
  "sdkwork-utils-rust",
  "sdkwork-web-core",
  "serde",
@@ -12835,6 +12846,8 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-core",
+ "sdkwork-open-huawei",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -12915,6 +12928,8 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-core",
+ "sdkwork-open-tencentcloud",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -13327,6 +13342,8 @@ version = "0.1.0"
 dependencies = [
  "lettre",
  "sdkwork-communication-mail-service",
+ "sdkwork-open-messaging",
+ "sdkwork-open-smtp",
  "sdkwork-utils-rust",
  "tokio",
  "tracing",
@@ -14007,6 +14024,411 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "rsa",
+ "sdkwork-open-agora",
+ "sdkwork-open-alipay",
+ "sdkwork-open-aliyun",
+ "sdkwork-open-apple",
+ "sdkwork-open-aws",
+ "sdkwork-open-azure",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-github",
+ "sdkwork-open-google",
+ "sdkwork-open-huawei",
+ "sdkwork-open-livekit",
+ "sdkwork-open-mailgun",
+ "sdkwork-open-messaging",
+ "sdkwork-open-meta",
+ "sdkwork-open-payment",
+ "sdkwork-open-paypal",
+ "sdkwork-open-postmark",
+ "sdkwork-open-resend",
+ "sdkwork-open-rtc",
+ "sdkwork-open-sendgrid",
+ "sdkwork-open-smtp",
+ "sdkwork-open-storage",
+ "sdkwork-open-stripe",
+ "sdkwork-open-tencentcloud",
+ "sdkwork-open-volcengine",
+ "sdkwork-open-weibo",
+ "sdkwork-open-x",
+ "sdkwork-wechat",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-agora"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "sdkwork-open-alipay"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "rsa",
+ "sdkwork-open-core",
+ "sdkwork-open-payment",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-aliyun"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "percent-encoding",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-rtc",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-apple"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "p256",
+ "rand 0.8.8",
+ "rsa",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-aws"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "percent-encoding",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-azure"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-cloud"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-core"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "rand 0.8.8",
+ "reqwest 0.13.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.20",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-github"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-google"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "rsa",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-huawei"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-livekit"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "sdkwork-open-mailgun"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-messaging"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-meta"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-payment"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "sdkwork-open-paypal"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "sdkwork-open-core",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-postmark"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-resend"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-rtc"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-sendgrid"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-smtp"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "lettre",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-stripe"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-tencentcloud"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-rtc",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-volcengine"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "sdkwork-open-weibo"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-x"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "url",
+]
+
+[[package]]
 name = "sdkwork-order-database-host"
 version = "0.1.0"
 dependencies = [
@@ -14260,6 +14682,9 @@ dependencies = [
  "ring",
  "rsa",
  "sdkwork-contract-service",
+ "sdkwork-open-alipay",
+ "sdkwork-open-paypal",
+ "sdkwork-open-stripe",
  "sdkwork-payment-service",
  "sdkwork-utils-rust",
  "serde",
@@ -16882,6 +17307,10 @@ dependencies = [
  "sdkwork-database-id",
  "sdkwork-iam-web-adapter",
  "sdkwork-messaging-delivery-service",
+ "sdkwork-open-aliyun",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-tencentcloud",
  "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
@@ -17782,6 +18211,7 @@ dependencies = [
  "sdkwork-drive-workspace-service",
  "sdkwork-iam-provider-account-service",
  "sdkwork-iam-web-adapter",
+ "sdkwork-open-storage",
  "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
@@ -18073,6 +18503,7 @@ version = "0.1.0"
 dependencies = [
  "hmac 0.12.1",
  "sdkwork-communication-rtc-service",
+ "sdkwork-open-agora",
  "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
@@ -18083,6 +18514,7 @@ name = "sdkwork-rtc-adapter-aliyun"
 version = "0.1.0"
 dependencies = [
  "sdkwork-communication-rtc-service",
+ "sdkwork-open-aliyun",
  "sdkwork-utils-rust",
  "serde_json",
 ]
@@ -18093,6 +18525,7 @@ version = "0.1.0"
 dependencies = [
  "hmac 0.12.1",
  "sdkwork-communication-rtc-service",
+ "sdkwork-open-livekit",
  "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
@@ -18105,6 +18538,7 @@ dependencies = [
  "flate2",
  "hmac 0.12.1",
  "sdkwork-communication-rtc-service",
+ "sdkwork-open-tencentcloud",
  "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
@@ -18116,6 +18550,7 @@ version = "0.1.0"
 dependencies = [
  "hmac 0.12.1",
  "sdkwork-communication-rtc-service",
+ "sdkwork-open-volcengine",
  "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
@@ -18787,6 +19222,7 @@ dependencies = [
  "rustls 0.23.43",
  "rustls-pki-types",
  "sdkwork-deploy-core",
+ "sdkwork-open-aliyun",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -18964,6 +19400,98 @@ dependencies = [
  "sdkwork-database-lifecycle",
  "sdkwork-database-spi",
  "sdkwork-database-sqlx",
+]
+
+[[package]]
+name = "sdkwork-wechat"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-channels",
+ "sdkwork-wechat-miniprogram",
+ "sdkwork-wechat-official-account",
+ "sdkwork-wechat-open-platform",
+ "sdkwork-wechat-payment",
+ "sdkwork-wechat-protocol",
+]
+
+[[package]]
+name = "sdkwork-wechat-channels"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-wechat-miniprogram"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-wechat-official-account"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-open-platform"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-payment"
+version = "0.4.0"
+dependencies = [
+ "aes-gcm 0.10.3",
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "percent-encoding",
+ "rand 0.8.8",
+ "rsa",
+ "sdkwork-open-payment",
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.20",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-protocol"
+version = "0.4.0"
+dependencies = [
+ "aes 0.8.4",
+ "async-trait",
+ "base64 0.22.1",
+ "cbc 0.1.2",
+ "hex",
+ "rand 0.8.8",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "tokio",
+ "url",
 ]
 
 [[package]]
