@@ -10736,6 +10736,7 @@ dependencies = [
  "sdkwork-deploy-web-port",
  "sdkwork-intelligence-deploy-repository-sqlx",
  "sdkwork-intelligence-deploy-service",
+ "sdkwork-open-acme",
  "sdkwork-utils-rust",
  "sdkwork-webserver-acme-service",
  "serde_json",
@@ -12499,6 +12500,7 @@ dependencies = [
  "sdkwork-database-id",
  "sdkwork-database-sqlx",
  "sdkwork-intelligence-webserver-service",
+ "sdkwork-open-acme",
  "sdkwork-utils-rust",
  "sdkwork-webserver-acme-service",
  "sdkwork-webserver-contract",
@@ -14049,6 +14051,13 @@ dependencies = [
  "sdkwork-wechat",
  "serde_json",
  "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-acme"
+version = "0.4.0"
+dependencies = [
  "url",
 ]
 
@@ -19278,6 +19287,7 @@ dependencies = [
  "rustls 0.23.43",
  "rustls-pki-types",
  "sdkwork-deploy-core",
+ "sdkwork-open-acme",
  "sdkwork-open-aliyun",
  "sdkwork-open-cloudflare",
  "sdkwork-open-dnspod",
