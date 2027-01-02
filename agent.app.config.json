@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.352",
+    "currentVersion": "0.1.354",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.352"
+      "BETA": "0.1.354"
     },
     "notes": [
       {
-        "version": "0.1.352",
+        "version": "0.1.354",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.354",
+        "summary": "Publishes a fresh BirdCoder production gateway with the latest workspace fixes and a valid empty-database baseline.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "database: include the AIoT folded-migration separator fix and refreshed dependency migration assets for fresh baseline verification",
+          "workspace: include latest IM, Knowledgebase, Mail, Open Libraries, WebServer, and specification updates with a synchronized Cargo.lock",
+          "release: build one immutable OEM-neutral image for birdcoder.com using /home/birdcoder.com/cargo-target and fresh non-timestamp-preserving staging",
+          "deploy: verify the exact image on an isolated local sdkwork_ai_prod stack before the minimal-interruption remote production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.352",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.352",
         "summary": "Publishes a fresh BirdCoder production gateway from the latest synchronized SDKWork workspace.",
         "content": "PENDING-VERIFICATION",

@@ -12757,6 +12757,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-aliyun",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -12773,6 +12774,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-anythingllm",
  "serde",
  "serde_json",
  "tracing",
@@ -12788,6 +12790,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-chroma",
  "serde",
  "serde_json",
  "tracing",
@@ -12803,6 +12806,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-dify",
  "serde",
  "serde_json",
  "zeroize",
@@ -12817,10 +12821,9 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
- "sdkwork-utils-rust",
+ "sdkwork-open-flowise",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "tracing",
  "zeroize",
 ]
@@ -12901,6 +12904,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-qdrant",
  "serde",
  "serde_json",
  "tracing",
@@ -12953,6 +12957,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-volcengine",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
@@ -12969,6 +12974,7 @@ dependencies = [
  "sdkwork-intelligence-knowledgebase-service",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
+ "sdkwork-open-weaviate",
  "serde",
  "serde_json",
  "tracing",
@@ -13332,13 +13338,9 @@ dependencies = [
 name = "sdkwork-mail-adapter-imap"
 version = "0.1.0"
 dependencies = [
- "async-imap",
- "futures-util",
  "sdkwork-communication-mail-service",
+ "sdkwork-open-imap",
  "sdkwork-utils-rust",
- "tokio",
- "tokio-rustls 0.26.4",
- "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -14073,6 +14075,7 @@ dependencies = [
 name = "sdkwork-open-acme"
 version = "0.4.0"
 dependencies = [
+ "instant-acme",
  "url",
 ]
 
@@ -14140,6 +14143,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-anythingllm"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-apple"
 version = "0.4.0"
 dependencies = [
@@ -14188,6 +14200,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-chroma"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-cloud"
 version = "0.4.0"
 dependencies = [
@@ -14224,11 +14245,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-dify"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-dnspod"
 version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-flowise"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -14264,6 +14305,18 @@ dependencies = [
  "percent-encoding",
  "sdkwork-open-core",
  "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-imap"
+version = "0.4.0"
+dependencies = [
+ "async-imap",
+ "futures-util",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-rustls 0.26.4",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -14346,6 +14399,15 @@ dependencies = [
  "async-trait",
  "sdkwork-open-core",
  "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-qdrant"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
  "serde_json",
 ]
 
@@ -14479,6 +14541,15 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-weaviate"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -19295,7 +19366,6 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
- "instant-acme",
  "percent-encoding",
  "rand 0.10.2",
  "rcgen",
