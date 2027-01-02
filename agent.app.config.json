@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.347",
+    "currentVersion": "0.1.348",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.347"
+      "BETA": "0.1.348"
     },
     "notes": [
       {
-        "version": "0.1.347",
+        "version": "0.1.348",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.348",
+        "summary": "Fixes registration 500/409 failures on BirdCoder, prevents non-idempotent SDK retries, clears CloudRouter accounting replay dead letters, and repairs Knowledgebase Drive browser authorization.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "iam: materialize tenant standard roles with the OEM capability scope before account creation, map duplicate accounts to 409, and roll back partial registration state on later failure",
+          "cloudrouter: hash usage facts with the scrubbed retry-envelope user agent so timed-out committed writes replay idempotently; quiet expected public-route subject projection warnings",
+          "sdk: method-aware retry transport never replays POST/PATCH failures, including legacy generated clients that omit the method argument; regenerate IAM and CloudRouter TypeScript SDKs",
+          "knowledgebase: authorize Drive browser reads against the request drive space instead of the adapter's absent construction-time scope"
+        ]
+      },
+      {
+        "version": "0.1.347",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.347",
         "summary": "Publishes BirdCoder with the CloudRouter production rate-limit replica guard and a verified zero-delta production database baseline.",
         "content": "PENDING-VERIFICATION",
