@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.350",
+    "currentVersion": "0.1.351",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.350"
+      "BETA": "0.1.351"
     },
     "notes": [
       {
-        "version": "0.1.350",
+        "version": "0.1.351",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.351",
+        "summary": "Publishes the aidaxuesheng.com production gateway from the latest synchronized SDKWork workspace with verified CORS, wildcard TLS, prod database parity, and safe deployment controls.",
+        "content": "All 115 sdkwork-space repositories were pulled to their latest main heads, the Cargo lockfile was refreshed for both default and container feature graphs, and fast unit/schema/API/CORS/release preflight checks passed. The immutable image is built with /home/aidaxuesheng.com/cargo-target and fresh non-timestamp-preserving staging, verified locally on an isolated production-parity stack using sdkwork_ai_prod, then promoted to api.aidaxuesheng.com with installer-package-only backups retained to the newest five.",
+        "highlights": [
+          "workspace: synchronize all SDKWork repositories and record updated submodule pointers",
+          "cors: admit aidaxuesheng.com apex plus second-, third-, and fourth-level subdomains while rejecting lookalike origins",
+          "database: validate sdkwork_ai_prod schema ownership and migration checksums with zero drift",
+          "deploy: verify the exact image locally before the production upgrade, then check health, readiness, TLS, and CORS on api.aidaxuesheng.com"
+        ]
+      },
+      {
+        "version": "0.1.350",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.350",
         "summary": "Publishes a fresh BirdCoder production gateway built from the latest synchronized SDKWork workspace.",
         "content": "PENDING-VERIFICATION",
