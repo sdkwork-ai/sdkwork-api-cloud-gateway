@@ -187,16 +187,30 @@
     }
   },
   "release": {
-    "currentVersion": "0.1.349",
+    "currentVersion": "0.1.350",
     "defaultChannel": "BETA",
     "latest": {
-      "BETA": "0.1.349"
+      "BETA": "0.1.350"
     },
     "notes": [
       {
-        "version": "0.1.349",
+        "version": "0.1.350",
         "channel": "BETA",
         "current": true,
+        "title": "sdkwork-api-cloud-gateway-v0.1.350",
+        "summary": "Publishes a fresh BirdCoder production gateway built from the latest synchronized SDKWork workspace.",
+        "content": "PENDING-VERIFICATION",
+        "highlights": [
+          "workspace: synchronize all sdkwork-space submodules to their latest remote heads and include the refreshed Cargo.lock graph",
+          "release: build one immutable OEM-neutral image for birdcoder.com using /home/birdcoder.com/cargo-target, fresh non-timestamp-preserving staging, and the packaged production bundle",
+          "database: validate migration checksums and schema ownership against sdkwork_ai_prod, with no cross-schema duplicate tables",
+          "deploy: verify the exact image locally on an isolated production-parity stack before the minimal-interruption remote production upgrade"
+        ]
+      },
+      {
+        "version": "0.1.349",
+        "channel": "BETA",
+        "current": false,
         "title": "sdkwork-api-cloud-gateway-v0.1.349",
         "summary": "Publishes a fresh immutable gateway build from the latest synchronized SDKWork workspace with verified production CORS, TLS, database, and deployment controls.",
         "content": "Fast unit, schema, API, CORS, and release preflight checks passed before a fresh image and install bundle were built from non-timestamp-preserving staging. The exact image was verified locally on an isolated production-parity embedded stack using sdkwork_ai_prod before the production upgrade, with installer-package-only backups retained to the newest five.",
